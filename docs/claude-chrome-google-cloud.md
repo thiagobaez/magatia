@@ -7,7 +7,8 @@ Hola, Claude. Necesito que me ayudes a configurar Google Cloud desde mi navegado
 - La web está en GitHub, en el repositorio `thiagobaez/magatia`.
 - Un workflow de GitHub Actions (`.github/workflows/google-reviews.yml`) consulta una vez por día la **Places API (New)** de Google y guarda las reseñas en `reviews.json`.
 - Para eso necesita una **clave de API de Google** guardada como secreto de GitHub con el nombre `GOOGLE_PLACES_API_KEY`.
-- El uso es mínimo: 1 consulta por día. Tiene que quedar dentro del uso gratuito mensual de Google.
+- El uso es mínimo: 1 consulta por día. Tiene que quedar dentro del uso gratuito mensual de Google (1.000 consultas gratis por mes para Place Details).
+- La cuenta de Google Cloud está en el período de prueba. Cuando termine, la prueba no cobra sola: hay que pasar a cuenta paga a mano para que la API siga funcionando. Con los topes de este instructivo, el costo sigue siendo USD 0.
 
 ## Reglas importantes
 
@@ -47,7 +48,7 @@ Hola, Claude. Necesito que me ayudes a configurar Google Cloud desde mi navegado
 ### 5. Ponerle un tope de uso (para que nunca cobre)
 - Andá a **APIs y servicios → Places API (New) → Cuotas y límites del sistema** (Quotas).
 - Buscá las cuotas **por día** de estos métodos y bajalas:
-  - Place Details (GetPlace): **50 por día**
+  - Place Details (GetPlace): **30 por día** (así nunca se superan las 1.000 consultas gratis por mes)
   - Text Search (SearchText): **20 por día**
 - Si no encontrás exactamente esos nombres, mostrame la lista de cuotas que ves y te digo cuáles bajar.
 
