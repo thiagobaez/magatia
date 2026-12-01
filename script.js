@@ -1,107 +1,340 @@
-document.addEventListener("DOMContentLoaded", function () {
-    const toggleButton = document.querySelector(".menu-toggle");
-    const menu = document.querySelector("header .menu");
+/* Magatia — interacciones de la página */
 
-    toggleButton.addEventListener("click", function () {
-        menu.classList.toggle("show"); // Agrega o quita la clase que activa la animación
-        toggleButton.classList.toggle("open"); // Para la animación del icono hamburguesa
-    });
+document.addEventListener('DOMContentLoaded', () => {
+  initHeader();
+  initMenu();
+  initGallery();
+  initWhatsAppButton();
+  initReviews();
+  initContactForm();
+
+  const year = document.querySelector('[data-year]');
+  if (year) year.textContent = new Date().getFullYear();
 });
 
-
-document.addEventListener("DOMContentLoaded", function () {
-    const botonWhatsApp = document.querySelector(".whatsapp-flotante");
-    const footer = document.querySelector("footer"); // Asegúrate de que el footer tiene la etiqueta correcta
-
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                botonWhatsApp.classList.add("hidden"); // Oculta el botón cuando el footer aparece
-            } else {
-                botonWhatsApp.classList.remove("hidden"); // Muestra el botón cuando el footer no está visible
-            }
-        });
-    });
-
-    observer.observe(footer);
-});
-
-
-document.addEventListener("DOMContentLoaded", function () {
-    const botonWhatsApp = document.querySelector(".whatsapp-flotante");
-    const footer = document.querySelector("footer");
-    const laPaz = document.querySelector(".lapaz");
-
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                botonWhatsApp.classList.add("hidden");
-            } else {
-                botonWhatsApp.classList.remove("hidden");
-            }
-        });
-    });
-
-    observer.observe(laPaz);
-    observer.observe(footer);
-});
-
-let currentIndex = 0;
-const images = document.querySelectorAll(".galeria img");
-const lightbox = document.getElementById("lightbox");
-const lightboxImg = document.getElementById("lightbox-img");
-
-// Abrir el Lightbox con una imagen específica
-function openLightbox(index) {
-    currentIndex = index;
-    lightbox.style.display = "flex";
-    lightboxImg.src = images[currentIndex].src;
-    document.addEventListener("keydown", handleKeyPress); // Agregar eventos del teclado
+/* Header: transparente sobre la foto, sólido al bajar */
+function initHeader() {
+  const header = document.querySelector('.site-header');
+  const update = () => header.classList.toggle('is-solid', window.scrollY > 40);
+  update();
+  window.addEventListener('scroll', update, { passive: true });
 }
 
-// Cerrar el Lightbox
-function closeLightbox() {
-    lightbox.style.display = "none";
-    document.removeEventListener("keydown", handleKeyPress); // Remover eventos del teclado
-}
+/* Menú del celular */
+function initMenu() {
+  const header = document.querySelector('.site-header');
+  const toggle = document.querySelector('.menu-toggle');
+  const menu = document.getElementById('menu');
 
-// Cambiar imagen (con flechas del lightbox)
-function changeImage(direction) {
-    currentIndex += direction;
-    if (currentIndex < 0) {
-        currentIndex = images.length - 1; // Ir a la última imagen
-    } else if (currentIndex >= images.length) {
-        currentIndex = 0; // Volver a la primera imagen
+  const setOpen = (open) => {
+    header.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+  };
+
+  toggle.addEventListener('click', () => setOpen(!header.classList.contains('is-open')));
+  menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setOpen(false)));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && header.classList.contains('is-open')) {
+      setOpen(false);
+      toggle.focus();
     }
-    lightboxImg.src = images[currentIndex].src;
+  });
+  window.matchMedia('(min-width: 960px)').addEventListener('change', () => setOpen(false));
 }
 
-// Manejar teclas del teclado
-function handleKeyPress(event) {
-    if (event.key === "ArrowRight") {
-        changeImage(1); // Flecha derecha: siguiente imagen
-    } else if (event.key === "ArrowLeft") {
-        changeImage(-1); // Flecha izquierda: imagen anterior
-    } else if (event.key === "Escape") {
-        closeLightbox(); // Esc: cerrar el lightbox
-    }
-}
+/* Galería y visor de fotos */
+function initGallery() {
+  const dialog = document.querySelector('.lightbox');
+  if (!dialog) return;
 
-lightbox.addEventListener("click", function (event) {
-    if (event.target === lightbox) {
-        closeLightbox();
-    }
-});
+  const photos = [...document.querySelectorAll('.gallery__all li')].map((li) => ({
+    src: li.dataset.src,
+    alt: li.dataset.alt,
+  }));
+  const img = dialog.querySelector('.lightbox__img');
+  const alt = dialog.querySelector('.lightbox__alt');
+  const count = dialog.querySelector('.lightbox__count');
+  let current = 0;
 
-function scrollToSection(id) {
-    document.getElementById(id).scrollIntoView({
-        behavior: 'smooth',
-        block: "center"
+  const show = (index) => {
+    current = (index + photos.length) % photos.length;
+    const photo = photos[current];
+    img.src = photo.src;
+    img.alt = photo.alt;
+    alt.textContent = photo.alt;
+    count.textContent = `${current + 1} de ${photos.length}`;
+    // Precargar la siguiente
+    new Image().src = photos[(current + 1) % photos.length].src;
+  };
+
+  document.querySelectorAll('[data-open]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      show(Number(btn.dataset.open));
+      dialog.showModal();
     });
+  });
+
+  dialog.querySelector('.lightbox__close').addEventListener('click', () => dialog.close());
+  dialog.querySelector('.lightbox__prev').addEventListener('click', () => show(current - 1));
+  dialog.querySelector('.lightbox__next').addEventListener('click', () => show(current + 1));
+
+  // Cerrar al tocar fuera de la foto
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog || e.target.classList.contains('lightbox__figure')) dialog.close();
+  });
+
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') show(current + 1);
+    if (e.key === 'ArrowLeft') show(current - 1);
+  });
+
+  // Deslizar con el dedo en el celular
+  let startX = null;
+  dialog.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+  dialog.addEventListener('touchend', (e) => {
+    if (startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
+    startX = null;
+  });
 }
 
+/* El botón flotante se oculta sobre la portada y en la zona de contacto */
+function initWhatsAppButton() {
+  const button = document.querySelector('.wa-float');
+  const zones = ['.hero', '#contacto', '.site-footer']
+    .map((s) => document.querySelector(s))
+    .filter(Boolean);
+  if (!button || !('IntersectionObserver' in window)) return;
 
+  const visible = new Set();
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
+    });
+    button.classList.toggle('is-hidden', visible.size > 0);
+  }, { threshold: 0.15 });
 
+  zones.forEach((zone) => observer.observe(zone));
+}
 
+/* Formulario de contacto: lo procesa el Worker de Cloudflare (carpeta worker/) */
+function initContactForm() {
+  const form = document.querySelector('[data-contact-form]');
+  if (!form) return;
 
+  const status = form.querySelector('[data-form-status]');
+  const submit = form.querySelector('.form__submit');
+  const llegada = form.elements.llegada;
+  const salida = form.elements.salida;
 
+  // Para probar en la computadora con `npm run dev` dentro de worker/
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const endpoint = local ? 'http://localhost:8787/api/contacto' : form.action;
+
+  // Fechas: no se puede elegir el pasado, y la salida va después de la llegada
+  const today = new Date();
+  today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  llegada.min = today.toISOString().slice(0, 10);
+  salida.min = llegada.min;
+  llegada.addEventListener('change', () => {
+    if (!llegada.value) return;
+    const next = new Date(llegada.value);
+    next.setDate(next.getDate() + 1);
+    salida.min = next.toISOString().slice(0, 10);
+    if (salida.value && salida.value < salida.min) salida.value = '';
+  });
+
+  const say = (msg, isError = false) => {
+    status.textContent = msg;
+    status.classList.toggle('is-error', isError);
+  };
+
+  const done = (email) => {
+    form.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'form__done';
+    box.innerHTML = '<i class="fa-solid fa-circle-check" aria-hidden="true"></i><h3>Recibimos tu consulta</h3><p></p>';
+    box.querySelector('p').textContent = email
+      ? `Te respondemos a ${email} con el precio y la disponibilidad. Si no lo ves, revisá la carpeta de spam.`
+      : 'Te respondemos por mail con el precio y la disponibilidad.';
+    form.append(box);
+    box.setAttribute('tabindex', '-1');
+    box.focus();
+  };
+
+  // Si se envió sin JavaScript, el Worker vuelve con ?consulta=enviado|error
+  const result = new URLSearchParams(location.search).get('consulta');
+  if (result === 'enviado') done();
+  if (result === 'error') say('No pudimos enviar tu consulta. Probá de nuevo o escribinos por WhatsApp.', true);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    say('');
+
+    if (!llegada.value && !form.elements.mensaje.value.trim()) {
+      say('Contanos tus fechas o dejanos un mensaje.', true);
+      llegada.focus();
+      return;
+    }
+    if (llegada.value && salida.value && salida.value <= llegada.value) {
+      say('La salida tiene que ser después de la llegada.', true);
+      salida.focus();
+      return;
+    }
+    const token = form.elements['cf-turnstile-response'];
+    if (!token || !token.value) {
+      say('Esperá a que termine la verificación de seguridad y volvé a enviar.', true);
+      return;
+    }
+
+    submit.disabled = true;
+    submit.textContent = 'Enviando…';
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { Accept: 'application/json' },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        if (typeof gtag === 'function') gtag('event', 'generate_lead', { method: 'formulario' });
+        done(form.elements.email.value);
+        return;
+      }
+      say(data.error || 'No pudimos enviar tu consulta. Probá de nuevo o escribinos por WhatsApp.', true);
+    } catch {
+      say('No hay conexión. Revisá tu internet o escribinos por WhatsApp.', true);
+    }
+
+    if (window.turnstile) window.turnstile.reset(form.querySelector('.cf-turnstile'));
+    submit.disabled = false;
+    submit.textContent = 'Enviar consulta';
+  });
+}
+
+/* Reseñas de Google: se leen de reviews.json, que actualiza
+   automáticamente el workflow .github/workflows/google-reviews.yml */
+async function initReviews() {
+  const list = document.querySelector('[data-reviews-list]');
+  if (!list) return;
+
+  let data;
+  try {
+    const res = await fetch('reviews.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    data = await res.json();
+  } catch {
+    return; // Sin datos: queda visible la invitación a dejar una reseña
+  }
+
+  if (data.googleMapsUri) {
+    document.querySelector('[data-reviews-link]').href = data.googleMapsUri;
+  }
+
+  if (typeof data.rating === 'number' && data.userRatingCount) {
+    document.querySelector('[data-reviews-score]').textContent =
+      data.rating.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    document.querySelector('[data-reviews-stars]').textContent = starsFor(data.rating);
+    document.querySelector('[data-reviews-count]').textContent =
+      `${data.userRatingCount} ${data.userRatingCount === 1 ? 'reseña' : 'reseñas'} en Google`;
+    document.querySelector('[data-reviews-summary]').hidden = false;
+  }
+
+  const reviews = (data.reviews || []).filter((r) => r.text && r.rating >= 4);
+  if (!reviews.length) return;
+
+  reviews.forEach((r) => list.appendChild(renderReview(r)));
+  document.querySelector('[data-reviews-empty]').hidden = true;
+  initCarousel(document.querySelector('[data-carousel]'));
+}
+
+function initCarousel(carousel) {
+  carousel.hidden = false;
+  const track = carousel.querySelector('.reviews__list');
+  const prev = carousel.querySelector('[data-carousel-prev]');
+  const next = carousel.querySelector('[data-carousel-next]');
+  const nav = carousel.querySelector('.carousel__nav');
+
+  const step = () => {
+    const card = track.querySelector('.review');
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    return card ? card.offsetWidth + gap : track.clientWidth;
+  };
+
+  const update = () => {
+    const max = track.scrollWidth - track.clientWidth;
+    nav.hidden = max <= 1; // todas las reseñas entran: no hacen falta flechas
+    prev.disabled = track.scrollLeft <= 1;
+    next.disabled = track.scrollLeft >= max - 1;
+  };
+
+  prev.addEventListener('click', () => track.scrollBy({ left: -step() }));
+  next.addEventListener('click', () => track.scrollBy({ left: step() }));
+  track.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+}
+
+function starsFor(rating) {
+  const full = Math.round(rating);
+  return '★'.repeat(full) + '☆'.repeat(5 - full);
+}
+
+function renderReview(r) {
+  const li = document.createElement('li');
+  li.className = 'review';
+
+  const stars = document.createElement('span');
+  stars.className = 'stars';
+  stars.textContent = starsFor(r.rating);
+  stars.setAttribute('aria-label', `${r.rating} de 5 estrellas`);
+
+  const text = document.createElement('p');
+  text.className = 'review__text';
+  text.textContent = r.text;
+
+  li.append(stars, text);
+
+  if (r.text.length > 280) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'link-btn review__more';
+    more.textContent = 'Leer más';
+    more.addEventListener('click', () => {
+      const expanded = li.classList.toggle('is-expanded');
+      more.textContent = expanded ? 'Leer menos' : 'Leer más';
+    });
+    li.append(more);
+  }
+
+  const author = document.createElement('div');
+  author.className = 'review__author';
+  if (r.photo) {
+    const avatar = document.createElement('img');
+    avatar.src = r.photo;
+    avatar.alt = '';
+    avatar.loading = 'lazy';
+    avatar.referrerPolicy = 'no-referrer';
+    author.append(avatar);
+  }
+  const meta = document.createElement('div');
+  const name = document.createElement(r.authorUri ? 'a' : 'span');
+  name.textContent = r.author || 'Huésped';
+  if (r.authorUri) {
+    name.href = r.authorUri;
+    name.target = '_blank';
+    name.rel = 'noopener';
+  }
+  const when = document.createElement('span');
+  when.className = 'review__when';
+  when.textContent = r.when ? `${r.when}, en Google` : 'En Google';
+  meta.append(name, when);
+  author.append(meta);
+  li.append(author);
+
+  return li;
+}

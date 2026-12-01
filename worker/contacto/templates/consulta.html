@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>{{.Subject}}</title>
+  {{mso `<!--[if mso]><style>td,p,a{font-family:Arial,Helvetica,sans-serif !important;}</style><![endif]-->`}}
+  <style>
+    @media (max-width: 620px) {
+      .px { padding-left: 20px !important; padding-right: 20px !important; }
+      .stack td { display: block !important; width: auto !important; border-right: 0 !important; border-bottom: 1px solid #d8dccf !important; }
+      .stack td.last { border-bottom: 0 !important; }
+      .btn-cell { display: block !important; width: 100% !important; padding: 0 0 10px 0 !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#eef0e8;">
+  <span style="display:none !important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;max-height:0;max-width:0;overflow:hidden;mso-hide:all;">{{.Preheader}}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</span>
+
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#eef0e8" style="background-color:#eef0e8;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        {{mso `<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600"><tr><td><![endif]-->`}}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;width:100%;">
+
+          <!-- Encabezado con el logo -->
+          <tr>
+            <td class="px" bgcolor="#1e2b26" style="background-color:#1e2b26;padding:28px 36px;border-radius:6px 6px 0 0;border-bottom:3px solid #d7ad5e;">
+              <img src="https://www.magatia.com.ar/src/letras.png" width="150" height="46" alt="Magatia Alojamiento" style="display:block;width:150px;height:auto;border:0;outline:none;color:#d7ad5e;font-family:Georgia,'Times New Roman',Times,serif;font-size:24px;">
+            </td>
+          </tr>
+
+          <!-- Título -->
+          <tr>
+            <td class="px" bgcolor="#fafaf6" style="background-color:#fafaf6;padding:32px 36px 8px 36px;">
+              <h1 style="margin:0 0 8px 0;font-family:Georgia,'Times New Roman',Times,serif;font-size:28px;line-height:34px;font-weight:normal;color:#1e2b26;mso-line-height-rule:exactly;">Consulta de {{.Nombre}}</h1>
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#52605a;">Llegó desde el formulario de la web. Respondé este mail para contestarle directamente.</p>
+            </td>
+          </tr>
+
+          <!-- Resumen de la estadía -->
+          <tr>
+            <td class="px" bgcolor="#fafaf6" style="background-color:#fafaf6;padding:24px 36px 0 36px;">
+              <table role="presentation" class="stack" cellpadding="0" cellspacing="0" border="0" width="100%" style="border:1px solid #d8dccf;border-radius:6px;background-color:#ffffff;">
+                <tr>
+                  <td width="33%" valign="top" style="width:33%;padding:18px 16px;border-right:1px solid #d8dccf;">
+                    <p style="margin:0 0 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:18px;color:#52605a;">Llegada</p>
+                    <p style="margin:0;font-family:Georgia,'Times New Roman',Times,serif;font-size:20px;line-height:26px;color:#1e2b26;">{{.LlegadaFmt}}</p>
+                  </td>
+                  <td width="33%" valign="top" style="width:33%;padding:18px 16px;border-right:1px solid #d8dccf;">
+                    <p style="margin:0 0 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:18px;color:#52605a;">Salida</p>
+                    <p style="margin:0;font-family:Georgia,'Times New Roman',Times,serif;font-size:20px;line-height:26px;color:#1e2b26;">{{.SalidaFmt}}</p>
+                    {{- if .NochesFmt}}
+                    <p style="margin:4px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:18px;color:#52605a;">{{.NochesFmt}}</p>
+                    {{- end}}
+                  </td>
+                  <td class="last" width="33%" valign="top" style="width:33%;padding:18px 16px;">
+                    <p style="margin:0 0 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:18px;color:#52605a;">Personas</p>
+                    <p style="margin:0;font-family:Georgia,'Times New Roman',Times,serif;font-size:20px;line-height:26px;color:#1e2b26;">{{if .Personas}}{{.Personas}}{{else}}—{{end}}</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Datos de contacto -->
+          <tr>
+            <td class="px" bgcolor="#fafaf6" style="background-color:#fafaf6;padding:24px 36px 0 36px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td width="120" valign="top" style="width:120px;padding:10px 12px 10px 0;border-bottom:1px solid #d8dccf;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#52605a;">Nombre</td>
+                  <td valign="top" style="padding:10px 0;border-bottom:1px solid #d8dccf;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;color:#1f2a25;">{{.Nombre}}</td>
+                </tr>
+                <tr>
+                  <td width="120" valign="top" style="width:120px;padding:10px 12px 10px 0;border-bottom:1px solid #d8dccf;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#52605a;">Email</td>
+                  <td valign="top" style="padding:10px 0;border-bottom:1px solid #d8dccf;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;color:#1f2a25;"><a href="{{.ReplyHref}}" style="color:#7f5f22;text-decoration:underline;">{{.Email}}</a></td>
+                </tr>
+                <tr>
+                  <td width="120" valign="top" style="width:120px;padding:10px 12px 10px 0;border-bottom:1px solid #d8dccf;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#52605a;">Teléfono</td>
+                  <td valign="top" style="padding:10px 0;border-bottom:1px solid #d8dccf;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;color:#1f2a25;">{{if .Telefono}}<a href="{{.TelHref}}" style="color:#7f5f22;text-decoration:underline;">{{.Telefono}}</a>{{else}}—{{end}}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Mensaje -->
+          <tr>
+            <td class="px" bgcolor="#fafaf6" style="background-color:#fafaf6;padding:24px 36px 0 36px;">
+              <p style="margin:0 0 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#52605a;">Mensaje</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td style="padding:16px 18px;background-color:#ffffff;border-left:3px solid #d7ad5e;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:23px;color:#1f2a25;mso-line-height-rule:exactly;">{{if .Mensaje}}{{nl2br .Mensaje}}{{else}}<span style="color:#52605a;">Sin mensaje.</span>{{end}}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Botones -->
+          <tr>
+            <td class="px" bgcolor="#fafaf6" style="background-color:#fafaf6;padding:28px 36px 36px 36px;border-radius:0 0 6px 6px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td class="btn-cell" style="padding:0 10px 0 0;">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                      <tr>
+                        <td align="center" bgcolor="#d7ad5e" style="border-radius:999px;">
+                          <a href="{{.ReplyHref}}" target="_blank" style="display:block;padding:13px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#1e2b26;text-decoration:none;border-radius:999px;">Responder a {{.PrimerNombre}}</a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  {{- if .WhatsAppHref}}
+                  <td class="btn-cell" style="padding:0;">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                      <tr>
+                        <td align="center" bgcolor="#fafaf6" style="border-radius:999px;border:1.5px solid #1e2b26;">
+                          <a href="{{.WhatsAppHref}}" target="_blank" style="display:block;padding:13px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#1e2b26;text-decoration:none;border-radius:999px;">Escribirle por WhatsApp</a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  {{- end}}
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Pie -->
+          <tr>
+            <td class="px" style="padding:20px 36px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#52605a;text-align:center;">
+              Recibido el {{.Recibido}} desde el formulario de
+              <a href="https://www.magatia.com.ar/" style="color:#52605a;text-decoration:underline;">www.magatia.com.ar</a><br>
+              Magatia, Ituzaingó 836, La Paz, Entre Ríos
+            </td>
+          </tr>
+
+        </table>
+        {{mso `<!--[if mso]></td></tr></table><![endif]-->`}}
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "magatia-contacto",
+  "private": true,
+  "scripts": {
+    "build": "go run github.com/syumai/workers-go/cmd/workers-assets-gen -mode=go && GOOS=js GOARCH=wasm go build -trimpath -ldflags='-s -w' -o ./build/app.wasm .",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "go test ./..."
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

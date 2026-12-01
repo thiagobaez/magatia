@@ -1,67 +1,58 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Error 500 - Error Interno del Servidor</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-
-        body {
-            background-color: #f8f8f8;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            text-align: center;
-        }
-
-        .container {
-            max-width: 500px;
-            padding: 20px;
-            background: white;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-            border-radius: 10px;
-        }
-
-        h1 {
-            font-size: 50px;
-            color: #d7ad5e;
-        }
-
-        p {
-            font-size: 18px;
-            margin-bottom: 20px;
-        }
-
-        .btn {
-            display: inline-block;
-            padding: 10px 20px;
-            background: #d7ad5e;
-            color: white;
-            text-decoration: none;
-            border-radius: 5px;
-            transition: 0.3s;
-            cursor: pointer;
-        }
-
-        .btn:hover {
-            background: #9c7d44;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Error del servidor | Magatia</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/src/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Marcellus&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #1e2b26;
+      color: rgba(255, 255, 255, .8);
+      font: 1.0625rem/1.6 'Figtree', system-ui, sans-serif;
+      text-align: center;
+    }
+    main { max-width: 440px; }
+    img { width: 180px; height: auto; margin: 0 auto 40px; display: block; }
+    h1 {
+      margin: 0 0 .4em;
+      font: 400 clamp(2.25rem, 8vw, 3rem)/1.1 'Marcellus', serif;
+      color: #fff;
+    }
+    p { margin: 0 0 2rem; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      padding: .75em 1.5em;
+      border: 0;
+      border-radius: 999px;
+      background: #d7ad5e;
+      color: #1e2b26;
+      font: 600 1rem 'Figtree', system-ui, sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn:hover { background: #e4c07a; }
+    .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  </style>
 </head>
 <body>
-
-    <div class="container">
-        <h1>500</h1>
-        <p>¡Ups! Algo salió mal en el servidor.</p>
-        <button class="btn" onclick="location.reload()">Recargar Página</button>
-    </div>
-
+  <main>
+    <img src="/src/letras.png" alt="Magatia Alojamiento" width="1293" height="398">
+    <h1>Algo salió mal</h1>
+    <p>El servidor tuvo un problema al cargar la página. Probá de nuevo en unos segundos.</p>
+    <button class="btn" type="button" onclick="location.reload()">Recargar la página</button>
+  </main>
 </body>
 </html>

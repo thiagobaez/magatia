@@ -1,276 +1,531 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MAGATIA - La Paz, Entre Ríos</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="icon" href="src/favicon.png" type="image/png">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Magatia | Alojamiento en La Paz, Entre Ríos, a una cuadra del río</title>
+  <meta name="description" content="Departamento en planta alta para 2 a 6 personas en el centro de La Paz, Entre Ríos. A una cuadra del balneario y el río Paraná, con parrilla, patio y cochera para dos vehículos.">
+  <link rel="canonical" href="https://www.magatia.com.ar/">
+  <meta name="theme-color" content="#1e2b26">
 
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-DVLFKWJ1KC">
-</script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Magatia">
+  <meta property="og:title" content="Magatia | Alojamiento en La Paz, Entre Ríos">
+  <meta property="og:description" content="Departamento para 2 a 6 personas, a una cuadra del río Paraná.">
+  <meta property="og:url" content="https://www.magatia.com.ar/">
+  <meta property="og:image" content="https://www.magatia.com.ar/src/web/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
 
-  gtag('config', 'G-DVLFKWJ1KC');
-</script>
+  <link rel="icon" href="src/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link rel="preload" as="image" href="src/web/hero-1200.webp" imagesrcset="src/web/hero-1200.webp 1200w, src/web/hero-2400.webp 2400w" imagesizes="100vw">
+  <link rel="stylesheet" href="style.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "LodgingBusiness",
+    "name": "Magatia",
+    "description": "Departamento en planta alta para 2 a 6 personas en el centro de La Paz, Entre Ríos, a una cuadra del río Paraná.",
+    "url": "https://www.magatia.com.ar/",
+    "image": "https://www.magatia.com.ar/src/web/og.jpg",
+    "telephone": "+5493437449165",
+    "email": "consultas@magatia.com.ar",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Ituzaingó 836",
+      "addressLocality": "La Paz",
+      "addressRegion": "Entre Ríos",
+      "postalCode": "3190",
+      "addressCountry": "AR"
+    },
+    "geo": { "@type": "GeoCoordinates", "latitude": -30.739981, "longitude": -59.647015 },
+    "sameAs": [
+      "https://www.facebook.com/magatialp",
+      "https://www.instagram.com/magatialp",
+      "https://www.airbnb.com.ar/rooms/1080392060215179410"
+    ]
+  }
+  </script>
+
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-DVLFKWJ1KC"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-DVLFKWJ1KC');
+  </script>
 </head>
 <body>
-    <header>
-        <div class="logo" id="inicio">
-            <img src="src/magatia.png" alt="Logo de Magatia">
-        </div>
-        <button class="menu-toggle" aria-label="Abrir menú">
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-        <nav class="menu">
-            <ul>
-                <li><a href="#" onclick="scrollToSection('inicio')">Inicio</a></li>
-                <li><a href="#" onclick="scrollToSection('services')">Servicios</a></li>
-                <li><a href="#" onclick="scrollToSection('ubicacion')">Ubicación</a></li>
-                <li><a href="#" onclick="scrollToSection('contacto')">Contacto</a></li>
-            </ul>
-        </nav>
-    </header>
-    <div class="lapaz">
-        <img src="src/atardecer2.jpg" alt="atardecer">
-        <div class="texto">
-            <h1>Conocé La Paz: Donde la tranquilidad y la naturaleza se encuentran</h1>
-        </div>
+  <a class="skip-link" href="#departamento">Saltar al contenido</a>
+
+  <header class="site-header" id="top">
+    <div class="site-header__inner">
+      <a href="#top" class="brand" aria-label="Magatia, volver al inicio">
+        <img src="src/magatia.png" alt="Magatia Alojamiento" width="1839" height="526">
+      </a>
+
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Abrir menú">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav class="menu" id="menu" aria-label="Principal">
+        <ul>
+          <li><a href="#departamento">El departamento</a></li>
+          <li><a href="#fotos">Fotos</a></li>
+          <li><a href="#resenas">Reseñas</a></li>
+          <li><a href="#que-hacer">Qué hacer</a></li>
+          <li><a href="#ubicacion">Ubicación</a></li>
+        </ul>
+        <a class="btn btn--gold btn--small" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Consultar
+        </a>
+      </nav>
     </div>
-    <div class="whatsapp-flotante">
-        <a href="https://wa.me/5493437449165">
-        <img src="src/whatsapp.svg"> </a>
+  </header>
+
+  <section class="hero" aria-labelledby="hero-title">
+    <img class="hero__img"
+         src="src/web/hero-1200.webp"
+         srcset="src/web/hero-1200.webp 1200w, src/web/hero-2400.webp 2400w"
+         sizes="100vw"
+         alt="Atardecer sobre el río Paraná en La Paz, con un kayak a lo lejos"
+         fetchpriority="high">
+    <div class="hero__content">
+      <div class="hero__text">
+        <h1 id="hero-title">A una cuadra<br>del río Paraná</h1>
+        <p class="hero__lead">Departamento en planta alta para 2 a 6 personas, en pleno centro de La Paz, Entre Ríos.</p>
+      <div class="hero__actions">
+        <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Consultar disponibilidad
+        </a>
+        <a class="btn btn--ghost" href="#fotos">Ver fotos</a>
+      </div>
+      </div>
     </div>
-    <main>
-       
-        <div class="intro">
-            <div class="bienvenidos">
-                <h2>Nuestro Alojamiento</h2>
-                <p>Bienvenido a <strong>Magatia</strong>, un amplio departamento en planta alta, ideal para disfrutar de una estadia cómoda en el corazón de <strong>La Paz, Entre Ríos</strong>.</p>
-                <ul>
-                    <li>Ubicado en pleno centro de la ciudad.</li>
-                    <li>A solo una cuadra del balneario y el río Paraná.</li>
-                    <li>A dos cuadras de la Plaza 25 de Mayo, el punto de encuentro principal.</li>
-                    <li>Cerca de restaurantes, bares y comercios locales.</li>
-                    <li>Ambiente acogedor, con todas las comodidades para una estadía placentera.</li>
-                </ul>
+  </section>
+
+  <main>
+    <section class="intro" id="departamento" aria-labelledby="intro-title">
+      <div class="container intro__grid">
+        <div class="intro__text">
+          <h2 id="intro-title">El departamento</h2>
+          <p>Magatia es un departamento amplio en planta alta, con techos de madera, ventanales en arco y patio propio. Está en el centro de La Paz: caminás una cuadra y llegás al balneario, y dos más hasta la plaza 25 de Mayo.</p>
+          <p>Tenés restaurantes, bares y comercios a pocos pasos, y cochera para dejar el auto toda la estadía.</p>
+
+          <dl class="facts">
+            <div>
+              <dt>Hasta 6 personas</dt>
+              <dd>Habitación doble, dormitorio con dos camas, dos marineras y futón</dd>
             </div>
-                <img src="src/0.jpg" alt="Frente de Magatia">
+            <div>
+              <dt>1 cuadra</dt>
+              <dd>del balneario y el río Paraná</dd>
+            </div>
+            <div>
+              <dt>2 cuadras</dt>
+              <dd>de la plaza 25 de Mayo</dd>
+            </div>
+            <div>
+              <dt>Cochera</dt>
+              <dd>para dos vehículos</dd>
+            </div>
+          </dl>
         </div>
 
-        
-        <section class="services" id="services">
-            <h2>Servicios y Comodidades</h2>
+        <figure class="intro__media">
+          <img class="arch" src="src/web/8-1600.webp" srcset="src/web/8-700.webp 525w, src/web/8-1600.webp 1200w" sizes="(min-width: 900px) 40vw, 90vw" alt="Living y comedor con techo de madera, mesa larga y futón" width="1200" height="1600" loading="lazy">
+          <img class="intro__facade" src="src/web/0-700.webp" alt="Frente de Magatia con la escalera a la planta alta" width="700" height="469" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section class="amenities" id="comodidades" aria-labelledby="amenities-title">
+      <div class="container">
+        <h2 id="amenities-title">Lo que vas a encontrar</h2>
+        <div class="amenities__grid">
+          <div class="amenities__group">
+            <h3>Para dormir</h3>
             <ul>
-                <li><i class="fa-solid fa-user-group"></i> Capacidad de 2 a 6 personas</li>
-                <li><i class="fa-solid fa-dollar-sign"></i> Precio por persona</li>
-                <li><i class="fa-solid fa-bed"></i> Habitación con cama de dos plazas</li>
-                <li><i class="fa-solid fa-bed"></i> Dormis con dos camas simples</li>
-                <li><i class="fa-solid fa-bed"></i> Dos camas tipo marinera</li>
-                <li><i class="fa-solid fa-couch"></i> Futón en la sala de estar</li>
-                <li><i class="fa-solid fa-wifi"></i> Conexión Wi-Fi</li>
-                <li><i class="fa-solid fa-tv"></i> Televisión por cable</li>
-                <li><i class="fa-solid fa-temperature-arrow-up"></i> Calefacción</li>
-                <li><i class="fa-solid fa-fire"></i> Parrilla</li>
-                <li><i class="fa-solid fa-tree"></i> Patio</li>
-                <li><i class="fa-solid fa-car"></i> Cochera para dos vehículos</li>
-                <li><i class="fa-solid fa-mug-hot"></i> Desayuno seco</li>                
-                <li><i class="fa-solid fa-snowflake"></i> Aire acondicionado en sala y habitaciones</li>
-                <li><i class="fa-solid fa-kitchen-set"></i> Cocina equipada con utensilios, cubiertos y vajilla</li>
+              <li><i class="fa-solid fa-bed" aria-hidden="true"></i> Habitación con cama de dos plazas</li>
+              <li><i class="fa-solid fa-bed" aria-hidden="true"></i> Dormitorio con dos camas simples</li>
+              <li><i class="fa-solid fa-bed" aria-hidden="true"></i> Dos camas tipo marinera</li>
+              <li><i class="fa-solid fa-couch" aria-hidden="true"></i> Futón en la sala de estar</li>
             </ul>
-        </section>
+          </div>
+          <div class="amenities__group">
+            <h3>Cocina y comidas</h3>
+            <ul>
+              <li><i class="fa-solid fa-kitchen-set" aria-hidden="true"></i> Cocina equipada con utensilios, cubiertos y vajilla</li>
+              <li><i class="fa-solid fa-fire" aria-hidden="true"></i> Parrilla</li>
+              <li><i class="fa-solid fa-mug-hot" aria-hidden="true"></i> Desayuno seco</li>
+            </ul>
+          </div>
+          <div class="amenities__group">
+            <h3>Confort</h3>
+            <ul>
+              <li><i class="fa-solid fa-snowflake" aria-hidden="true"></i> Aire acondicionado en sala y habitaciones</li>
+              <li><i class="fa-solid fa-temperature-arrow-up" aria-hidden="true"></i> Calefacción</li>
+              <li><i class="fa-solid fa-wifi" aria-hidden="true"></i> Wi-Fi</li>
+              <li><i class="fa-solid fa-tv" aria-hidden="true"></i> Televisión por cable</li>
+            </ul>
+          </div>
+          <div class="amenities__group">
+            <h3>Afuera</h3>
+            <ul>
+              <li><i class="fa-solid fa-tree" aria-hidden="true"></i> Patio</li>
+              <li><i class="fa-solid fa-car" aria-hidden="true"></i> Cochera para dos vehículos</li>
+            </ul>
+          </div>
+        </div>
+        <p class="amenities__note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> La tarifa es por persona. Escribinos con tus fechas y te pasamos el precio.</p>
+      </div>
+    </section>
 
-        <h1 class="galeria-img">Galería de imágenes</h1>
-        <div class="galeria">
-            <img src="src/2.jpg" onclick="openLightbox(0)">
-            <img src="src/3.jpg" onclick="openLightbox(1)">
-            <img src="src/122.jpg" onclick="openLightbox(2)">
-            <img src="src/23.jpg" onclick="openLightbox(3)">
-            <img src="src/7.jpg" onclick="openLightbox(4)" style="grid-column: span 2;">
-            <img src="src/8.jpg" onclick="openLightbox(5)">
-            <img src="src/6.jpg" onclick="openLightbox(6)">
-            <img src="src/9.jpg" onclick="openLightbox(7)" style="grid-column: span 2;">
-            <img src="src/10.jpg" onclick="openLightbox(8)">
-            <img src="src/11.jpg" onclick="openLightbox(9)">
+    <section class="gallery" id="fotos" aria-labelledby="gallery-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="gallery-title">Fotos</h2>
+          <button class="link-btn" type="button" data-open="0">Ver las 14 fotos</button>
         </div>
 
-        <div id="lightbox" class="lightbox">
-            <span class="close" onclick="closeLightbox()">&times;</span>
-            <img class="lightbox-content" id="lightbox-img">
-            <span class="prev" onclick="changeImage(-1)">&#10094;</span>
-            <span class="next" onclick="changeImage(1)">&#10095;</span>
+        <div class="gallery__grid">
+          <button type="button" class="g g--big" data-open="0"><img src="src/web/8-700.webp" alt="Living y comedor con techo de madera" loading="lazy"></button>
+          <button type="button" class="g g--tall" data-open="1"><img src="src/web/23-700.webp" alt="Habitación con cama de dos plazas" loading="lazy"></button>
+          <button type="button" class="g" data-open="2"><img src="src/web/122-700.webp" alt="Dormitorio con dos camas simples y ventanales en arco" loading="lazy"></button>
+          <button type="button" class="g" data-open="3"><img src="src/web/11-700.webp" alt="Patio con arcos y piso de baldosas" loading="lazy"></button>
+          <button type="button" class="g g--wide" data-open="4"><img src="src/web/9-700.webp" alt="Cocina con parrilla de ladrillo" loading="lazy"></button>
+          <button type="button" class="g g--wide" data-open="5"><img src="src/web/7-700.webp" alt="Ambiente con dos camas tipo marinera" loading="lazy"></button>
+          <button type="button" class="g" data-open="6"><img src="src/web/6-700.webp" alt="Sala de estar con futón" loading="lazy"></button>
+          <button type="button" class="g g--wide-lg" data-open="7"><img src="src/web/4-700.webp" alt="Dormitorio con ventanales en arco" loading="lazy"></button>
+          <button type="button" class="g g--more" data-open="8"><img src="src/web/13-700.webp" alt="Cocina con alacena de madera y parrilla" loading="lazy"><span>+5 fotos</span></button>
         </div>
 
-        <section class="ubicacion" id="ubicacion">
-            <h2>Ubicación</h2>
-            <div class="mapa-container">
-                <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3429.2321106065306!2d-59.647014999999996!3d-30.739981000000004!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95b34d8d16d063e1%3A0x1a8cd1448ae96cab!2sMagatia!5e0!3m2!1ses-419!2sar!4v1739575842830!5m2!1ses-419!2sar" width="100" height="auto" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-            </div>
-        </section>
+        <!-- Lista completa para el visor de fotos (en el mismo orden que la grilla) -->
+        <ul class="gallery__all" hidden>
+          <li data-src="src/web/8-1600.webp" data-alt="Living y comedor con techo de madera"></li>
+          <li data-src="src/web/23-1600.webp" data-alt="Habitación con cama de dos plazas"></li>
+          <li data-src="src/web/122-1600.webp" data-alt="Dormitorio con dos camas simples y ventanales en arco"></li>
+          <li data-src="src/web/11-1600.webp" data-alt="Patio con arcos y piso de baldosas"></li>
+          <li data-src="src/web/9-1600.webp" data-alt="Cocina con parrilla de ladrillo"></li>
+          <li data-src="src/web/7-1600.webp" data-alt="Ambiente con dos camas tipo marinera"></li>
+          <li data-src="src/web/6-1600.webp" data-alt="Sala de estar con futón"></li>
+          <li data-src="src/web/4-1600.webp" data-alt="Dormitorio con ventanales en arco"></li>
+          <li data-src="src/web/13-1600.webp" data-alt="Cocina con alacena de madera y parrilla"></li>
+          <li data-src="src/web/5-1600.webp" data-alt="Dormitorio con techo de madera"></li>
+          <li data-src="src/web/10-1600.webp" data-alt="Sala con televisor y aire acondicionado"></li>
+          <li data-src="src/web/12-1600.webp" data-alt="Habitación con cama de dos plazas y mesas de luz"></li>
+          <li data-src="src/web/1-1600.webp" data-alt="Baño con ducha"></li>
+          <li data-src="src/web/3-1600.webp" data-alt="Baño"></li>
+        </ul>
+      </div>
+    </section>
 
-        <a href="https://g.page/r/Cats6YpE0YwaEAE/review" target="_blank"><h1 class="opina">¡Opiná acerca de nosotros en  <img src="src/google.svg">!</h1></a>
-
-        <section class="contacto" id="contacto">
-            <h2 class="contacto-titulo">¡Consultá por tarifas y disponibilidad!</h2>
-            <div class="contacto-info">
-                <p><i class="fa-solid fa-envelope"></i> <a href="/cdn-cgi/l/email-protection#0e6d61607d7b627a6f7d4e636f696f7a676f206d6163206f7c"><span class="__cf_email__" data-cfemail="ed8e82839e9881998c9ead808c8a8c99848cc38e8280c38c9f">[email&#160;protected]</span></a></p>
-                <p><i class="fa-solid fa-phone"></i> <a href="tel:+5493437449165">+54 9 3437 44-9165</a></p>
-                <p><i class="fa-brands fa-whatsapp"></i> <a href="https://wa.me/5493437449165" target="_blank">WhatsApp</a></p>
-            </div>
-        </section>
-
-        <section class="actividades">
-            <h2>¿Qué hacer en La Paz?</h2>
-            <div class="grid-actividades">
-                <div class="actividad">
-                    <h3>🌊 Playas</h3>
-                    <p>Disfrutá de las playas del río Paraná, con parrillas, mesas y sombra para un día perfecto.</p>
-                    <img src="src/balneario.jpg" alt="Playas">
-                </div>
-                <div class="actividad">
-                    <h3>🎣 Pesca Deportiva</h3>
-                    <p>Uno de los mejores destinos de pesca del país. Excursiones guiadas para atrapar dorados y surubíes.</p>
-                    <img src="src/pesca.jpg" alt="Pesca Deportiva">
-
-                </div>
-                <div class="actividad">
-                    <h3>♨️ Termas de La Paz</h3>
-                    <p>Relajate en aguas termales con vistas al río. Spa y piletas de distintas temperaturas.</p>
-                    <img src="src/termas.jpg" alt="Termas de La Paz">
-                </div>
-                <div class="actividad">
-                    <h3>🚤 Paseos en lancha</h3>
-                    <p>Recorré las islas y arroyos del delta en excursiones guiadas con increíbles vistas.</p>
-                    <img src="src/lancha.jpg" alt="Paseos en lancha">
-
-                </div>
-                <div class="actividad">
-                    <h3>🎭 Fiestas populares</h3>
-                    <p>Si venís en época de festivales, podés disfrutar de eventos como la Fiesta del Surubí Entrerriano y el Carnaval de La Paz.</p>
-                    <img src="src/fiestasurubi.jpg" alt="Fiestas">
-                </div>
-                <div class="actividad">
-                    <h3>🍽️ Gastronomía local</h3>
-                    <p>Degustá platos típicos como pacú a la parrilla, dorado, surubi y postres caseros.</p>
-                    <img src="src/comida.jpg" alt="Gastronomía local">
-
-                </div>
-                <div class="actividad">
-                    <h3>🌅 Paseo en Kayak</h3>
-                    <p>Alquilá un kayak y remá por el río Paraná mientras disfrutás de un atardecer increíble.</p>
-                    <img src="src/kayak.jpg" alt="Paseo en Kayak al Atardecer">
-
-                </div>
-            
-                <section class="actividad">
-                    <div class="actividad-contenido">
-                        <h3>🏊‍♂️🚴‍♂️🏃‍♂️ Tría de La Paz</h3>
-                        <p>Reúne a atletas de todo el mundo para competir en natación, ciclismo y running, recorriendo los hermosos paisajes de la ciudad.</p>
-                        <img src="src/lapaz.webp" alt="Tría de La Paz">
-                    </div>
-                </section>
-            </div>
-        </section>
-        
-       
-            
-
-    </main>
-    <footer>
-        <div class="elementos-footer">
-            <div class="social-media">
-                <img src="/src/letras.png" alt="magatia" class="logo-footer">
-                <h4>¡Seguinos en nuestras redes sociales!</h4>
-                <div class="social-icons">
-
-                    <a href="https://www.facebook.com/magatialp" target="_blank" class="icon facebook">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-                            <path d="M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.8 194.2 504.5V334.2H141.4V256h52.8V222.3c0-87.1 39.4-127.5 125-127.5c16.2 0 44.2 3.2 55.7 6.4V172c-6-.6-16.5-1-29.6-1c-42 0-58.2 15.9-58.2 57.2V256h83.6l-14.4 78.2H287V510.1C413.8 494.8 512 386.9 512 256z"/>
-                        </svg>
-                    </a>
-            
-                    <a href="https://www.instagram.com/magatialp" target="_blank" class="icon instagram">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512">
-                            <path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/>
-                        </svg>
-                    </a>
-
-                    <a href="https://www.airbnb.com.ar/rooms/1080392060215179410" target="_blank" class="icon airbnb">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512">
-                            <path d="M224 373.12c-25.24-31.67-40.08-59.43-45-83.18-22.55-88 112.61-88 90.06 0-5.45 24.25-20.29 52-45 83.18zm138.15 73.23c-42.06 18.31-83.67-10.88-119.3-50.47 103.9-130.07 46.11-200-18.85-200-54.92 0-85.16 46.51-73.28 100.5 6.93 29.19 25.23 62.39 54.43 99.5-32.53 36.05-60.55 52.69-85.15 54.92-50 7.43-89.11-41.06-71.3-91.09 15.1-39.16 111.72-231.18 115.87-241.56 15.75-30.07 25.56-57.4 59.38-57.4 32.34 0 43.4 25.94 60.37 59.87 36 70.62 89.35 177.48 114.84 239.09 13.17 33.07-1.37 71.29-37.01 86.64zm47-136.12C280.27 35.93 273.13 32 224 32c-45.52 0-64.87 31.67-84.66 72.79C33.18 317.1 22.89 347.19 22 349.81-3.22 419.14 48.74 480 111.63 480c21.71 0 60.61-6.06 112.37-62.4 58.68 63.78 101.26 62.4 112.37 62.4 62.89.05 114.85-60.86 89.61-130.19.02-3.89-16.82-38.9-16.82-39.58z"/>
-                        </svg>
-                    </a>
-
-                    <a href="https://www.turismoentrerios.com/magatia" target="_blank" class="icon entrerios">
-                        <?xml version="1.0" encoding="iso-8859-1"?>
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 490">
-                            <g>
-                                <path d="M445.06,154.352C410.115,77.368,333.233,26.827,248.63,25.425c-87.761-1.454-167.512,49.093-203.714,128.93
-                                    C19.6,157.729,0,179.451,0,205.675v78.647c0,26.227,19.604,47.95,44.924,51.321C80.517,414.166,158.449,464.605,245,464.605
-                                    c86.558,0,164.489-50.435,200.077-128.963c25.319-3.371,44.923-25.094,44.923-51.32v-78.647
-                                    C490,179.443,470.387,157.716,445.06,154.352z M248.32,44.113c74.364,1.232,142.218,43.957,175.786,109.772H65.871
-                                    C100.599,85.593,171.068,42.833,248.32,44.113z M245,445.915c-76.138,0-144.986-42.66-179.12-109.803h358.24
-                                    C389.989,403.255,321.144,445.915,245,445.915z M471.31,284.322c0,18.252-14.848,33.1-33.1,33.1H51.79
-                                    c-18.252,0-33.1-14.848-33.1-33.1v-78.647c0-18.252,14.848-33.1,33.1-33.1h386.42c18.252,0,33.1,14.848,33.1,33.1V284.322z"/>
-                                <polygon points="135.931,258.049 120.134,209.152 98.323,209.152 82.526,258.049 66.729,209.152 43.403,209.152 70.936,290.094 
-                                    94.252,290.094 109.302,246.011 124.195,290.094 147.667,290.094 175.2,209.152 151.728,209.152 	"/>
-                                <polygon points="271.634,258.049 255.837,209.152 234.026,209.152 218.228,258.049 202.432,209.152 179.106,209.152 
-                                    206.639,290.094 229.955,290.094 245.005,246.011 259.898,290.094 283.369,290.094 310.903,209.152 287.431,209.152 	"/>
-                                <polygon points="407.337,258.049 391.539,209.152 369.729,209.152 353.931,258.049 338.135,209.152 314.809,209.152 
-                                    342.342,290.094 365.658,290.094 380.708,246.011 395.601,290.094 419.072,290.094 446.605,209.152 423.134,209.152 	"/>
-                            </g>
-                            </svg>
-                    </a>
-
-    
-                </div>
-            </div>
-            <div class="footer-links">
-                <h4>Enlaces útiles</h4>
-                <ul>
-                    <li><a href="#" onclick="scrollToSection('inicio')">Inicio</a></li>
-                    <li><a href="#" onclick="scrollToSection('services')">Servicios</a></li>
-                    <li><a href="#" onclick="scrollToSection('ubicacion')">Ubicación</a></li>
-                    <li><a href="#" onclick="scrollToSection('contacto')">Contacto</a></li>
-                </ul>
-            </div>
-            <div class="contact-info">
-                <h4>Contacto</h4>
-                <ul>
-                    <li>
-                        <a href="https://maps.app.goo.gl/3a1MSE8tu7v3yhep8" target="_blank">
-                        <i class="fa-solid fa-location-dot"></i>
-                        Ituzaingó 836, La Paz, Entre Ríos (3190)
-                        </a>
-                    </li>
-                    <li>
-                        <a href="tel:+5493437449165" target="_blank"> <i class="fa-solid fa-phone"></i> +54 9 3437 44-9165
-                        </a>
-                    </li>
-                    <li>
-                        <a href="/cdn-cgi/l/email-protection#fa999594898f968e9b89ba979b9d9b8e939bd4999597d49b88" target="_blank">
-                        <i class="fa-solid fa-envelope"> </i> <span class="__cf_email__" data-cfemail="a7c4c8c9d4d2cbd3c6d4e7cac6c0c6d3cec689c4c8ca89c6d5">[email&#160;protected]</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="https://wa.me/5493437449165">
-                            <i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
-                    
-                    </li>
-                </ul>
-            </div>
+    <section class="reviews" id="resenas" aria-labelledby="reviews-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="reviews-title">Lo que dicen los huéspedes</h2>
+          <p class="reviews__summary" data-reviews-summary hidden>
+            <span class="reviews__score" data-reviews-score></span>
+            <span class="stars" data-reviews-stars aria-hidden="true"></span>
+            <span data-reviews-count></span>
+          </p>
         </div>
-        <div class="copyright">
-            <p>&copy; 2025 MAGATIA | Todos los derechos reservados.</p>
+
+        <div class="carousel" data-carousel hidden>
+          <ul class="reviews__list" data-reviews-list aria-label="Reseñas de huéspedes en Google"></ul>
+          <div class="carousel__nav">
+            <button class="carousel__btn" type="button" data-carousel-prev aria-label="Reseñas anteriores"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+            <button class="carousel__btn" type="button" data-carousel-next aria-label="Más reseñas"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+          </div>
         </div>
-    </footer>
-    <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="script.js"></script>
+
+        <div class="reviews__cta">
+          <p data-reviews-empty>¿Ya te hospedaste en Magatia? Tu reseña ayuda a otros viajeros a elegir.</p>
+          <div class="reviews__actions">
+            <a class="btn btn--dark" href="https://g.page/r/Cats6YpE0YwaEAE/review" target="_blank" rel="noopener">
+              <i class="fa-brands fa-google" aria-hidden="true"></i> Dejar una reseña
+            </a>
+            <a class="btn btn--outline" data-reviews-link href="https://www.google.com/maps/search/?api=1&amp;query=Magatia%20Ituzaing%C3%B3%20836%20La%20Paz%20Entre%20R%C3%ADos" target="_blank" rel="noopener">Ver todas en Google</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="activities" id="que-hacer" aria-labelledby="activities-title">
+      <div class="container">
+        <h2 id="activities-title">Qué hacer en La Paz</h2>
+        <p class="section-lead">La Paz vive del río: playas, pesca, islas y termas, todo a pocos minutos del departamento.</p>
+
+        <div class="activities__grid">
+          <article class="activity activity--feature">
+            <img src="src/web/balneario-900.webp" alt="Playa del balneario sobre el río Paraná" loading="lazy">
+            <h3>Playas del Paraná</h3>
+            <p>Arena, sombra, parrillas y mesas para pasar el día en el río. El balneario está a una cuadra.</p>
+          </article>
+          <article class="activity activity--feature">
+            <img src="src/web/termas-900.webp" alt="Piletas de las Termas de La Paz" loading="lazy">
+            <h3>Termas de La Paz</h3>
+            <p>Once piletas de agua termal, de 35 a 42 °C, en un predio frente al río. Un buen plan para cualquier época del año.</p>
+          </article>
+          <article class="activity">
+            <img src="src/web/pesca-900.webp" alt="Pescador con un dorado" loading="lazy">
+            <h3>Pesca deportiva</h3>
+            <p>Dorados, surubíes y patíes, con excursiones guiadas desde el puerto.</p>
+          </article>
+          <article class="activity">
+            <img src="src/web/kayak-900.webp" alt="Kayak en el río al atardecer" loading="lazy">
+            <h3>Kayak al atardecer</h3>
+            <p>Alquilá un kayak y remá por el Paraná mientras cae el sol.</p>
+          </article>
+          <article class="activity">
+            <img src="src/web/lancha-900.webp" alt="Lancha recorriendo las islas" loading="lazy">
+            <h3>Paseos en lancha</h3>
+            <p>Excursiones guiadas por las islas y los arroyos.</p>
+          </article>
+          <article class="activity">
+            <img src="src/web/comida-900.webp" alt="Pescado de río a la parrilla" loading="lazy">
+            <h3>Cocina de río</h3>
+            <p>Pacú a la parrilla, dorado, surubí, empanadas de pescado y postres caseros.</p>
+          </article>
+          <article class="activity">
+            <img src="src/web/fiestasurubi-900.webp" alt="Fiesta del Surubí Entrerriano" loading="lazy">
+            <h3>Fiestas populares</h3>
+            <p>La Fiesta del Surubí Entrerriano y el Carnaval de La Paz, según la temporada.</p>
+          </article>
+          <article class="activity">
+            <img src="src/web/lapaz-900.webp" alt="Competidores del Triatlón de La Paz" loading="lazy">
+            <h3>Triatlón de La Paz</h3>
+            <p>Natación en el río, ciclismo y running, con atletas de todo el país y del exterior.</p>
+          </article>
+        </div>
+
+        <div class="more-places">
+          <h3>Para recorrer a pie</h3>
+          <ul>
+            <li><strong>Parque Berón de Astrada y Museo Regional.</strong> Barrancas, arboledas y una de las mejores vistas del río.</li>
+            <li><strong>Plaza 25 de Mayo.</strong> El punto de encuentro de la ciudad, a dos cuadras.</li>
+            <li><strong>Museo de Bellas Artes y Casa de la Cultura.</strong> Muestras y talleres de música, teatro y pintura.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="seasons" id="cuando-venir" aria-labelledby="seasons-title">
+      <div class="container">
+        <h2 id="seasons-title">Cuándo venir</h2>
+        <p class="section-lead">El río y las termas están todo el año. Estas son las fechas que más mueven la ciudad.</p>
+        <ol class="timeline">
+          <li>
+            <span class="timeline__when">Enero</span>
+            <div>
+              <h3>Triatlón Internacional de La Paz</h3>
+              <p>Más de 40 ediciones. En 2026 reunió a más de 700 atletas.</p>
+            </div>
+          </li>
+          <li>
+            <span class="timeline__when">Enero y febrero</span>
+            <div>
+              <h3>Carnaval de La Paz</h3>
+              <p>Comparsas los sábados de verano. Temporada alta de playa.</p>
+            </div>
+          </li>
+          <li>
+            <span class="timeline__when">Marzo o abril</span>
+            <div>
+              <h3>Fiesta Provincial del Surubí Entrerriano</h3>
+              <p>Concurso de pesca con más de cien lanchas saliendo desde el puerto.</p>
+            </div>
+          </li>
+          <li>
+            <span class="timeline__when">Julio</span>
+            <div>
+              <h3>Aniversario de la ciudad</h3>
+              <p>La Paz fue fundada en 1835 y cada julio celebra un año más con fiestas en la ciudad.</p>
+            </div>
+          </li>
+          <li>
+            <span class="timeline__when">Invierno</span>
+            <div>
+              <h3>Temporada de termas</h3>
+              <p>Agua caliente al aire libre con vista al río: el mejor plan de los meses fríos.</p>
+            </div>
+          </li>
+        </ol>
+        <p class="seasons__note">Las fechas cambian cada año. Confirmalas con la Oficina de Turismo de La Paz antes de reservar.</p>
+      </div>
+    </section>
+
+    <section class="location" id="ubicacion" aria-labelledby="location-title">
+      <div class="container location__grid">
+        <div class="location__text">
+          <h2 id="location-title">Ubicación</h2>
+          <address>
+            Ituzaingó 836<br>
+            La Paz, Entre Ríos (3190)
+          </address>
+          <ul class="distances">
+            <li><span>Balneario y río Paraná</span><span>1 cuadra</span></li>
+            <li><span>Plaza 25 de Mayo</span><span>2 cuadras</span></li>
+            <li><span>Paraná, por Ruta Nacional 12</span><span>175 km</span></li>
+            <li><span>Buenos Aires, por Rutas 9 y 12</span><span>620 km</span></li>
+          </ul>
+          <div class="location__actions">
+            <a class="btn btn--dark" href="https://maps.app.goo.gl/3a1MSE8tu7v3yhep8" target="_blank" rel="noopener">
+              <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Cómo llegar
+            </a>
+          </div>
+        </div>
+        <div class="location__map">
+          <iframe title="Mapa de Magatia en La Paz, Entre Ríos" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3429.2321106065306!2d-59.647014999999996!3d-30.739981000000004!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95b34d8d16d063e1%3A0x1a8cd1448ae96cab!2sMagatia!5e0!3m2!1ses-419!2sar!4v1739575842830!5m2!1ses-419!2sar" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact" id="contacto" aria-labelledby="contact-title">
+      <div class="container contact__grid">
+        <div class="contact__intro">
+          <h2 id="contact-title">Consultá tarifas y fechas</h2>
+          <p>Contanos cuándo querés venir y cuántos son. Te respondemos por mail con el precio y la disponibilidad.</p>
+          <p class="contact__or">¿Preferís algo más rápido?</p>
+          <div class="contact__actions">
+            <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
+              <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
+            </a>
+            <a class="btn btn--ghost" href="https://www.airbnb.com.ar/rooms/1080392060215179410" target="_blank" rel="noopener">
+              <i class="fa-brands fa-airbnb" aria-hidden="true"></i> Reservar en Airbnb
+            </a>
+          </div>
+          <ul class="contact__alt">
+            <li><a href="tel:+5493437449165"><i class="fa-solid fa-phone" aria-hidden="true"></i> +54 9 3437 44-9165</a></li>
+            <li><a href="mailto:consultas@magatia.com.ar"><i class="fa-solid fa-envelope" aria-hidden="true"></i> consultas@magatia.com.ar</a></li>
+          </ul>
+        </div>
+
+        <form class="form" action="/api/contacto" method="post" data-contact-form>
+          <div class="form__row">
+            <div class="field">
+              <label for="f-nombre">Nombre</label>
+              <input id="f-nombre" name="nombre" type="text" autocomplete="name" maxlength="80" required>
+            </div>
+            <div class="field">
+              <label for="f-email">Email</label>
+              <input id="f-email" name="email" type="email" autocomplete="email" maxlength="120" required>
+            </div>
+          </div>
+          <div class="form__row">
+            <div class="field">
+              <label for="f-llegada">Llegada</label>
+              <input id="f-llegada" name="llegada" type="date">
+            </div>
+            <div class="field">
+              <label for="f-salida">Salida</label>
+              <input id="f-salida" name="salida" type="date">
+            </div>
+          </div>
+          <div class="form__row">
+            <div class="field">
+              <label for="f-personas">Personas</label>
+              <select id="f-personas" name="personas">
+                <option value="">Elegí</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-telefono">Teléfono <span class="field__optional">(opcional)</span></label>
+              <input id="f-telefono" name="telefono" type="tel" autocomplete="tel" maxlength="40">
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-mensaje">Mensaje <span class="field__optional">(opcional)</span></label>
+            <textarea id="f-mensaje" name="mensaje" rows="4" maxlength="2000" placeholder="Por ejemplo: venimos con dos chicos y una mascota."></textarea>
+          </div>
+
+          <!-- Campo trampa para bots: las personas no lo ven -->
+          <div class="form__trap" aria-hidden="true">
+            <label for="f-sitio">No completar</label>
+            <input id="f-sitio" name="sitio_web" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <!-- Captcha de Cloudflare Turnstile (la clave secreta está en el Worker) -->
+          <div class="cf-turnstile" data-sitekey="0x4AAAAAAGbS90wH_Ztoe9bk" data-language="es" data-theme="light" data-size="flexible"></div>
+
+          <button class="btn btn--gold btn--large form__submit" type="submit">Enviar consulta</button>
+          <p class="form__status" role="status" aria-live="polite" data-form-status></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__grid">
+      <div class="site-footer__brand">
+        <img src="src/letras.png" alt="Magatia Alojamiento" width="1293" height="398" loading="lazy">
+        <div class="social">
+          <a href="https://www.instagram.com/magatialp" target="_blank" rel="noopener" aria-label="Instagram">
+            <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/></svg>
+          </a>
+          <a href="https://www.facebook.com/magatialp" target="_blank" rel="noopener" aria-label="Facebook">
+            <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.8 194.2 504.5V334.2H141.4V256h52.8V222.3c0-87.1 39.4-127.5 125-127.5c16.2 0 44.2 3.2 55.7 6.4V172c-6-.6-16.5-1-29.6-1c-42 0-58.2 15.9-58.2 57.2V256h83.6l-14.4 78.2H287V510.1C413.8 494.8 512 386.9 512 256z"/></svg>
+          </a>
+          <a href="https://www.airbnb.com.ar/rooms/1080392060215179410" target="_blank" rel="noopener" aria-label="Airbnb">
+            <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M224 373.12c-25.24-31.67-40.08-59.43-45-83.18-22.55-88 112.61-88 90.06 0-5.45 24.25-20.29 52-45 83.18zm138.15 73.23c-42.06 18.31-83.67-10.88-119.3-50.47 103.9-130.07 46.11-200-18.85-200-54.92 0-85.16 46.51-73.28 100.5 6.93 29.19 25.23 62.39 54.43 99.5-32.53 36.05-60.55 52.69-85.15 54.92-50 7.43-89.11-41.06-71.3-91.09 15.1-39.16 111.72-231.18 115.87-241.56 15.75-30.07 25.56-57.4 59.38-57.4 32.34 0 43.4 25.94 60.37 59.87 36 70.62 89.35 177.48 114.84 239.09 13.17 33.07-1.37 71.29-37.01 86.64zm47-136.12C280.27 35.93 273.13 32 224 32c-45.52 0-64.870 31.67-84.66 72.79C33.18 317.1 22.89 347.19 22 349.81-3.22 419.14 48.74 480 111.63 480c21.71 0 60.61-6.06 112.37-62.4 58.68 63.78 101.26 62.4 112.37 62.4 62.89.05 114.85-60.86 89.61-130.19.02-3.89-16.82-38.9-16.82-39.58z"/></svg>
+          </a>
+          <a href="https://www.turismoentrerios.com/magatia" target="_blank" rel="noopener" aria-label="Turismo Entre Ríos">
+            <svg viewBox="0 0 490 490" aria-hidden="true"><path d="M445.06,154.352C410.115,77.368,333.233,26.827,248.63,25.425c-87.761-1.454-167.512,49.093-203.714,128.93C19.6,157.729,0,179.451,0,205.675v78.647c0,26.227,19.604,47.95,44.924,51.321C80.517,414.166,158.449,464.605,245,464.605c86.558,0,164.489-50.435,200.077-128.963c25.319-3.371,44.923-25.094,44.923-51.32v-78.647C490,179.443,470.387,157.716,445.06,154.352z M248.32,44.113c74.364,1.232,142.218,43.957,175.786,109.772H65.871C100.599,85.593,171.068,42.833,248.32,44.113z M245,445.915c-76.138,0-144.986-42.66-179.12-109.803h358.24C389.989,403.255,321.144,445.915,245,445.915z M471.31,284.322c0,18.252-14.848,33.1-33.1,33.1H51.79c-18.252,0-33.1-14.848-33.1-33.1v-78.647c0-18.252,14.848-33.1,33.1-33.1h386.42c18.252,0,33.1,14.848,33.1,33.1V284.322z"/><polygon points="135.931,258.049 120.134,209.152 98.323,209.152 82.526,258.049 66.729,209.152 43.403,209.152 70.936,290.094 94.252,290.094 109.302,246.011 124.195,290.094 147.667,290.094 175.2,209.152 151.728,209.152"/><polygon points="271.634,258.049 255.837,209.152 234.026,209.152 218.228,258.049 202.432,209.152 179.106,209.152 206.639,290.094 229.955,290.094 245.005,246.011 259.898,290.094 283.369,290.094 310.903,209.152 287.431,209.152"/><polygon points="407.337,258.049 391.539,209.152 369.729,209.152 353.931,258.049 338.135,209.152 314.809,209.152 342.342,290.094 365.658,290.094 380.708,246.011 395.601,290.094 419.072,290.094 446.605,209.152 423.134,209.152"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <nav class="site-footer__links" aria-label="Secciones">
+        <h3>Secciones</h3>
+        <ul>
+          <li><a href="#departamento">El departamento</a></li>
+          <li><a href="#fotos">Fotos</a></li>
+          <li><a href="#resenas">Reseñas</a></li>
+          <li><a href="#que-hacer">Qué hacer</a></li>
+          <li><a href="#cuando-venir">Cuándo venir</a></li>
+          <li><a href="#ubicacion">Ubicación</a></li>
+        </ul>
+      </nav>
+
+      <div class="site-footer__contact">
+        <h3>Contacto</h3>
+        <ul>
+          <li><a href="https://maps.app.goo.gl/3a1MSE8tu7v3yhep8" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Ituzaingó 836, La Paz, Entre Ríos</a></li>
+          <li><a href="tel:+5493437449165"><i class="fa-solid fa-phone" aria-hidden="true"></i> +54 9 3437 44-9165</a></li>
+          <li><a href="mailto:consultas@magatia.com.ar"><i class="fa-solid fa-envelope" aria-hidden="true"></i> consultas@magatia.com.ar</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="copyright">© <span data-year>2026</span> Magatia. Todos los derechos reservados.</p>
+  </footer>
+
+  <a class="wa-float" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
+    <img src="src/whatsapp.svg" alt="" width="56" height="56">
+  </a>
+
+  <dialog class="lightbox" aria-label="Fotos de Magatia">
+    <figure class="lightbox__figure">
+      <img class="lightbox__img" src="" alt="">
+      <figcaption class="lightbox__caption"><span class="lightbox__alt"></span><span class="lightbox__count"></span></figcaption>
+    </figure>
+    <button class="lightbox__btn lightbox__close" type="button" aria-label="Cerrar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    <button class="lightbox__btn lightbox__prev" type="button" aria-label="Foto anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+    <button class="lightbox__btn lightbox__next" type="button" aria-label="Foto siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+  </dialog>
+
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <script src="script.js"></script>
 </body>
 </html>

@@ -1,0 +1,37 @@
+# Worker del formulario de contacto de Magatia, escrito en Go (WebAssembly).
+# Recibe la consulta, valida el captcha (Turnstile) y la manda por mail con Resend.
+
+name = "magatia-contacto"
+main = "./build/worker.mjs"
+compatibility_date = "2025-09-01"
+
+# Solo se publica en el dominio propio (sin URL *.workers.dev ni previews)
+workers_dev = false
+preview_urls = false
+
+# Atiende www.magatia.com.ar/api/* (el dominio ya está en Cloudflare)
+routes = [
+  { pattern = "www.magatia.com.ar/api/*", zone_name = "magatia.com.ar" },
+  { pattern = "magatia.com.ar/api/*", zone_name = "magatia.com.ar" }
+]
+
+# Compila Go a WebAssembly antes de `wrangler dev` y `wrangler deploy`
+[build]
+command = "npm run build"
+
+[vars]
+# Destinatario de las consultas (si son varios, separalos con coma)
+MAIL_TO = "consultas@magatia.com.ar"
+# Remitente: tiene que ser una dirección del dominio verificado en Resend
+MAIL_FROM = "web@magatia.com.ar"
+MAIL_FROM_NAME = "Web de Magatia"
+# Sitios que pueden usar el formulario (separados por coma)
+ALLOWED_ORIGINS = "https://www.magatia.com.ar,https://magatia.com.ar,http://localhost:8000"
+# Hostnames que aceptamos en la respuesta de Turnstile
+TURNSTILE_HOSTNAMES = "www.magatia.com.ar,magatia.com.ar,localhost"
+# A dónde volver si el formulario se envía sin JavaScript
+RETURN_URL = "https://www.magatia.com.ar/"
+
+# Secretos (no van en este archivo). Cargalos con:
+#   npx wrangler secret put TURNSTILE_SECRET_KEY
+#   npx wrangler secret put RESEND_API_KEY
