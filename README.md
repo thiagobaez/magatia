@@ -17,8 +17,8 @@ El sitio está hecho en **HTML, CSS y JavaScript**, sin dependencias de compilac
 | `style.css` | Estilos (colores y tipografías definidos arriba de todo, en `:root`) |
 | `script.js` | Menú del celular, visor de fotos, botón de WhatsApp y reseñas |
 | `reviews.json` | Reseñas de Google que muestra la página (se actualiza solo) |
-| `src/` | Fotos originales (las que usa la página) y logos |
-| `src/web/og.jpg` | Imagen para compartir el link en redes |
+| `src/` | Fotos originales y logos |
+| `src/web/` | Fotos optimizadas en WebP que usa la página |
 | `scripts/fetch-reviews.mjs` | Descarga las reseñas de Google |
 | `.github/workflows/google-reviews.yml` | Corre el script anterior todos los días |
 | `worker/` | Backend del formulario de contacto, en Go (Cloudflare Worker) |
@@ -78,9 +78,16 @@ Los navegadores guardan `style.css` y `script.js` hasta 4 horas. Cuando los modi
 
 ## 🖼️ Fotos
 
-La página usa las fotos originales de `src/`, en máxima calidad. Al abrir el sitio aparece una pantalla de carga con el logo que espera a que estén descargadas todas las fotos (incluidas las del visor) y recién ahí muestra la página. Si una conexión muy lenta tarda más de 30 segundos, la página se muestra igual.
+Las fotos originales están en `src/`. La página usa versiones optimizadas en WebP, en `src/web/`, que se ven igual de bien pero pesan mucho menos:
 
-Para sumar una foto a la galería, copiala en `src/` y agregala a la lista `gallery__all` de `index.html`. `src/web/og.jpg` es la imagen que aparece al compartir el link en redes y WhatsApp.
+- `N-1200.webp`: fotos de la página y de la galería (1200 px del lado más largo).
+- `N-2048.webp`: fotos del visor (2048 px).
+- `hero-1280.webp` y `hero-2560.webp`: la portada, para celular y para pantallas grandes.
+- `og.jpg`: la imagen que aparece al compartir el link en redes y WhatsApp.
+
+Al abrir el sitio, una pantalla de carga con el logo espera a que estén listas las fotos de la página. Las del visor se descargan después, en segundo plano.
+
+Para sumar una foto nueva a la galería, generá sus dos versiones (`N-1200.webp` y `N-2048.webp`, calidad 82 a 84) en `src/web/` y agregala a la grilla y a la lista `gallery__all` de `index.html`.
 
 ## 💻 Probar en tu computadora
 

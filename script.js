@@ -1,7 +1,7 @@
 /* Magatia — interacciones de la página */
 
-/* Pantalla de carga: espera a que todas las fotos estén descargadas y
-   decodificadas (las de la página y las del visor) antes de mostrar el sitio. */
+/* Pantalla de carga: espera a que las fotos de la página estén descargadas y
+   decodificadas antes de mostrar el sitio. */
 (function initPreloader() {
   const preloader = document.querySelector('.preloader');
   if (!preloader) return;
@@ -16,13 +16,17 @@
     img.addEventListener('error', resolve, { once: true });
   });
 
-  const pageImages = [...document.images].filter((img) => !preloader.contains(img));
-  const pageSrcs = new Set(pageImages.map((img) => img.currentSrc || img.src));
-  const viewerImages = [...document.querySelectorAll('.gallery__all li')]
-    .map((li) => new URL(li.dataset.src, location.href).href)
-    .filter((src) => !pageSrcs.has(src))
-    .map((src) => { const img = new Image(); img.src = src; return img; });
-  const all = [...pageImages, ...viewerImages];
+  const all = [...document.images].filter((img) => !preloader.contains(img));
+
+  // Las fotos grandes del visor se descargan después, sin frenar la entrada al sitio
+  const preloadViewer = () => {
+    document.querySelectorAll('.gallery__all li').forEach((li) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = li.dataset.src;
+    });
+  };
+  document.addEventListener('preloader:done', preloadViewer, { once: true });
 
   let loaded = 0;
   const step = () => { bar.style.width = `${(++loaded / Math.max(all.length, 1)) * 100}%`; };
