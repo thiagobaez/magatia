@@ -1,5 +1,51 @@
 /* Magatia — interacciones de la página */
 
+/* Pantalla de carga: espera a que todas las fotos estén descargadas y
+   decodificadas (las de la página y las del visor) antes de mostrar el sitio. */
+(function initPreloader() {
+  const preloader = document.querySelector('.preloader');
+  if (!preloader) return;
+  const bar = preloader.querySelector('[data-preloader-progress]');
+
+  // Esperar "load" solo garantiza los bytes; decode() evita que la primera
+  // imagen se pinte borrosa o a medias.
+  const decoded = (img) => (img.decode ? img.decode().catch(() => {}) : Promise.resolve());
+  const whenReady = (img) => new Promise((resolve) => {
+    if (img.complete && img.naturalWidth) { decoded(img).then(resolve); return; }
+    img.addEventListener('load', () => decoded(img).then(resolve), { once: true });
+    img.addEventListener('error', resolve, { once: true });
+  });
+
+  const pageImages = [...document.images].filter((img) => !preloader.contains(img));
+  const pageSrcs = new Set(pageImages.map((img) => img.currentSrc || img.src));
+  const viewerImages = [...document.querySelectorAll('.gallery__all li')]
+    .map((li) => new URL(li.dataset.src, location.href).href)
+    .filter((src) => !pageSrcs.has(src))
+    .map((src) => { const img = new Image(); img.src = src; return img; });
+  const all = [...pageImages, ...viewerImages];
+
+  let loaded = 0;
+  const step = () => { bar.style.width = `${(++loaded / Math.max(all.length, 1)) * 100}%`; };
+
+  const start = performance.now();
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    bar.style.width = '100%';
+    setTimeout(() => {
+      preloader.classList.add('is-done');
+      document.documentElement.classList.remove('is-loading');
+      document.dispatchEvent(new Event('preloader:done'));
+      setTimeout(() => preloader.remove(), 600);
+    }, Math.max(0, 900 - (performance.now() - start)));
+  };
+
+  Promise.all(all.map((img) => whenReady(img).then(step))).then(finish);
+  // Por si una conexión muy lenta tarda demasiado: se muestra igual a los 30 s
+  setTimeout(finish, 30000);
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
   initHeader();
   initMenu();
@@ -139,7 +185,14 @@ function initConsent() {
     document.body.classList.remove('has-consent');
   };
 
-  if (!saved || location.hash === '#cookies') show();
+  if (!saved || location.hash === '#cookies') {
+    // Esperar a que termine la pantalla de carga para no taparla
+    if (document.documentElement.classList.contains('is-loading')) {
+      document.addEventListener('preloader:done', show, { once: true });
+    } else {
+      show();
+    }
+  }
 
   banner.querySelectorAll('[data-consent-choice]').forEach((btn) => {
     btn.addEventListener('click', () => {

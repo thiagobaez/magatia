@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="is-loading">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,8 +22,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-  <link rel="preload" as="image" href="src/web/hero-1200.webp" imagesrcset="src/web/hero-1200.webp 1200w, src/web/hero-2400.webp 2400w" imagesizes="100vw">
-  <link rel="stylesheet" href="style.css?v=20261201d">
+  <link rel="preload" as="image" href="src/atardecer2.jpg" fetchpriority="high">
+  <link rel="stylesheet" href="style.css?v=20261201e">
+  <noscript><style>.preloader { display: none; } html.is-loading { overflow: auto; }</style></noscript>
 
   <script type="application/ld+json">
   {
@@ -72,6 +73,10 @@
   </script>
 </head>
 <body>
+  <div class="preloader" role="status" aria-label="Cargando Magatia">
+    <img class="preloader__logo" src="src/magatia.png" alt="" width="1839" height="526">
+    <div class="preloader__bar"><span data-preloader-progress></span></div>
+  </div>
   <a class="skip-link" href="#departamento">Saltar al contenido</a>
 
   <header class="site-header" id="top">
@@ -101,9 +106,7 @@
 
   <section class="hero" aria-labelledby="hero-title">
     <img class="hero__img"
-         src="src/web/hero-1200.webp"
-         srcset="src/web/hero-1200.webp 1200w, src/web/hero-2400.webp 2400w"
-         sizes="100vw"
+         src="src/atardecer2.jpg"
          alt="Atardecer sobre el río Paraná en La Paz, con un kayak a lo lejos"
          fetchpriority="high">
     <div class="hero__content">
@@ -149,8 +152,8 @@
         </div>
 
         <figure class="intro__media">
-          <img class="arch" src="src/web/8-1600.webp" srcset="src/web/8-700.webp 525w, src/web/8-1600.webp 1200w" sizes="(min-width: 900px) 40vw, 90vw" alt="Living y comedor con techo de madera, mesa larga y futón" width="1200" height="1600" loading="lazy">
-          <img class="intro__facade" src="src/web/0-700.webp" alt="Frente de Magatia con la escalera a la planta alta" width="700" height="469" loading="lazy">
+          <img class="arch" src="src/8.jpg" alt="Living y comedor con techo de madera, mesa larga y futón" width="1200" height="1600">
+          <img class="intro__facade" src="src/0.jpg" alt="Frente de Magatia con la escalera a la planta alta" width="700" height="469">
         </figure>
       </div>
     </section>
@@ -205,33 +208,33 @@
         </div>
 
         <div class="gallery__grid">
-          <button type="button" class="g g--big" data-open="0"><img src="src/web/8-700.webp" alt="Living y comedor con techo de madera" loading="lazy"></button>
-          <button type="button" class="g g--tall" data-open="1"><img src="src/web/23-700.webp" alt="Habitación con cama de dos plazas" loading="lazy"></button>
-          <button type="button" class="g" data-open="2"><img src="src/web/122-700.webp" alt="Dormitorio con dos camas simples y ventanales en arco" loading="lazy"></button>
-          <button type="button" class="g" data-open="3"><img src="src/web/11-700.webp" alt="Patio con arcos y piso de baldosas" loading="lazy"></button>
-          <button type="button" class="g g--wide" data-open="4"><img src="src/web/9-700.webp" alt="Cocina con parrilla de ladrillo" loading="lazy"></button>
-          <button type="button" class="g g--wide" data-open="5"><img src="src/web/7-700.webp" alt="Ambiente con dos camas tipo marinera" loading="lazy"></button>
-          <button type="button" class="g" data-open="6"><img src="src/web/6-700.webp" alt="Sala de estar con futón" loading="lazy"></button>
-          <button type="button" class="g g--wide-lg" data-open="7"><img src="src/web/4-700.webp" alt="Dormitorio con ventanales en arco" loading="lazy"></button>
-          <button type="button" class="g g--more" data-open="8"><img src="src/web/13-700.webp" alt="Cocina con alacena de madera y parrilla" loading="lazy"><span>+5 fotos</span></button>
+          <button type="button" class="g g--big" data-open="0"><img src="src/8.jpg" alt="Living y comedor con techo de madera"></button>
+          <button type="button" class="g g--tall" data-open="1"><img src="src/23.jpg" alt="Habitación con cama de dos plazas"></button>
+          <button type="button" class="g" data-open="2"><img src="src/122.jpg" alt="Dormitorio con dos camas simples y ventanales en arco"></button>
+          <button type="button" class="g" data-open="3"><img src="src/11.jpg" alt="Patio con arcos y piso de baldosas"></button>
+          <button type="button" class="g g--wide" data-open="4"><img src="src/9.jpg" alt="Cocina con parrilla de ladrillo"></button>
+          <button type="button" class="g g--wide" data-open="5"><img src="src/7.jpg" alt="Ambiente con dos camas tipo marinera"></button>
+          <button type="button" class="g" data-open="6"><img src="src/6.jpg" alt="Sala de estar con futón"></button>
+          <button type="button" class="g g--wide-lg" data-open="7"><img src="src/4.jpg" alt="Dormitorio con ventanales en arco"></button>
+          <button type="button" class="g g--more" data-open="8"><img src="src/13.jpg" alt="Cocina con alacena de madera y parrilla"><span>+5 fotos</span></button>
         </div>
 
         <!-- Lista completa para el visor de fotos (en el mismo orden que la grilla) -->
         <ul class="gallery__all" hidden>
-          <li data-src="src/web/8-1600.webp" data-alt="Living y comedor con techo de madera"></li>
-          <li data-src="src/web/23-1600.webp" data-alt="Habitación con cama de dos plazas"></li>
-          <li data-src="src/web/122-1600.webp" data-alt="Dormitorio con dos camas simples y ventanales en arco"></li>
-          <li data-src="src/web/11-1600.webp" data-alt="Patio con arcos y piso de baldosas"></li>
-          <li data-src="src/web/9-1600.webp" data-alt="Cocina con parrilla de ladrillo"></li>
-          <li data-src="src/web/7-1600.webp" data-alt="Ambiente con dos camas tipo marinera"></li>
-          <li data-src="src/web/6-1600.webp" data-alt="Sala de estar con futón"></li>
-          <li data-src="src/web/4-1600.webp" data-alt="Dormitorio con ventanales en arco"></li>
-          <li data-src="src/web/13-1600.webp" data-alt="Cocina con alacena de madera y parrilla"></li>
-          <li data-src="src/web/5-1600.webp" data-alt="Dormitorio con techo de madera"></li>
-          <li data-src="src/web/10-1600.webp" data-alt="Sala con televisor y aire acondicionado"></li>
-          <li data-src="src/web/12-1600.webp" data-alt="Habitación con cama de dos plazas y mesas de luz"></li>
-          <li data-src="src/web/1-1600.webp" data-alt="Baño con ducha"></li>
-          <li data-src="src/web/3-1600.webp" data-alt="Baño"></li>
+          <li data-src="src/8.jpg" data-alt="Living y comedor con techo de madera"></li>
+          <li data-src="src/23.jpg" data-alt="Habitación con cama de dos plazas"></li>
+          <li data-src="src/122.jpg" data-alt="Dormitorio con dos camas simples y ventanales en arco"></li>
+          <li data-src="src/11.jpg" data-alt="Patio con arcos y piso de baldosas"></li>
+          <li data-src="src/9.jpg" data-alt="Cocina con parrilla de ladrillo"></li>
+          <li data-src="src/7.jpg" data-alt="Ambiente con dos camas tipo marinera"></li>
+          <li data-src="src/6.jpg" data-alt="Sala de estar con futón"></li>
+          <li data-src="src/4.jpg" data-alt="Dormitorio con ventanales en arco"></li>
+          <li data-src="src/13.jpg" data-alt="Cocina con alacena de madera y parrilla"></li>
+          <li data-src="src/5.jpg" data-alt="Dormitorio con techo de madera"></li>
+          <li data-src="src/10.jpg" data-alt="Sala con televisor y aire acondicionado"></li>
+          <li data-src="src/12.jpg" data-alt="Habitación con cama de dos plazas y mesas de luz"></li>
+          <li data-src="src/1.jpg" data-alt="Baño con ducha"></li>
+          <li data-src="src/3.jpg" data-alt="Baño"></li>
         </ul>
       </div>
     </section>
@@ -274,42 +277,42 @@
 
         <div class="activities__grid">
           <article class="activity activity--feature">
-            <img src="src/web/balneario-900.webp" alt="Playa del balneario sobre el río Paraná" loading="lazy">
+            <img src="src/balneario.jpg" alt="Playa del balneario sobre el río Paraná">
             <h3>Playas del Paraná</h3>
             <p>Arena, sombra, parrillas y mesas para pasar el día en el río. El balneario está a una cuadra.</p>
           </article>
           <article class="activity activity--feature">
-            <img src="src/web/termas-900.webp" alt="Piletas de las Termas de La Paz" loading="lazy">
+            <img src="src/termas.jpg" alt="Piletas de las Termas de La Paz">
             <h3>Termas de La Paz</h3>
             <p>Once piletas de agua termal, de 35 a 42 °C, en un predio frente al río. Un buen plan para cualquier época del año.</p>
           </article>
           <article class="activity">
-            <img src="src/web/pesca-900.webp" alt="Pescador con un dorado" loading="lazy">
+            <img src="src/pesca.jpg" alt="Pescador con un dorado">
             <h3>Pesca deportiva</h3>
             <p>Dorados, surubíes y patíes, con excursiones guiadas desde el puerto.</p>
           </article>
           <article class="activity">
-            <img src="src/web/kayak-900.webp" alt="Kayak en el río al atardecer" loading="lazy">
+            <img src="src/kayak.jpg" alt="Kayak en el río al atardecer">
             <h3>Kayak al atardecer</h3>
             <p>Alquilá un kayak y remá por el Paraná mientras cae el sol.</p>
           </article>
           <article class="activity">
-            <img src="src/web/lancha-900.webp" alt="Lancha recorriendo las islas" loading="lazy">
+            <img src="src/lancha.jpg" alt="Lancha recorriendo las islas">
             <h3>Paseos en lancha</h3>
             <p>Excursiones guiadas por las islas y los arroyos.</p>
           </article>
           <article class="activity">
-            <img src="src/web/comida-900.webp" alt="Pescado de río a la parrilla" loading="lazy">
+            <img src="src/comida.jpg" alt="Pescado de río a la parrilla">
             <h3>Cocina de río</h3>
             <p>Pacú a la parrilla, dorado, surubí, empanadas de pescado y postres caseros.</p>
           </article>
           <article class="activity">
-            <img src="src/web/fiestasurubi-900.webp" alt="Fiesta del Surubí Entrerriano" loading="lazy">
+            <img src="src/fiestasurubi.jpg" alt="Fiesta del Surubí Entrerriano">
             <h3>Fiestas populares</h3>
             <p>La Fiesta del Surubí Entrerriano y el Carnaval de La Paz, según la temporada.</p>
           </article>
           <article class="activity">
-            <img src="src/web/lapaz-900.webp" alt="Competidores del Triatlón de La Paz" loading="lazy">
+            <img src="src/lapaz.webp" alt="Competidores del Triatlón de La Paz">
             <h3>Triatlón de La Paz</h3>
             <p>Natación en el río, ciclismo y running, con atletas de todo el país y del exterior.</p>
           </article>
@@ -481,7 +484,7 @@
   <footer class="site-footer">
     <div class="container site-footer__grid">
       <div class="site-footer__brand">
-        <img src="src/letras.png" alt="Magatia Alojamiento" width="1293" height="398" loading="lazy">
+        <img src="src/letras.png" alt="Magatia Alojamiento" width="1293" height="398">
         <div class="social">
           <a href="https://www.instagram.com/magatialp" target="_blank" rel="noopener" aria-label="Instagram">
             <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/></svg>
@@ -552,6 +555,6 @@
   </dialog>
 
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  <script src="script.js?v=20261201d"></script>
+  <script src="script.js?v=20261201e"></script>
 </body>
 </html>

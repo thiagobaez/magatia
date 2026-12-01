@@ -118,6 +118,50 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 }
 .skip-link:focus { top: 12px; }
 
+/* Pantalla de carga: espera a que estén todas las fotos -------------------- */
+html.is-loading { overflow: hidden; }
+
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: var(--carbon);
+  transition: opacity .5s ease, visibility .5s ease;
+}
+.preloader.is-done { opacity: 0; visibility: hidden; }
+.preloader__logo {
+  width: min(220px, 60vw);
+  height: auto;
+  animation: preloader-pulse 1.6s ease-in-out infinite;
+}
+.preloader__bar {
+  width: 160px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--carbon-2);
+  overflow: hidden;
+}
+.preloader__bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--dorado);
+  border-radius: inherit;
+  transition: width .3s ease;
+}
+@keyframes preloader-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.04); opacity: .8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preloader__logo { animation: none; }
+}
+
 /* Botones ---------------------------------------------------------------- */
 .btn {
   display: inline-flex;
@@ -340,6 +384,12 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   .hero__actions { animation: hero-text .9s cubic-bezier(.2, .7, .2, 1) both; }
   .hero__lead { animation-delay: .12s; }
   .hero__actions { animation-delay: .24s; }
+
+  /* La entrada del hero arranca cuando se va la pantalla de carga */
+  .is-loading .hero__img,
+  .is-loading .hero h1,
+  .is-loading .hero__lead,
+  .is-loading .hero__actions { animation-play-state: paused; }
 
   @keyframes hero-img { from { transform: scale(1.06); } to { transform: scale(1); } }
   @keyframes hero-text { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }

@@ -17,8 +17,8 @@ El sitio está hecho en **HTML, CSS y JavaScript**, sin dependencias de compilac
 | `style.css` | Estilos (colores y tipografías definidos arriba de todo, en `:root`) |
 | `script.js` | Menú del celular, visor de fotos, botón de WhatsApp y reseñas |
 | `reviews.json` | Reseñas de Google que muestra la página (se actualiza solo) |
-| `src/` | Fotos originales y logos |
-| `src/web/` | Fotos optimizadas en WebP que usa la página |
+| `src/` | Fotos originales (las que usa la página) y logos |
+| `src/web/og.jpg` | Imagen para compartir el link en redes |
 | `scripts/fetch-reviews.mjs` | Descarga las reseñas de Google |
 | `.github/workflows/google-reviews.yml` | Corre el script anterior todos los días |
 | `worker/` | Backend del formulario de contacto, en Go (Cloudflare Worker) |
@@ -76,9 +76,11 @@ npx wrangler secret put RESEND_API_KEY         # pegá la clave de Resend (re_..
 
 Los navegadores guardan `style.css` y `script.js` hasta 4 horas. Cuando los modifiques, cambiá el número de versión (`?v=...`) en las etiquetas que los cargan en `index.html`, `privacidad.html` y `terminos.html`, así todos reciben la versión nueva.
 
-## 🖼️ Agregar fotos
+## 🖼️ Fotos
 
-La página usa las versiones de `src/web/`. Para sumar una foto nueva, convertila a WebP en dos tamaños (1600 px y 700 px del lado más largo) con el mismo nombre que usan las demás, por ejemplo `14-1600.webp` y `14-700.webp`, y agregala a la lista `gallery__all` de `index.html`.
+La página usa las fotos originales de `src/`, en máxima calidad. Al abrir el sitio aparece una pantalla de carga con el logo que espera a que estén descargadas todas las fotos (incluidas las del visor) y recién ahí muestra la página. Si una conexión muy lenta tarda más de 30 segundos, la página se muestra igual.
+
+Para sumar una foto a la galería, copiala en `src/` y agregala a la lista `gallery__all` de `index.html`. `src/web/og.jpg` es la imagen que aparece al compartir el link en redes y WhatsApp.
 
 ## 💻 Probar en tu computadora
 
