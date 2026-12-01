@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// La plantilla del mail tiene el mismo diseño que la página: verde monte,
-// dorado del logo y blanco cal. Está hecha con tablas y estilos en línea
+// La plantilla del mail tiene el mismo diseño que la página: gris carbón
+// y dorado del logo. Está hecha con tablas y estilos en línea
 // para que se vea bien en Gmail, Outlook y Apple Mail.
 //
 //go:embed templates/consulta.html

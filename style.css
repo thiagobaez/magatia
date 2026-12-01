@@ -1,20 +1,19 @@
 /* ==========================================================================
    Magatia — estilos
-   Paleta: el dorado del logo, el verde monte de la costa del Paraná
-   y el blanco cal de las paredes del departamento.
+   Paleta: el gris carbón y el dorado del logo, con grises claros neutros.
    ========================================================================== */
 
 :root {
-  --monte: #1e2b26;        /* fondo oscuro: header, contacto, footer */
-  --monte-2: #2b3c35;      /* bordes y superficies sobre fondo oscuro */
+  --carbon: #20211f;        /* gris carbón: header, secciones oscuras, footer */
+  --carbon-2: #2f302d;      /* bordes y superficies sobre fondo oscuro */
   --dorado: #d7ad5e;       /* el dorado del logo */
   --dorado-hover: #e4c07a;
   --dorado-texto: #7f5f22; /* dorado legible sobre fondo claro */
-  --cal: #eef0e8;          /* secciones alternas */
-  --papel: #fafaf6;        /* fondo general */
-  --tinta: #1f2a25;        /* texto */
-  --tinta-suave: #52605a;  /* texto secundario */
-  --linea: #d8dccf;        /* bordes sobre fondo claro */
+  --cal: #efeeeb;          /* secciones alternas */
+  --papel: #fafaf9;        /* fondo general */
+  --tinta: #232321;        /* texto */
+  --tinta-suave: #5e5e59;  /* texto secundario */
+  --linea: #dcdbd6;        /* bordes sobre fondo claro */
 
   --font-display: 'Marcellus', 'Times New Roman', serif;
   --font-body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -111,7 +110,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   top: -60px;
   z-index: 200;
   background: var(--dorado);
-  color: var(--monte);
+  color: var(--carbon);
   padding: 10px 16px;
   border-radius: var(--radius);
   font-weight: 600;
@@ -137,17 +136,17 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 .btn i { font-size: 1.15em; }
 .btn img { width: 18px; height: 18px; }
 
-.btn--gold { background: var(--dorado); color: var(--monte); }
+.btn--gold { background: var(--dorado); color: var(--carbon); }
 .btn--gold:hover { background: var(--dorado-hover); }
 
 .btn--ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .55); }
 .btn--ghost:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
 
-.btn--dark { background: var(--monte); color: #fff; }
-.btn--dark:hover { background: var(--monte-2); }
+.btn--dark { background: var(--carbon); color: #fff; }
+.btn--dark:hover { background: var(--carbon-2); }
 
-.btn--outline { color: var(--monte); border-color: var(--monte); }
-.btn--outline:hover { background: var(--monte); color: #fff; }
+.btn--outline { color: var(--carbon); border-color: var(--carbon); }
+.btn--outline:hover { background: var(--carbon); color: #fff; }
 
 .btn--small { min-height: 40px; padding: 0.5em 1.1em; font-size: 0.95rem; }
 .btn--large { min-height: 56px; padding: 0.9em 1.75em; font-size: 1.0625rem; }
@@ -174,7 +173,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 }
 .site-header.is-solid,
 .site-header.is-open {
-  background: var(--monte);
+  background: var(--carbon);
   box-shadow: 0 1px 0 rgba(255, 255, 255, .06);
 }
 
@@ -220,9 +219,9 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   top: var(--header-h);
   left: 0;
   right: 0;
-  background: var(--monte);
+  background: var(--carbon);
   padding: 8px var(--gutter) 24px;
-  border-top: 1px solid var(--monte-2);
+  border-top: 1px solid var(--carbon-2);
   display: none;
 }
 .site-header.is-open .menu { display: block; }
@@ -234,7 +233,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   color: #fff;
   text-decoration: none;
   font-size: 1.125rem;
-  border-bottom: 1px solid var(--monte-2);
+  border-bottom: 1px solid var(--carbon-2);
 }
 .menu .btn { width: 100%; }
 
@@ -271,7 +270,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   display: flex;
   align-items: flex-end;
   color: #fff;
-  background: var(--monte);
+  background: var(--carbon);
   overflow: hidden;
 }
 
@@ -290,8 +289,8 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to top, rgba(20, 29, 25, .88) 0%, rgba(20, 29, 25, .45) 38%, rgba(20, 29, 25, 0) 65%),
-    linear-gradient(to bottom, rgba(20, 29, 25, .55) 0%, rgba(20, 29, 25, 0) 22%);
+    linear-gradient(to top, rgba(22, 22, 20, .88) 0%, rgba(22, 22, 20, .45) 38%, rgba(22, 22, 20, 0) 65%),
+    linear-gradient(to bottom, rgba(22, 22, 20, .55) 0%, rgba(22, 22, 20, 0) 22%);
 }
 
 .hero__content {
@@ -369,7 +368,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   font-family: var(--font-display);
   font-size: clamp(1.35rem, 2.6vw, 1.7rem);
   line-height: 1.15;
-  color: var(--monte);
+  color: var(--carbon);
 }
 .facts dd {
   margin: 0.3em 0 0;
@@ -493,7 +492,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(20, 29, 25, .6);
+  background: rgba(22, 22, 20, .6);
   color: #fff;
   font-family: var(--font-display);
   font-size: 1.6rem;
@@ -508,10 +507,10 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   margin: 0;
   padding: 0;
   border: 0;
-  background: rgba(14, 20, 17, .96);
+  background: rgba(14, 14, 13, .96);
   color: #fff;
 }
-.lightbox::backdrop { background: rgba(14, 20, 17, .96); }
+.lightbox::backdrop { background: rgba(14, 14, 13, .96); }
 .lightbox[open] { display: grid; place-items: center; }
 
 .lightbox__figure {
@@ -589,7 +588,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   font-family: var(--font-display);
   font-size: 2rem;
   line-height: 1;
-  color: var(--monte);
+  color: var(--carbon);
 }
 
 .stars { color: var(--dorado); letter-spacing: 0.1em; white-space: nowrap; }
@@ -633,14 +632,14 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 1.5px solid var(--monte);
+  border: 1.5px solid var(--carbon);
   border-radius: 50%;
   background: transparent;
-  color: var(--monte);
+  color: var(--carbon);
   cursor: pointer;
   transition: background-color .2s ease, color .2s ease, opacity .2s ease;
 }
-.carousel__btn:hover:not(:disabled) { background: var(--monte); color: #fff; }
+.carousel__btn:hover:not(:disabled) { background: var(--carbon); color: #fff; }
 .carousel__btn:disabled { opacity: .3; cursor: default; }
 
 .review {
@@ -724,7 +723,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 /* Cuándo venir ----------------------------------------------------------- */
 .seasons {
   padding-block: var(--section-y);
-  background: var(--monte);
+  background: var(--carbon);
   color: #fff;
 }
 .seasons .section-lead { color: rgba(255, 255, 255, .75); }
@@ -733,13 +732,13 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--monte-2);
+  border-top: 1px solid var(--carbon-2);
 }
 .timeline li {
   display: grid;
   gap: 0.35rem 2rem;
   padding: 1.5rem 0;
-  border-bottom: 1px solid var(--monte-2);
+  border-bottom: 1px solid var(--carbon-2);
 }
 .timeline__when {
   font-family: var(--font-display);
@@ -812,9 +811,9 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 /* Contacto --------------------------------------------------------------- */
 .contact {
   padding-block: var(--section-y);
-  background: var(--monte);
+  background: var(--carbon);
   color: #fff;
-  border-bottom: 1px solid var(--monte-2);
+  border-bottom: 1px solid var(--carbon-2);
 }
 
 .contact__grid {
@@ -888,9 +887,9 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 .field textarea { resize: vertical; min-height: 110px; }
 .field input:focus,
 .field select:focus,
-.field textarea:focus { outline: none; border-color: var(--monte); box-shadow: 0 0 0 3px rgba(215, 173, 94, .45); }
+.field textarea:focus { outline: none; border-color: var(--carbon); box-shadow: 0 0 0 3px rgba(215, 173, 94, .45); }
 .field input[aria-invalid="true"] { border-color: #b3261e; }
-.field ::placeholder { color: #8a948f; }
+.field ::placeholder { color: #8f8f8a; }
 
 .form__trap {
   position: absolute;
@@ -928,7 +927,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 
 /* Footer ----------------------------------------------------------------- */
 .site-footer {
-  background: var(--monte);
+  background: var(--carbon);
   color: rgba(255, 255, 255, .78);
   padding-top: 56px;
   font-size: 0.975rem;
@@ -956,17 +955,17 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--monte-2);
+  border: 1px solid var(--carbon-2);
   border-radius: 50%;
   transition: border-color .2s ease, background-color .2s ease;
 }
-.social a:hover { border-color: var(--dorado); background: var(--monte-2); }
+.social a:hover { border-color: var(--dorado); background: var(--carbon-2); }
 .social svg { width: 18px; height: 18px; fill: #fff; }
 
 .copyright {
   margin: 48px 0 0;
   padding: 20px var(--gutter);
-  border-top: 1px solid var(--monte-2);
+  border-top: 1px solid var(--carbon-2);
   text-align: center;
   font-size: 0.875rem;
   color: rgba(255, 255, 255, .55);
@@ -1021,9 +1020,9 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   gap: 12px;
   max-width: 460px;
   padding: 18px 20px;
-  background: var(--monte);
+  background: var(--carbon);
   color: rgba(255, 255, 255, .88);
-  border: 1px solid var(--monte-2);
+  border: 1px solid var(--carbon-2);
   border-radius: var(--radius);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
   font-size: 0.95rem;
@@ -1103,6 +1102,31 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   border-bottom: 1px solid var(--linea);
 }
 .legal__table th { font-weight: 600; }
+
+/* En el celular cada fila de la tabla se muestra como una ficha */
+@media (max-width: 599px) {
+  .legal__table { min-width: 0; }
+  .legal__table thead { display: none; }
+  .legal__table tr {
+    display: block;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--linea);
+  }
+  .legal__table td {
+    display: block;
+    position: relative;
+    padding: 3px 0 3px 8.25em;
+    border: 0;
+  }
+  .legal__table td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 7.5em;
+    font-weight: 600;
+    color: var(--tinta);
+  }
+}
 
 .site-footer--legal { padding-top: 0; }
 .site-footer--legal .copyright { margin-top: 0; }
