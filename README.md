@@ -72,6 +72,10 @@ npx wrangler secret put RESEND_API_KEY         # pegá la clave de Resend (re_..
 
 **Probar en tu computadora:** copiá `worker/.dev.vars.example` como `worker/.dev.vars`, corré `npm run dev` dentro de `worker/` y, en otra terminal, `python3 -m http.server 8000` en la raíz. El formulario en `localhost` apunta solo al Worker local. Las pruebas automáticas se corren con `go test ./...` dentro de `worker/`.
 
+## 🔄 Cambios en estilos o JavaScript
+
+Los navegadores guardan `style.css` y `script.js` hasta 4 horas. Cuando los modifiques, cambiá el número de versión (`?v=...`) en las etiquetas que los cargan en `index.html`, `privacidad.html` y `terminos.html`, así todos reciben la versión nueva.
+
 ## 🖼️ Agregar fotos
 
 La página usa las versiones de `src/web/`. Para sumar una foto nueva, convertila a WebP en dos tamaños (1600 px y 700 px del lado más largo) con el mismo nombre que usan las demás, por ejemplo `14-1600.webp` y `14-700.webp`, y agregala a la lista `gallery__all` de `index.html`.
