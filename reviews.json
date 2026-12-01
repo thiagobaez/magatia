@@ -1,7 +1,53 @@
 {
-  "updated": null,
-  "rating": null,
-  "userRatingCount": null,
-  "googleMapsUri": null,
-  "reviews": []
+  "updated": "2026-12-01T16:07:51.614Z",
+  "rating": 4.8,
+  "userRatingCount": 42,
+  "googleMapsUri": "https://maps.google.com/?cid=1913134034044153003&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAIYBCAA",
+  "reviews": [
+    {
+      "author": "sole fonseca",
+      "authorUri": "https://www.google.com/maps/contrib/107909175109313484342/reviews",
+      "photo": "https://lh3.googleusercontent.com/a-/ALV-UjWLZXI87EznWuTB7Y-0uRmeCpFZ4U2VWuguYaJUTiCxBtHPqRM=s128-c0x00000000-cc-rp-mo",
+      "rating": 5,
+      "text": "Hermoso lugar. Pasamos un finde súper lindo. El departamento es amplio, cómodo y muy acogedor. Todo estaba impecable, limpio y con un aroma riquísimo. Andrea y Thiago súper atentos y amables en todo momento. Sin dudas, un lugar al que volveríamos. ❤️",
+      "when": "Hace 3 meses",
+      "publishTime": "2026-08-17T16:43:28.185105512Z"
+    },
+    {
+      "author": "Laura López",
+      "authorUri": "https://www.google.com/maps/contrib/117190669060373240165/reviews",
+      "photo": "https://lh3.googleusercontent.com/a/ACg8ocIKiRTIyz0D9ieQyyzKWWkTPv8Q3xxGLT3cywGR3Anz8PWv_YM=s128-c0x00000000-cc-rp-mo",
+      "rating": 5,
+      "text": "Magatia: hermoso lugar, cómodo y luminoso.\nTiene todo lo necesario para pasar una estadía placentera. Nos tocaron días de mucho calor y pudimos pasar unos días hermosos debido a que el lugar cuenta con aire acondicionado y ventiladores de techo en cada una de las habitaciones,  incluído el living-comedor.\nRopa blanca (sábanas y toallas) impecables.\nEl dpto. se encuentra cerca del centro de La Paz. Se pueden hacer la mayoría de los paseos caminando.\nAndrea, la dueña, nos recibió de la mejor manera poniéndose a disposición para cualquier inquietud que pueda surgir.\nSin dudas, un lugar para volver y recomendar.👌🙏🤗",
+      "when": "Hace 8 meses",
+      "publishTime": "2026-04-04T13:17:28.946681167Z"
+    },
+    {
+      "author": "veronica palmisano",
+      "authorUri": "https://www.google.com/maps/contrib/110085050063078677757/reviews",
+      "photo": "https://lh3.googleusercontent.com/a-/ALV-UjUOwRDKBmLAzoAgAMAJFuhhSuX4bFW5t4cI_2v8kD166eU3BczxFw=s128-c0x00000000-cc-rp-mo-ba4",
+      "rating": 5,
+      "text": "Excelente lugar, muy amplio y cómodo... Tiene lugar como para 8 personas, todo muy bien equipado y limpio, tiene wifi, parrilla, aire acondicionado, ventiladores de techo. También tiene una terraza muy linda. Su dueña súper amable y servicial. Sobre todo buen precio y cerca de la playa. Más que recomendable!",
+      "when": "Hace 10 meses",
+      "publishTime": "2026-01-16T19:12:24.447134323Z"
+    },
+    {
+      "author": "Mariela Mac Intyre",
+      "authorUri": "https://www.google.com/maps/contrib/110847716522862541851/reviews",
+      "photo": "https://lh3.googleusercontent.com/a/ACg8ocKbe4Og8mwjGdKxEOj-guGcm1JorP1SEwy5PP7RmJmw1BKxWg=s128-c0x00000000-cc-rp-mo",
+      "rating": 5,
+      "text": "Hermoso hospedaje para la familia o compartir con amigos..cerca de los lugares mas lindos de la ciudad..el lugar esta perfectamente equipado con todo lo necesario para la estadia..muy limpio y comodo..exelente atencion",
+      "when": "Hace 4 meses",
+      "publishTime": "2026-07-12T16:19:41.508144370Z"
+    },
+    {
+      "author": "Luis Yañez",
+      "authorUri": "https://www.google.com/maps/contrib/105675619676684948400/reviews",
+      "photo": "https://lh3.googleusercontent.com/a-/ALV-UjUGQJLw6G8eHzJNkPEX7nPT0FqhFcD1MBvvn-Tlrxwt_K-DGX1kwQ=s128-c0x00000000-cc-rp-mo-ba3",
+      "rating": 5,
+      "text": "Excelente lugar para descansar. Muy acogedor, cómodo y súper amplio. Cómo estar en casa!!! En familia o como escapada de pareja, siempre una buena opción. A cuadras del imponente río Paraná.",
+      "when": "Hace 10 meses",
+      "publishTime": "2026-01-26T23:21:33.376846185Z"
+    }
+  ]
 }
