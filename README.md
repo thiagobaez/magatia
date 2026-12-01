@@ -12,6 +12,8 @@ El sitio está hecho en **HTML, CSS y JavaScript**, sin dependencias de compilac
 | Archivo | Qué es |
 |---|---|
 | `index.html` | La página principal |
+| `privacidad.html` | Política de privacidad y cookies (Ley 25.326) |
+| `terminos.html` | Términos y condiciones |
 | `style.css` | Estilos (colores y tipografías definidos arriba de todo, en `:root`) |
 | `script.js` | Menú del celular, visor de fotos, botón de WhatsApp y reseñas |
 | `reviews.json` | Reseñas de Google que muestra la página (se actualiza solo) |

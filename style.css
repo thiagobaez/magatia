@@ -140,7 +140,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 .btn--gold { background: var(--dorado); color: var(--monte); }
 .btn--gold:hover { background: var(--dorado-hover); }
 
-.btn--ghost { color: #fff; border-color: rgba(255, 255, 255, .55); }
+.btn--ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .55); }
 .btn--ghost:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
 
 .btn--dark { background: var(--monte); color: #fff; }
@@ -905,6 +905,15 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
 .form__submit { width: 100%; }
 .form__submit[disabled] { opacity: .65; cursor: progress; }
 
+.form__legal {
+  margin: -6px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--tinta-suave);
+  text-align: center;
+}
+.form__legal a { color: var(--dorado-texto); }
+
 .form__status { margin: 0; min-height: 1.5em; font-size: 0.975rem; }
 .form__status:empty { display: none; }
 .form__status.is-error { color: #b3261e; }
@@ -962,6 +971,25 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   font-size: 0.875rem;
   color: rgba(255, 255, 255, .55);
 }
+.copyright p { margin: 0; }
+.copyright p a { color: rgba(255, 255, 255, .75); text-decoration: underline; text-underline-offset: 3px; }
+.copyright p a:hover { color: var(--dorado); }
+.copyright__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.75rem;
+}
+.copyright__links a,
+.legal-footer a {
+  color: rgba(255, 255, 255, .75);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 0;
+}
+.copyright__links a:hover,
+.legal-footer a:hover { color: var(--dorado); }
 
 /* Botón flotante de WhatsApp --------------------------------------------- */
 .wa-float {
@@ -980,6 +1008,110 @@ section[id] { scroll-margin-top: calc(var(--header-h) - 1px); }
   opacity: 0;
   transform: translateY(12px);
   pointer-events: none;
+}
+
+/* Aviso de cookies ------------------------------------------------------- */
+.consent {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 95;
+  display: grid;
+  gap: 12px;
+  max-width: 460px;
+  padding: 18px 20px;
+  background: var(--monte);
+  color: rgba(255, 255, 255, .88);
+  border: 1px solid var(--monte-2);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.consent[hidden] { display: none; }
+.consent p { margin: 0; }
+.consent a { color: var(--dorado); }
+.consent__actions { display: flex; gap: 10px; }
+.consent__actions .btn { flex: 1; }
+@media (min-width: 600px) { .consent { left: 20px; bottom: 20px; right: auto; } }
+
+/* Con el aviso abierto, el botón de WhatsApp sube para no taparlo */
+@media (max-width: 599px) {
+  .has-consent .wa-float { bottom: 190px; }
+}
+
+/* Páginas legales --------------------------------------------------------- */
+.legal {
+  padding: calc(var(--header-h) + clamp(40px, 7vw, 72px)) 0 var(--section-y);
+}
+.legal__inner { max-width: 780px; }
+.legal h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 6vw, 3.25rem);
+  line-height: 1.1;
+  margin-bottom: 0.4rem;
+}
+.legal__updated { color: var(--tinta-suave); margin-bottom: 2rem; }
+.legal h2 {
+  font-size: clamp(1.4rem, 3vw, 1.75rem);
+  margin: 0 0 0.75rem;
+}
+.legal h3 { margin: 1.5rem 0 0.5rem; }
+.legal section {
+  padding-top: 2.25rem;
+  margin-top: 2.25rem;
+  border-top: 1px solid var(--linea);
+  scroll-margin-top: calc(var(--header-h) + 8px);
+}
+.legal p, .legal li { max-width: 70ch; }
+.legal ul { padding-left: 1.25rem; margin: 0 0 1rem; }
+.legal li { margin-bottom: 0.4rem; }
+.legal a { color: var(--dorado-texto); text-underline-offset: 3px; }
+.legal a:hover { color: var(--tinta); }
+
+.legal__toc {
+  padding: 20px 24px;
+  background: var(--cal);
+  border-radius: var(--radius);
+}
+.legal__toc ol { margin: 0; padding-left: 1.4rem; columns: 1; }
+@media (min-width: 700px) { .legal__toc ol { columns: 2; column-gap: 40px; } }
+.legal__toc li { margin: 0.2rem 0; break-inside: avoid; }
+
+.legal__notice {
+  padding: 16px 18px;
+  background: var(--cal);
+  border-left: 3px solid var(--dorado);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 0.95rem;
+}
+
+.legal__table-wrap { overflow-x: auto; margin: 0 0 1rem; }
+.legal__table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.legal__table th,
+.legal__table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--linea);
+}
+.legal__table th { font-weight: 600; }
+
+.site-footer--legal { padding-top: 0; }
+.site-footer--legal .copyright { margin-top: 0; }
+.legal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 2rem;
+  padding-block: 28px;
 }
 
 @media (prefers-reduced-motion: reduce) {

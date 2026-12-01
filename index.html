@@ -57,6 +57,16 @@
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
+    // Analytics queda apagado hasta que la persona acepte las cookies
+    gtag('consent', 'default', {
+      analytics_storage: 'denied', ad_storage: 'denied',
+      ad_user_data: 'denied', ad_personalization: 'denied'
+    });
+    try {
+      if (localStorage.getItem('magatia-consent') === 'granted') {
+        gtag('consent', 'update', { analytics_storage: 'granted' });
+      }
+    } catch (e) {}
     gtag('js', new Date());
     gtag('config', 'G-DVLFKWJ1KC');
   </script>
@@ -461,6 +471,7 @@
           <div class="cf-turnstile" data-sitekey="0x4AAAAAAGbS90wH_Ztoe9bk" data-language="es" data-theme="light" data-size="flexible"></div>
 
           <button class="btn btn--gold btn--large form__submit" type="submit">Enviar consulta</button>
+          <p class="form__legal">Al enviar la consulta aceptás que usemos tus datos solo para responderte, según nuestra <a href="privacidad.html">Política de privacidad</a>.</p>
           <p class="form__status" role="status" aria-live="polite" data-form-status></p>
         </form>
       </div>
@@ -508,8 +519,23 @@
         </ul>
       </div>
     </div>
-    <p class="copyright">© <span data-year>2026</span> Magatia. Todos los derechos reservados.</p>
+    <div class="copyright">
+      <p>© <span data-year>2026</span> <a href="https://baez.com.ar" target="_blank" rel="noopener">baez.com.ar</a></p>
+      <nav class="copyright__links" aria-label="Legales">
+        <a href="privacidad.html">Política de privacidad</a>
+        <a href="terminos.html">Términos y condiciones</a>
+        <a href="#cookies" data-consent-open>Preferencias de cookies</a>
+      </nav>
+    </div>
   </footer>
+
+  <div class="consent" role="region" aria-label="Aviso de cookies" data-consent hidden>
+    <p>Usamos cookies de Google Analytics para saber cómo se usa el sitio. Solo se activan si las aceptás. <a href="privacidad.html#cookies">Más información</a></p>
+    <div class="consent__actions">
+      <button class="btn btn--ghost btn--small" type="button" data-consent-choice="denied">Rechazar</button>
+      <button class="btn btn--gold btn--small" type="button" data-consent-choice="granted">Aceptar</button>
+    </div>
+  </div>
 
   <a class="wa-float" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
     <img src="src/whatsapp.svg" alt="" width="56" height="56">

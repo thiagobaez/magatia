@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initWhatsAppButton();
   initReviews();
   initContactForm();
+  initConsent();
 
   const year = document.querySelector('[data-year]');
   if (year) year.textContent = new Date().getFullYear();
@@ -118,6 +119,44 @@ function initWhatsAppButton() {
   }, { threshold: 0.15 });
 
   zones.forEach((zone) => observer.observe(zone));
+}
+
+/* Aviso de cookies: Google Analytics solo se activa si la persona acepta */
+function initConsent() {
+  const banner = document.querySelector('[data-consent]');
+  if (!banner) return;
+  const KEY = 'magatia-consent';
+
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch {}
+
+  const show = () => {
+    banner.hidden = false;
+    document.body.classList.add('has-consent');
+  };
+  const hide = () => {
+    banner.hidden = true;
+    document.body.classList.remove('has-consent');
+  };
+
+  if (!saved || location.hash === '#cookies') show();
+
+  banner.querySelectorAll('[data-consent-choice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const choice = btn.dataset.consentChoice;
+      try { localStorage.setItem(KEY, choice); } catch {}
+      if (typeof gtag === 'function') gtag('consent', 'update', { analytics_storage: choice });
+      hide();
+    });
+  });
+
+  document.querySelectorAll('[data-consent-open]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      show();
+      banner.querySelector('[data-consent-choice="granted"]').focus();
+    });
+  });
 }
 
 /* Formulario de contacto: lo procesa el Worker de Cloudflare (carpeta worker/) */
