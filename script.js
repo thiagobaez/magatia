@@ -16,7 +16,9 @@
     img.addEventListener('error', resolve, { once: true });
   });
 
-  const all = [...document.images].filter((img) => !preloader.contains(img));
+  // Solo las imágenes con una foto asignada: una <img> sin src nunca termina de
+  // cargar y dejaba la barra esperando hasta el límite de 30 s.
+  const all = [...document.images].filter((img) => !preloader.contains(img) && img.getAttribute('src'));
 
   // Las fotos grandes del visor se descargan después, sin frenar la entrada al sitio
   const preloadViewer = () => {
@@ -56,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initGallery();
   initWhatsAppButton();
   initReviews();
+  initAvailability();
   initContactForm();
   initConsent();
 
@@ -216,6 +219,179 @@ function initConsent() {
   });
 }
 
+/* Disponibilidad: fechas ocupadas en Airbnb y en reservas directas.
+   El Worker las lee en el momento (worker/reservas). Si no responde, el
+   calendario no se muestra y el formulario funciona igual. */
+const availability = {
+  busy: [],      // rangos { desde, hasta }: la noche de "hasta" queda libre
+  today: '',
+  minNights: 1,
+  rules: [],     // { desde, hasta, noches }: mínimo según la fecha de llegada
+  loaded: false,
+
+  isBusyNight(day) {
+    return this.busy.some((r) => r.desde <= day && day < r.hasta);
+  },
+  minFor(arrival) {
+    let min = this.minNights;
+    for (const r of this.rules) if (arrival >= r.desde && arrival <= r.hasta && r.noches > min) min = r.noches;
+    return Math.max(min, 1);
+  },
+  // Devuelve un mensaje si las fechas no se pueden consultar, o ''
+  check(arrival, departure) {
+    if (!this.loaded || !arrival || !departure || departure <= arrival) return '';
+    if (this.busy.some((r) => arrival < r.hasta && r.desde < departure)) {
+      return 'Esas fechas ya están ocupadas. Fijate en el calendario de disponibilidad y elegí otras.';
+    }
+    const nights = dayDiff(arrival, departure);
+    const min = this.minFor(arrival);
+    if (nights < min) return `Para esa fecha la estadía mínima es de ${min} noches.`;
+    return '';
+  },
+};
+
+const toDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const toISO = (d) => d.toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = toDate(s); d.setUTCDate(d.getUTCDate() + n); return toISO(d); };
+const dayDiff = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
+
+function initAvailability() {
+  const box = document.querySelector('[data-availability]');
+  const form = document.querySelector('[data-contact-form]');
+  if (!box || !form) return;
+
+  const grid = box.querySelector('[data-availability-grid]');
+  const monthLabel = box.querySelector('[data-availability-month]');
+  const hint = box.querySelector('[data-availability-hint]');
+  const prev = box.querySelector('[data-availability-prev]');
+  const next = box.querySelector('[data-availability-next]');
+  const hintText = hint.textContent;
+  const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const endpoint = local ? 'http://localhost:8787/api/disponibilidad' : '/api/disponibilidad';
+
+  let month = '';           // AAAA-MM-01 que se muestra
+  let maxMonth = '';        // no más de 18 meses adelante
+  let arrival = '';
+  let departure = '';
+
+  const say = (msg, isError = false) => {
+    hint.textContent = msg || hintText;
+    hint.classList.toggle('is-error', isError);
+  };
+
+  const fillForm = () => {
+    form.elements.llegada.value = arrival;
+    form.elements.salida.value = departure;
+    form.elements.llegada.dispatchEvent(new Event('change'));
+    if (departure) form.elements.salida.value = departure;
+  };
+
+  const pick = (day) => {
+    // Primer toque (o empezar de nuevo): llegada
+    if (!arrival || departure || day <= arrival) {
+      if (availability.isBusyNight(day)) return say('Ese día ya está ocupado. Elegí otro día de llegada.', true);
+      arrival = day;
+      departure = '';
+      fillForm();
+      say(`Llegada el ${longDate(day)}. Ahora tocá el día de salida.`);
+      return render();
+    }
+    // Segundo toque: salida (todas las noches del medio tienen que estar libres)
+    for (let d = arrival; d < day; d = addDays(d, 1)) {
+      if (availability.isBusyNight(d)) {
+        return say(`El ${longDate(d)} ya está ocupado. Elegí una salida anterior o cambiá la llegada.`, true);
+      }
+    }
+    const min = availability.minFor(arrival);
+    if (dayDiff(arrival, day) < min) return say(`Para esa fecha la estadía mínima es de ${min} noches.`, true);
+    departure = day;
+    fillForm();
+    const n = dayDiff(arrival, departure);
+    say(`Del ${longDate(arrival)} al ${longDate(departure)}: ${n} ${n === 1 ? 'noche' : 'noches'}. Ya quedó en el formulario.`);
+    render();
+  };
+
+  const longDate = (s) => { const d = toDate(s); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} de ${MONTHS[d.getUTCMonth()]}`; };
+
+  function render() {
+    const first = toDate(month);
+    monthLabel.textContent = `${MONTHS[first.getUTCMonth()]} ${first.getUTCFullYear()}`;
+    prev.disabled = month <= availability.today.slice(0, 8) + '01';
+    next.disabled = month >= maxMonth;
+
+    grid.replaceChildren(...['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'].map((d) => {
+      const e = document.createElement('span');
+      e.className = 'availability__dow';
+      e.textContent = d;
+      e.setAttribute('aria-hidden', 'true');
+      return e;
+    }));
+    const offset = (first.getUTCDay() + 6) % 7;
+    for (let i = 0; i < offset; i++) grid.append(document.createElement('span'));
+
+    for (let day = month; day.slice(0, 7) === month.slice(0, 7); day = addDays(day, 1)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'availability__day';
+      b.textContent = toDate(day).getUTCDate();
+      const past = day < availability.today;
+      const busy = availability.isBusyNight(day);
+      // Día de salida de otro huésped: se puede llegar ese día
+      const checkout = !busy && availability.isBusyNight(addDays(day, -1));
+      let state = 'libre';
+      if (past) { b.classList.add('is-past'); b.disabled = true; state = 'pasado'; }
+      else if (busy) { b.classList.add('is-busy'); state = 'ocupado'; }
+      else if (checkout) b.classList.add('is-checkout');
+      if (day === arrival || day === departure) b.classList.add('is-selected');
+      else if (arrival && departure && day > arrival && day < departure) b.classList.add('is-range');
+      b.setAttribute('aria-label', `${longDate(day)}, ${state}`);
+      if (day === arrival || day === departure) b.setAttribute('aria-pressed', 'true');
+      if (!past) b.addEventListener('click', () => pick(day));
+      grid.append(b);
+    }
+  }
+
+  const moveMonth = (n) => {
+    const d = toDate(month);
+    month = toISO(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)));
+    render();
+  };
+  prev.addEventListener('click', () => moveMonth(-1));
+  next.addEventListener('click', () => moveMonth(1));
+
+  // Si escriben las fechas a mano, el calendario las muestra
+  const syncFromForm = () => {
+    arrival = form.elements.llegada.value;
+    departure = form.elements.salida.value > arrival ? form.elements.salida.value : '';
+    if (arrival && arrival.slice(0, 7) !== month.slice(0, 7) && arrival >= availability.today) month = arrival.slice(0, 8) + '01';
+    const problem = availability.check(arrival, departure);
+    say(problem, !!problem);
+    render();
+  };
+
+  fetch(endpoint, { headers: { Accept: 'application/json' } })
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
+    .then((data) => {
+      availability.busy = Array.isArray(data.ocupado) ? data.ocupado : [];
+      availability.today = data.hoy;
+      availability.minNights = data.minimoNoches || 1;
+      availability.rules = Array.isArray(data.reglas) ? data.reglas : [];
+      availability.loaded = true;
+      month = data.hoy.slice(0, 8) + '01';
+      const last = toDate(month);
+      last.setUTCMonth(last.getUTCMonth() + 18);
+      maxMonth = toISO(last);
+      form.elements.llegada.addEventListener('change', syncFromForm);
+      form.elements.salida.addEventListener('change', syncFromForm);
+      render();
+      box.hidden = false;
+    })
+    .catch(() => { /* sin disponibilidad: el formulario sigue funcionando */ });
+}
+
 /* Formulario de contacto: lo procesa el Worker de Cloudflare (carpeta worker/) */
 function initContactForm() {
   const form = document.querySelector('[data-contact-form]');
@@ -278,6 +454,12 @@ function initContactForm() {
     if (llegada.value && salida.value && salida.value <= llegada.value) {
       say('La salida tiene que ser después de la llegada.', true);
       salida.focus();
+      return;
+    }
+    const problemaFechas = availability.check(llegada.value, salida.value);
+    if (problemaFechas) {
+      say(problemaFechas, true);
+      llegada.focus();
       return;
     }
     const token = form.elements['cf-turnstile-response'];

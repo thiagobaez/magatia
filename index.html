@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="preload" as="image" href="src/web/hero-1280.webp" imagesrcset="src/web/hero-1280.webp 1280w, src/web/hero-2560.webp 2560w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=20261201f">
+  <link rel="stylesheet" href="style.css?v=20261201h">
   <noscript><style>.preloader { display: none; } html.is-loading { overflow: auto; }</style></noscript>
 
   <script type="application/ld+json">
@@ -113,8 +113,8 @@
          fetchpriority="high">
     <div class="hero__content">
       <div class="hero__text">
-        <h1 id="hero-title">A una cuadra<br>del río Paraná</h1>
-        <p class="hero__lead">Departamento en planta alta para 2 a 6 personas, en pleno centro de La Paz, Entre Ríos.</p>
+        <h1 id="hero-title">Visitá La Paz,<br>viví el Paraná</h1>
+        <p class="hero__lead">Playas, termas y atardeceres sobre el río. Te esperamos en un departamento para 2 a 6 personas, a una cuadra del balneario.</p>
       <div class="hero__actions">
         <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
           <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Consultar disponibilidad
@@ -412,7 +412,7 @@
             <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
               <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
             </a>
-            <a class="btn btn--ghost" href="https://www.airbnb.com.ar/rooms/1080392060215179410" target="_blank" rel="noopener">
+            <a class="btn btn--outline" href="https://www.airbnb.com.ar/rooms/1080392060215179410" target="_blank" rel="noopener">
               <i class="fa-brands fa-airbnb" aria-hidden="true"></i> Reservar en Airbnb
             </a>
           </div>
@@ -420,6 +420,25 @@
             <li><a href="tel:+5493437449165"><i class="fa-solid fa-phone" aria-hidden="true"></i> +54 9 3437 44-9165</a></li>
             <li><a href="mailto:consultas@magatia.com.ar"><i class="fa-solid fa-envelope" aria-hidden="true"></i> consultas@magatia.com.ar</a></li>
           </ul>
+
+          <!-- Disponibilidad: la arma script.js con /api/disponibilidad (Airbnb + reservas directas) -->
+          <div class="availability" data-availability hidden>
+            <div class="availability__head">
+              <h3 id="availability-title">Disponibilidad</h3>
+              <div class="availability__nav">
+                <button class="carousel__btn" type="button" data-availability-prev aria-label="Mes anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                <button class="carousel__btn" type="button" data-availability-next aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+              </div>
+            </div>
+            <p class="availability__month" data-availability-month aria-live="polite"></p>
+            <div class="availability__grid" data-availability-grid role="group" aria-labelledby="availability-title"></div>
+            <p class="availability__legend">
+              <span><i class="availability__swatch"></i>Libre</span>
+              <span><i class="availability__swatch is-busy"></i>Ocupado</span>
+              <span><i class="availability__swatch is-selected"></i>Tu estadía</span>
+            </p>
+            <p class="availability__hint" data-availability-hint>Tocá el día de llegada y después el de salida para completar la consulta.</p>
+          </div>
         </div>
 
         <form class="form" action="/api/contacto" method="post" data-contact-form>
@@ -548,7 +567,7 @@
 
   <dialog class="lightbox" aria-label="Fotos de Magatia">
     <figure class="lightbox__figure">
-      <img class="lightbox__img" src="" alt="">
+      <img class="lightbox__img" alt="">
       <figcaption class="lightbox__caption"><span class="lightbox__alt"></span><span class="lightbox__count"></span></figcaption>
     </figure>
     <button class="lightbox__btn lightbox__close" type="button" aria-label="Cerrar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -557,6 +576,6 @@
   </dialog>
 
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  <script src="script.js?v=20261201f"></script>
+  <script src="script.js?v=20261201h"></script>
 </body>
 </html>
