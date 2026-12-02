@@ -219,7 +219,7 @@ function initConsent() {
   });
 }
 
-/* Disponibilidad: fechas ocupadas en Airbnb y en reservas directas.
+/* Disponibilidad: fechas ocupadas.
    El Worker las lee en el momento (worker/reservas). Si no responde, el
    calendario no se muestra y el formulario funciona igual. */
 const availability = {
@@ -265,6 +265,7 @@ function initAvailability() {
   const hint = box.querySelector('[data-availability-hint]');
   const prev = box.querySelector('[data-availability-prev]');
   const next = box.querySelector('[data-availability-next]');
+  const clear = box.querySelector('[data-availability-clear]');
   const hintText = hint.textContent;
   const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -289,28 +290,41 @@ function initAvailability() {
     if (departure) form.elements.salida.value = departure;
   };
 
+  // Con la llegada elegida: hasta qué día se puede salir (el primer día
+  // ocupado, porque esa noche ya no es nuestra) y desde cuál (mínimo de noches)
+  const lastDeparture = () => {
+    for (let d = arrival, i = 0; i < 400; d = addDays(d, 1), i++) if (availability.isBusyNight(d)) return d;
+    return '9999-12-31';
+  };
+  const firstDeparture = () => addDays(arrival, availability.minFor(arrival));
+
+  const setArrival = (day) => {
+    arrival = day;
+    departure = '';
+    fillForm();
+    say(`Llegada el ${longDate(day)}. Ahora elegí el día de salida.`);
+    render();
+  };
+
   const pick = (day) => {
-    // Primer toque (o empezar de nuevo): llegada
-    if (!arrival || departure || day <= arrival) {
-      if (availability.isBusyNight(day)) return say('Ese día ya está ocupado. Elegí otro día de llegada.', true);
-      arrival = day;
-      departure = '';
-      fillForm();
-      say(`Llegada el ${longDate(day)}. Ahora tocá el día de salida.`);
-      return render();
+    const choosingDeparture = arrival && !departure && day > arrival;
+    if (!choosingDeparture) {
+      if (availability.isBusyNight(day)) return say('Ese día ya está reservado. Elegí otro día de llegada.', true);
+      return setArrival(day);
     }
-    // Segundo toque: salida (todas las noches del medio tienen que estar libres)
-    for (let d = arrival; d < day; d = addDays(d, 1)) {
-      if (availability.isBusyNight(d)) {
-        return say(`El ${longDate(d)} ya está ocupado. Elegí una salida anterior o cambiá la llegada.`, true);
-      }
+    if (day > lastDeparture()) {
+      // Pasa por noches reservadas: se toma como una nueva llegada
+      if (availability.isBusyNight(day)) return say(`Desde el ${longDate(lastDeparture())} ya está reservado. Elegí una salida anterior.`, true);
+      return setArrival(day);
     }
-    const min = availability.minFor(arrival);
-    if (dayDiff(arrival, day) < min) return say(`Para esa fecha la estadía mínima es de ${min} noches.`, true);
+    if (day < firstDeparture()) {
+      const min = availability.minFor(arrival);
+      return say(`Para esa fecha la estadía mínima es de ${min} noches.`, true);
+    }
     departure = day;
     fillForm();
     const n = dayDiff(arrival, departure);
-    say(`Del ${longDate(arrival)} al ${longDate(departure)}: ${n} ${n === 1 ? 'noche' : 'noches'}. Ya quedó en el formulario.`);
+    say(`Del ${longDate(arrival)} al ${longDate(departure)}, ${n} ${n === 1 ? 'noche' : 'noches'}. Ya quedó en el formulario.`);
     render();
   };
 
@@ -332,26 +346,39 @@ function initAvailability() {
     const offset = (first.getUTCDay() + 6) % 7;
     for (let i = 0; i < offset; i++) grid.append(document.createElement('span'));
 
+    const choosing = arrival && !departure;
+    const maxDep = choosing ? lastDeparture() : '';
+    const minDep = choosing ? firstDeparture() : '';
     for (let day = month; day.slice(0, 7) === month.slice(0, 7); day = addDays(day, 1)) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'availability__day';
-      b.textContent = toDate(day).getUTCDate();
+      const num = document.createElement('span');
+      num.textContent = toDate(day).getUTCDate();
+      b.append(num);
       const past = day < availability.today;
-      const busy = availability.isBusyNight(day);
-      // Día de salida de otro huésped: se puede llegar ese día
-      const checkout = !busy && availability.isBusyNight(addDays(day, -1));
+      // Mientras se elige la salida, el primer día reservado sí sirve para salir
+      const busy = availability.isBusyNight(day) && !(choosing && day === maxDep);
       let state = 'libre';
       if (past) { b.classList.add('is-past'); b.disabled = true; state = 'pasado'; }
-      else if (busy) { b.classList.add('is-busy'); state = 'ocupado'; }
-      else if (checkout) b.classList.add('is-checkout');
-      if (day === arrival || day === departure) b.classList.add('is-selected');
-      else if (arrival && departure && day > arrival && day < departure) b.classList.add('is-range');
+      else if (busy) { b.classList.add('is-busy'); state = 'reservado'; }
+      else if (choosing && day > arrival && (day < minDep || day > maxDep)) b.classList.add('is-off');
+      if (day === availability.today) b.classList.add('is-today');
+      if (day === arrival || day === departure) {
+        b.classList.add('is-selected');
+        b.setAttribute('aria-pressed', 'true');
+        state = day === arrival ? 'llegada' : 'salida';
+      }
+      if (departure) {
+        if (day === arrival) b.classList.add('is-start');
+        else if (day === departure) b.classList.add('is-end');
+        else if (day > arrival && day < departure) b.classList.add('is-range');
+      }
       b.setAttribute('aria-label', `${longDate(day)}, ${state}`);
-      if (day === arrival || day === departure) b.setAttribute('aria-pressed', 'true');
       if (!past) b.addEventListener('click', () => pick(day));
       grid.append(b);
     }
+    clear.hidden = !arrival;
   }
 
   const moveMonth = (n) => {
@@ -361,6 +388,13 @@ function initAvailability() {
   };
   prev.addEventListener('click', () => moveMonth(-1));
   next.addEventListener('click', () => moveMonth(1));
+  clear.addEventListener('click', () => {
+    arrival = '';
+    departure = '';
+    fillForm();
+    say('');
+    render();
+  });
 
   // Si escriben las fechas a mano, el calendario las muestra
   const syncFromForm = () => {

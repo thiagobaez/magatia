@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="preload" as="image" href="src/web/hero-1280.webp" imagesrcset="src/web/hero-1280.webp 1280w, src/web/hero-2560.webp 2560w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=20261201h">
+  <link rel="stylesheet" href="style.css?v=20261202a">
   <noscript><style>.preloader { display: none; } html.is-loading { overflow: auto; }</style></noscript>
 
   <script type="application/ld+json">
@@ -47,8 +47,7 @@
     "geo": { "@type": "GeoCoordinates", "latitude": -30.739981, "longitude": -59.647015 },
     "sameAs": [
       "https://www.facebook.com/magatialp",
-      "https://www.instagram.com/magatialp",
-      "https://www.airbnb.com.ar/rooms/1080392060215179410"
+      "https://www.instagram.com/magatialp"
     ]
   }
   </script>
@@ -412,32 +411,28 @@
             <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
               <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
             </a>
-            <a class="btn btn--outline" href="https://www.airbnb.com.ar/rooms/1080392060215179410" target="_blank" rel="noopener">
-              <i class="fa-brands fa-airbnb" aria-hidden="true"></i> Reservar en Airbnb
-            </a>
           </div>
           <ul class="contact__alt">
             <li><a href="tel:+5493437449165"><i class="fa-solid fa-phone" aria-hidden="true"></i> +54 9 3437 44-9165</a></li>
             <li><a href="mailto:consultas@magatia.com.ar"><i class="fa-solid fa-envelope" aria-hidden="true"></i> consultas@magatia.com.ar</a></li>
           </ul>
 
-          <!-- Disponibilidad: la arma script.js con /api/disponibilidad (Airbnb + reservas directas) -->
+          <!-- Disponibilidad: la arma script.js con /api/disponibilidad -->
           <div class="availability" data-availability hidden>
-            <div class="availability__head">
-              <h3 id="availability-title">Disponibilidad</h3>
-              <div class="availability__nav">
-                <button class="carousel__btn" type="button" data-availability-prev aria-label="Mes anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-                <button class="carousel__btn" type="button" data-availability-next aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+            <h3 id="availability-title">Disponibilidad</h3>
+            <p class="availability__hint" data-availability-hint aria-live="polite">Elegí el día de llegada y después el de salida.</p>
+            <div class="availability__card">
+              <div class="availability__head">
+                <button class="availability__arrow" type="button" data-availability-prev aria-label="Mes anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                <p class="availability__month" data-availability-month aria-live="polite"></p>
+                <button class="availability__arrow" type="button" data-availability-next aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
               </div>
+              <div class="availability__grid" data-availability-grid role="group" aria-labelledby="availability-title"></div>
             </div>
-            <p class="availability__month" data-availability-month aria-live="polite"></p>
-            <div class="availability__grid" data-availability-grid role="group" aria-labelledby="availability-title"></div>
-            <p class="availability__legend">
-              <span><i class="availability__swatch"></i>Libre</span>
-              <span><i class="availability__swatch is-busy"></i>Ocupado</span>
-              <span><i class="availability__swatch is-selected"></i>Tu estadía</span>
-            </p>
-            <p class="availability__hint" data-availability-hint>Tocá el día de llegada y después el de salida para completar la consulta.</p>
+            <div class="availability__foot">
+              <p class="availability__legend"><s>12</s> ya reservado</p>
+              <button class="availability__clear" type="button" data-availability-clear hidden>Borrar fechas</button>
+            </div>
           </div>
         </div>
 
@@ -513,9 +508,6 @@
           <a href="https://www.facebook.com/magatialp" target="_blank" rel="noopener" aria-label="Facebook">
             <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.8 194.2 504.5V334.2H141.4V256h52.8V222.3c0-87.1 39.4-127.5 125-127.5c16.2 0 44.2 3.2 55.7 6.4V172c-6-.6-16.5-1-29.6-1c-42 0-58.2 15.9-58.2 57.2V256h83.6l-14.4 78.2H287V510.1C413.8 494.8 512 386.9 512 256z"/></svg>
           </a>
-          <a href="https://www.airbnb.com.ar/rooms/1080392060215179410" target="_blank" rel="noopener" aria-label="Airbnb">
-            <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M224 373.12c-25.24-31.67-40.08-59.43-45-83.18-22.55-88 112.61-88 90.06 0-5.45 24.25-20.29 52-45 83.18zm138.15 73.23c-42.06 18.31-83.67-10.88-119.3-50.47 103.9-130.07 46.11-200-18.85-200-54.92 0-85.16 46.51-73.28 100.5 6.93 29.19 25.23 62.39 54.43 99.5-32.53 36.05-60.55 52.69-85.15 54.92-50 7.43-89.11-41.06-71.3-91.09 15.1-39.16 111.72-231.18 115.87-241.56 15.75-30.07 25.56-57.4 59.38-57.4 32.34 0 43.4 25.94 60.37 59.87 36 70.62 89.35 177.48 114.84 239.09 13.17 33.07-1.37 71.29-37.01 86.64zm47-136.12C280.27 35.93 273.13 32 224 32c-45.52 0-64.870 31.67-84.66 72.79C33.18 317.1 22.89 347.19 22 349.81-3.22 419.14 48.74 480 111.63 480c21.71 0 60.61-6.06 112.37-62.4 58.68 63.78 101.26 62.4 112.37 62.4 62.89.05 114.85-60.86 89.61-130.19.02-3.89-16.82-38.9-16.82-39.58z"/></svg>
-          </a>
           <a href="https://www.turismoentrerios.com/magatia" target="_blank" rel="noopener" aria-label="Turismo Entre Ríos">
             <svg viewBox="0 0 490 490" aria-hidden="true"><path d="M445.06,154.352C410.115,77.368,333.233,26.827,248.63,25.425c-87.761-1.454-167.512,49.093-203.714,128.93C19.6,157.729,0,179.451,0,205.675v78.647c0,26.227,19.604,47.95,44.924,51.321C80.517,414.166,158.449,464.605,245,464.605c86.558,0,164.489-50.435,200.077-128.963c25.319-3.371,44.923-25.094,44.923-51.32v-78.647C490,179.443,470.387,157.716,445.06,154.352z M248.32,44.113c74.364,1.232,142.218,43.957,175.786,109.772H65.871C100.599,85.593,171.068,42.833,248.32,44.113z M245,445.915c-76.138,0-144.986-42.66-179.12-109.803h358.24C389.989,403.255,321.144,445.915,245,445.915z M471.31,284.322c0,18.252-14.848,33.1-33.1,33.1H51.79c-18.252,0-33.1-14.848-33.1-33.1v-78.647c0-18.252,14.848-33.1,33.1-33.1h386.42c18.252,0,33.1,14.848,33.1,33.1V284.322z"/><polygon points="135.931,258.049 120.134,209.152 98.323,209.152 82.526,258.049 66.729,209.152 43.403,209.152 70.936,290.094 94.252,290.094 109.302,246.011 124.195,290.094 147.667,290.094 175.2,209.152 151.728,209.152"/><polygon points="271.634,258.049 255.837,209.152 234.026,209.152 218.228,258.049 202.432,209.152 179.106,209.152 206.639,290.094 229.955,290.094 245.005,246.011 259.898,290.094 283.369,290.094 310.903,209.152 287.431,209.152"/><polygon points="407.337,258.049 391.539,209.152 369.729,209.152 353.931,258.049 338.135,209.152 314.809,209.152 342.342,290.094 365.658,290.094 380.708,246.011 395.601,290.094 419.072,290.094 446.605,209.152 423.134,209.152"/></svg>
           </a>
@@ -576,6 +568,6 @@
   </dialog>
 
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  <script src="script.js?v=20261201h"></script>
+  <script src="script.js?v=20261202a"></script>
 </body>
 </html>
