@@ -3,6 +3,7 @@
 package contacto
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -50,6 +51,10 @@ func ConfigFromEnv(getenv func(string) string) Config {
 type Server struct {
 	Config func() Config
 	HTTP   *http.Client
+
+	// Guardar deja la consulta en el panel de reservas y devuelve el link para
+	// abrirla. Es opcional: si falla, el mail se manda igual.
+	Guardar func(ctx context.Context, c Consulta) (panelURL string, err error)
 
 	// Opcionales, para las pruebas
 	TurnstileURL string
@@ -113,6 +118,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if msg := s.verifyTurnstile(r, cfg, r.PostForm.Get("cf-turnstile-response")); msg != "" {
 		reply(http.StatusBadRequest, Response{Error: msg})
 		return
+	}
+
+	if s.Guardar != nil {
+		if link, err := s.Guardar(r.Context(), c); err != nil {
+			log.Printf("guardar consulta: %v", err)
+		} else {
+			c.PanelURL = link
+		}
 	}
 
 	if err := s.sendEmail(r, cfg, c); err != nil {

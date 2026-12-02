@@ -18,6 +18,10 @@ type Consulta struct {
 	Salida   string // AAAA-MM-DD
 	Personas string
 	Mensaje  string
+
+	// Lo completa el servidor (no viene del formulario): link a la consulta
+	// en el panel de reservas, para agendarla con un botón.
+	PanelURL string
 }
 
 var (

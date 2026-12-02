@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#20211f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Magatia">
+  <title>Reservas | Magatia</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icono-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icono-192.png">
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top__bar">
+      <h1><span>Magatia</span> reservas</h1>
+      <div class="acciones">
+        <span class="top__estado" data-estado-airbnb hidden></span>
+        <button class="btn btn--ghost" type="button" data-salir hidden>Salir</button>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Secciones" data-tabs hidden>
+      <a href="#calendario" data-tab="calendario">Calendario</a>
+      <a href="#reservas" data-tab="reservas">Reservas</a>
+      <a href="#consultas" data-tab="consultas">Consultas <span class="badge" data-badge-consultas hidden></span></a>
+      <a href="#huespedes" data-tab="huespedes">Huéspedes</a>
+      <a href="#numeros" data-tab="numeros">Números</a>
+      <a href="#ajustes" data-tab="ajustes">Ajustes</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Ingreso -->
+    <section class="vista" data-vista="login" hidden>
+      <form class="card login" data-login>
+        <h2 style="margin-bottom:14px">Ingresá al panel</h2>
+        <div class="campo">
+          <label for="password">Contraseña</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn--gold" type="submit" style="width:100%">Ingresar</button>
+        <p class="ayuda" role="status" aria-live="polite" data-login-msg></p>
+      </form>
+    </section>
+
+    <!-- Calendario -->
+    <section class="vista" data-vista="calendario" hidden>
+      <div class="aviso aviso--info" data-falta hidden></div>
+      <div class="card">
+        <div class="cal__nav">
+          <button class="btn btn--line btn--icon" type="button" data-mes="-1" aria-label="Mes anterior">‹</button>
+          <div class="cal__mes" data-cal-titulo aria-live="polite"></div>
+          <button class="btn btn--line btn--icon" type="button" data-mes="1" aria-label="Mes siguiente">›</button>
+        </div>
+        <div class="cal__grid" data-cal></div>
+        <div class="leyenda">
+          <span><i style="background:var(--dorado)"></i>Directa</span>
+          <span><i style="background:#fff3cd;border:1px dashed #c9a227"></i>Pendiente</span>
+          <span><i style="background:var(--airbnb)"></i>Airbnb</span>
+          <span><i style="background:var(--bloqueo)"></i>Bloqueo</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2>Próximos movimientos</h2></div>
+        <ul class="lista" data-proximos></ul>
+      </div>
+    </section>
+
+    <!-- Reservas -->
+    <section class="vista" data-vista="reservas" hidden>
+      <div class="card">
+        <div class="card__head">
+          <h2>Reservas</h2>
+          <div class="filtros" data-filtro-reservas>
+            <button type="button" data-filtro="proximas" aria-pressed="true">Próximas</button>
+            <button type="button" data-filtro="pasadas" aria-pressed="false">Pasadas</button>
+            <button type="button" data-filtro="canceladas" aria-pressed="false">Canceladas</button>
+          </div>
+        </div>
+        <ul class="lista" data-lista-reservas></ul>
+      </div>
+    </section>
+
+    <!-- Consultas -->
+    <section class="vista" data-vista="consultas" hidden>
+      <div class="card">
+        <div class="card__head">
+          <h2>Consultas de la web</h2>
+          <div class="filtros" data-filtro-consultas>
+            <button type="button" data-filtro="nueva" aria-pressed="true">Sin responder</button>
+            <button type="button" data-filtro="convertida" aria-pressed="false">Agendadas</button>
+            <button type="button" data-filtro="archivada" aria-pressed="false">Archivadas</button>
+          </div>
+        </div>
+        <div data-lista-consultas></div>
+      </div>
+    </section>
+
+    <!-- Huéspedes -->
+    <section class="vista" data-vista="huespedes" hidden>
+      <div class="card">
+        <div class="card__head"><h2>Huéspedes</h2></div>
+        <div class="campo">
+          <label for="buscar-huesped">Buscar</label>
+          <input id="buscar-huesped" type="search" placeholder="Nombre, mail, teléfono, DNI o patente" data-buscar-huesped autocomplete="off">
+        </div>
+        <ul class="lista" data-lista-huespedes></ul>
+      </div>
+    </section>
+
+    <!-- Números -->
+    <section class="vista" data-vista="numeros" hidden>
+      <div class="card">
+        <div class="card__head">
+          <h2>Números de <span data-anio></span></h2>
+          <div class="acciones">
+            <button class="btn btn--line btn--icon" type="button" data-anio-mover="-1" aria-label="Año anterior">‹</button>
+            <button class="btn btn--line btn--icon" type="button" data-anio-mover="1" aria-label="Año siguiente">›</button>
+          </div>
+        </div>
+        <div class="kpis" data-kpis></div>
+        <div class="tabla-wrap" style="margin-top:16px">
+          <table class="tabla">
+            <thead>
+              <tr><th>Mes</th><th>Ocupación</th><th>Directas</th><th>Airbnb</th><th>Bloqueadas</th><th>Ingresos directos</th><th>Cobrado</th></tr>
+            </thead>
+            <tbody data-tabla-meses></tbody>
+            <tfoot data-tabla-total></tfoot>
+          </table>
+        </div>
+        <p class="ayuda" data-nota-numeros></p>
+      </div>
+      <div class="card">
+        <div class="card__head">
+          <h2>Exportar</h2>
+        </div>
+        <p class="muted small">Todas las reservas (directas y de Airbnb) en un archivo que abre Excel o Google Sheets.</p>
+        <a class="btn btn--dark" href="exportar.csv" download>Descargar Excel</a>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2>Historial de cambios</h2></div>
+        <ul class="historial" data-historial></ul>
+      </div>
+    </section>
+
+    <!-- Ajustes -->
+    <section class="vista" data-vista="ajustes" hidden>
+      <form class="card" data-ajustes>
+        <div class="card__head"><h2>Llegada y salida</h2></div>
+        <div class="fila fila--2">
+          <div class="campo">
+            <label for="a-entrada">Horario de entrada</label>
+            <input id="a-entrada" name="horaEntrada" type="time">
+          </div>
+          <div class="campo">
+            <label for="a-salida">Horario de salida</label>
+            <input id="a-salida" name="horaSalida" type="time">
+          </div>
+        </div>
+        <div class="campo">
+          <label for="a-indicaciones">Indicaciones para la llegada <span class="opcional">(van en la confirmación y el recordatorio)</span></label>
+          <textarea id="a-indicaciones" name="indicaciones" maxlength="2000" rows="4" placeholder="Por ejemplo: dónde retirar la llave, cómo entrar a la cochera, la clave del wifi…"></textarea>
+        </div>
+
+        <div class="seccion">
+          <h3>Mínimo de noches</h3>
+          <div class="campo" style="max-width:220px">
+            <label for="a-minimo">Mínimo general</label>
+            <input id="a-minimo" name="minimoNoches" type="number" min="1" max="30" required>
+          </div>
+          <p class="ayuda">Para temporadas: la web no deja consultar estadías más cortas si la llegada cae entre estas fechas.</p>
+          <div data-reglas></div>
+          <button class="btn btn--line btn--sm" type="button" data-agregar-regla>Agregar temporada</button>
+        </div>
+
+        <div class="seccion">
+          <h3>Mails automáticos</h3>
+          <p class="ayuda" style="margin-bottom:8px">La confirmación, los cambios, los pagos y las cancelaciones se mandan siempre que el huésped tenga mail.</p>
+          <label class="check"><input type="checkbox" name="mailRecordatorio"> Recordatorio antes de llegar</label>
+          <div class="campo" style="max-width:220px;margin-left:30px">
+            <label for="a-dias">Días antes</label>
+            <input id="a-dias" name="diasRecordatorio" type="number" min="1" max="14">
+          </div>
+          <label class="check"><input type="checkbox" name="mailResena"> Pedido de reseña el día después de la salida</label>
+          <div class="campo">
+            <label for="a-resena">Link para dejar la reseña</label>
+            <input id="a-resena" name="linkResena" type="url" placeholder="https://g.page/r/…/review">
+          </div>
+          <label class="check"><input type="checkbox" name="mailResumen"> Resumen para mí a las 8, cuando hay llegadas, salidas o consultas</label>
+          <label class="check"><input type="checkbox" name="mailAvisoAirbnb"> Avisarme si el calendario de Airbnb deja de responder</label>
+        </div>
+
+        <div class="hoja__foot" style="position:static;padding:16px 0 0;border:0;background:none">
+          <span class="ayuda" role="status" aria-live="polite" data-ajustes-msg></span>
+          <button class="btn btn--gold" type="submit">Guardar ajustes</button>
+        </div>
+      </form>
+
+      <div class="card" data-card-airbnb>
+        <div class="card__head"><h2>Conexión con Airbnb</h2></div>
+        <p class="muted small" data-airbnb-detalle></p>
+        <div data-link-export hidden>
+          <label for="link-export">Link para que Airbnb bloquee tus reservas directas</label>
+          <div class="acciones" style="flex-wrap:nowrap">
+            <input id="link-export" type="text" readonly data-link-export-input>
+            <button class="btn btn--line btn--sm" type="button" data-copiar>Copiar</button>
+          </div>
+          <ol class="ayuda" style="padding-left:1.2rem">
+            <li>En Airbnb, entrá a Calendario, Disponibilidad, Conectar calendarios.</li>
+            <li>Elegí Importar calendario, pegá este link y ponele de nombre "Magatia web".</li>
+            <li>Airbnb lo vuelve a leer cada algunas horas. Si confirmás una reserva para dentro de poco, bloqueala también en Airbnb.</li>
+          </ol>
+          <p class="ayuda">No compartas este link.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2>Usar como app</h2></div>
+        <p class="muted small">En el celular, abrí este panel y elegí "Agregar a la pantalla de inicio" (en iPhone, desde el botón Compartir de Safari). Queda con el ícono de Magatia.</p>
+        <button class="btn btn--line btn--sm" type="button" data-instalar hidden>Instalar en este dispositivo</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <p>© <span data-year>2026</span> MAGATIA. Desarrollado por <a href="https://baez.com.ar" target="_blank" rel="noopener">Thiago Baez</a>.</p>
+  </footer>
+
+  <button class="btn btn--gold fab" type="button" data-nueva hidden>+ Nueva reserva</button>
+
+  <!-- Reserva -->
+  <dialog class="hoja" data-dialogo-reserva aria-labelledby="dr-titulo">
+    <form method="dialog" data-form-reserva novalidate>
+      <div class="hoja__head">
+        <h2 id="dr-titulo" data-dr-titulo>Nueva reserva</h2>
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <div class="hoja__body">
+        <div class="segmento" role="group" aria-label="Tipo">
+          <button type="button" data-tipo="reserva" aria-pressed="true">Reserva</button>
+          <button type="button" data-tipo="bloqueo" aria-pressed="false">Bloquear fechas</button>
+        </div>
+
+        <div data-solo-reserva>
+          <div class="campo" style="position:relative">
+            <label for="r-nombre">Nombre del huésped</label>
+            <input id="r-nombre" name="nombre" type="text" maxlength="80" autocomplete="off" required>
+            <ul class="sugerencias" data-sugerencias hidden></ul>
+            <p class="ayuda" data-ficha-ayuda hidden></p>
+          </div>
+          <div class="fila fila--2">
+            <div class="campo">
+              <label for="r-email">Mail <span class="opcional">(para mandarle los avisos)</span></label>
+              <input id="r-email" name="email" type="email" maxlength="120" autocomplete="off">
+            </div>
+            <div class="campo">
+              <label for="r-tel">Teléfono</label>
+              <input id="r-tel" name="telefono" type="tel" maxlength="40" autocomplete="off">
+            </div>
+          </div>
+        </div>
+        <div class="campo" data-solo-bloqueo hidden>
+          <label for="r-titulo">Motivo <span class="opcional">(solo lo ves vos)</span></label>
+          <input id="r-titulo" name="titulo" type="text" maxlength="80" placeholder="Arreglos, uso propio…">
+        </div>
+
+        <div class="fila fila--2">
+          <div class="campo">
+            <label for="r-llegada">Llegada</label>
+            <input id="r-llegada" name="llegada" type="date" required>
+          </div>
+          <div class="campo">
+            <label for="r-salida">Salida</label>
+            <input id="r-salida" name="salida" type="date" required>
+          </div>
+        </div>
+        <p class="ayuda" data-noches style="margin:-4px 0 12px"></p>
+
+        <div data-solo-reserva>
+          <div class="fila fila--3">
+            <div class="campo">
+              <label for="r-personas">Personas</label>
+              <select id="r-personas" name="personas">
+                <option value="0">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="r-precio">Precio total ($)</label>
+              <input id="r-precio" name="precio" type="number" min="0" step="1" inputmode="numeric">
+            </div>
+            <div class="campo">
+              <label for="r-estado">Estado</label>
+              <select id="r-estado" name="estado">
+                <option value="pendiente">Pendiente</option>
+                <option value="confirmada">Confirmada</option>
+                <option value="cancelada">Cancelada</option>
+              </select>
+            </div>
+          </div>
+          <p class="aviso aviso--info small" data-aviso-mail hidden></p>
+
+          <details class="seccion" data-ficha-extra>
+            <summary>Más datos del huésped (DNI, patente, notas)</summary>
+            <div class="fila fila--2" style="margin-top:12px">
+              <div class="campo">
+                <label for="r-dni">DNI</label>
+                <input id="r-dni" name="dni" type="text" maxlength="20" autocomplete="off">
+              </div>
+              <div class="campo">
+                <label for="r-patente">Patente <span class="opcional">(cochera)</span></label>
+                <input id="r-patente" name="patente" type="text" maxlength="20" autocomplete="off" style="text-transform:uppercase">
+              </div>
+            </div>
+            <div class="campo">
+              <label for="r-notas-huesped">Notas sobre el huésped</label>
+              <textarea id="r-notas-huesped" name="notasHuesped" maxlength="1000" rows="2"></textarea>
+            </div>
+          </details>
+        </div>
+
+        <div class="campo" style="margin-top:12px">
+          <label for="r-nota">Nota de la reserva <span class="opcional">(solo la ves vos)</span></label>
+          <textarea id="r-nota" name="nota" maxlength="1000" rows="2"></textarea>
+        </div>
+
+        <div class="aviso aviso--error" data-choques hidden>
+          <strong>Esas fechas se pisan con:</strong>
+          <ul data-choques-lista></ul>
+          <div class="acciones">
+            <button class="btn btn--danger btn--sm" type="button" data-forzar>Guardar igual</button>
+          </div>
+        </div>
+        <p class="aviso aviso--error" role="alert" data-error-reserva hidden></p>
+
+        <!-- Solo al editar -->
+        <div data-solo-existente hidden>
+          <div class="seccion" data-seccion-pagos>
+            <h3>Cobros</h3>
+            <div class="cobro" data-cobro></div>
+            <ul class="pagos" data-pagos></ul>
+            <details>
+              <summary>Registrar un pago</summary>
+              <div class="fila fila--3" style="margin-top:10px">
+                <div class="campo">
+                  <label for="p-monto">Monto ($)</label>
+                  <input id="p-monto" type="number" min="1" step="1" inputmode="numeric" data-p-monto>
+                </div>
+                <div class="campo">
+                  <label for="p-fecha">Fecha</label>
+                  <input id="p-fecha" type="date" data-p-fecha>
+                </div>
+                <div class="campo">
+                  <label for="p-concepto">Concepto</label>
+                  <input id="p-concepto" type="text" maxlength="80" list="conceptos" data-p-concepto placeholder="Seña">
+                  <datalist id="conceptos"><option value="Seña"><option value="Saldo"><option value="Extra"></datalist>
+                </div>
+              </div>
+              <button class="btn btn--dark btn--sm" type="button" data-agregar-pago>Registrar pago</button>
+              <p class="ayuda">Si la reserva está confirmada y tiene mail, al huésped le llega el comprobante.</p>
+            </details>
+          </div>
+
+          <div class="seccion" data-seccion-whatsapp>
+            <h3>WhatsApp</h3>
+            <p class="ayuda" style="margin-bottom:8px">Abre WhatsApp con el mensaje ya escrito, para revisarlo y mandarlo.</p>
+            <div class="acciones" data-botones-wa></div>
+          </div>
+
+          <details class="seccion">
+            <summary>Historial de esta reserva</summary>
+            <ul class="historial" style="margin-top:10px" data-historial-reserva></ul>
+          </details>
+        </div>
+      </div>
+      <div class="hoja__foot">
+        <button class="btn btn--danger btn--sm" type="button" data-eliminar hidden>Eliminar sin avisar</button>
+        <span></span>
+        <button class="btn btn--gold" type="submit" data-guardar>Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Reserva de Airbnb -->
+  <dialog class="hoja" data-dialogo-airbnb aria-labelledby="da-titulo">
+    <form method="dialog" data-form-airbnb>
+      <div class="hoja__head">
+        <h2 id="da-titulo" data-da-titulo>Reserva de Airbnb</h2>
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <div class="hoja__body">
+        <p class="small" data-da-fechas></p>
+        <p class="small muted" data-da-airbnb></p>
+        <p class="ayuda">Airbnb no comparte el nombre del huésped. Lo que cargues acá lo ves solo vos, en el panel y en el resumen del día.</p>
+        <div class="seccion">
+          <div class="campo">
+            <label for="a-nombre">Nombre del huésped</label>
+            <input id="a-nombre" name="nombre" type="text" maxlength="80" autocomplete="off">
+          </div>
+          <div class="fila fila--2">
+            <div class="campo">
+              <label for="a-personas">Personas</label>
+              <select id="a-personas" name="personas">
+                <option value="0">Sin cargar</option>
+                <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="a-tel">Teléfono</label>
+              <input id="a-tel" name="telefono" type="tel" maxlength="40" autocomplete="off">
+            </div>
+          </div>
+          <div class="campo"><label for="a-nota">Nota</label><textarea id="a-nota" name="nota" maxlength="1000" rows="3"></textarea></div>
+          <p class="aviso aviso--error" role="alert" data-error-airbnb hidden></p>
+        </div>
+      </div>
+      <div class="hoja__foot">
+        <div class="acciones" data-acciones-airbnb></div>
+        <button class="btn btn--gold" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ficha de huésped -->
+  <dialog class="hoja" data-dialogo-huesped aria-labelledby="dh-titulo">
+    <form method="dialog" data-form-huesped>
+      <div class="hoja__head">
+        <h2 id="dh-titulo">Ficha del huésped</h2>
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <div class="hoja__body">
+        <div class="campo">
+          <label for="h-nombre">Nombre</label>
+          <input id="h-nombre" name="nombre" type="text" maxlength="80" required>
+        </div>
+        <div class="fila fila--2">
+          <div class="campo"><label for="h-email">Mail</label><input id="h-email" name="email" type="email" maxlength="120"></div>
+          <div class="campo"><label for="h-tel">Teléfono</label><input id="h-tel" name="telefono" type="tel" maxlength="40"></div>
+          <div class="campo"><label for="h-dni">DNI</label><input id="h-dni" name="dni" type="text" maxlength="20"></div>
+          <div class="campo"><label for="h-patente">Patente</label><input id="h-patente" name="patente" type="text" maxlength="20" style="text-transform:uppercase"></div>
+        </div>
+        <div class="campo"><label for="h-notas">Notas</label><textarea id="h-notas" name="notas" maxlength="1000" rows="3"></textarea></div>
+        <p class="aviso aviso--error" role="alert" data-error-huesped hidden></p>
+        <div class="seccion">
+          <h3>Estadías</h3>
+          <ul class="lista" data-estadias></ul>
+        </div>
+      </div>
+      <div class="hoja__foot">
+        <div class="acciones" data-wa-huesped></div>
+        <button class="btn btn--gold" type="submit">Guardar ficha</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+
+  <script src="panel.js"></script>
+</body>
+</html>

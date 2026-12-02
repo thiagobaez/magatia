@@ -1,0 +1,15 @@
+{
+  "name": "Magatia reservas",
+  "short_name": "Magatia",
+  "description": "Reservas, consultas y calendario de Magatia",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#efeeeb",
+  "theme_color": "#20211f",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

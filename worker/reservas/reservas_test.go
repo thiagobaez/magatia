@@ -1,0 +1,676 @@
+package reservas
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+const (
+	testPassword = "una-clave-larga-de-prueba"
+	testToken    = "token-secreto-de-prueba-1234"
+	origen       = "https://www.magatia.com.ar"
+)
+
+// Calendario como el que exporta Airbnb (con una línea partida en dos)
+const icalAirbnb = "BEGIN:VCALENDAR\r\nPRODID:-//Airbnb Inc//Hosting Calendar 1.0//EN\r\nVERSION:2.0\r\n" +
+	"BEGIN:VEVENT\r\nDTEND;VALUE=DATE:20270115\r\nDTSTART;VALUE=DATE:20270110\r\nUID:a1@airbnb.com\r\n" +
+	"DESCRIPTION:Reservation URL: https://www.airbnb.com/hosting/reservations/details/HM\r\n ABC123\\nPhone Number (Last 4 Digits): 1234\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\n" +
+	"BEGIN:VEVENT\r\nDTEND;VALUE=DATE:20270203\r\nDTSTART;VALUE=DATE:20270201\r\nUID:a2@airbnb.com\r\n" +
+	"SUMMARY:Airbnb (Not available)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+
+type entorno struct {
+	t      *testing.T
+	srv    *Server
+	mux    *http.ServeMux
+	db     DB
+	now    time.Time
+	airbnb *httptest.Server
+	caido  bool // Airbnb no responde
+	mu     sync.Mutex
+	mails  []resendEmail
+	cookie *http.Cookie
+}
+
+func nuevoEntorno(t *testing.T) *entorno {
+	t.Helper()
+	sqldb, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqldb.SetMaxOpenConns(1) // una sola conexión: la base en memoria es por conexión
+	t.Cleanup(func() { sqldb.Close() })
+	migraciones, _ := filepath.Glob("../migrations/*.sql")
+	if len(migraciones) == 0 {
+		t.Fatal("no hay migraciones")
+	}
+	for _, m := range migraciones {
+		esquema, err := os.ReadFile(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sqldb.Exec(string(esquema)); err != nil {
+			t.Fatalf("%s: %v", m, err)
+		}
+	}
+
+	e := &entorno{t: t, db: DB{SQL: sqldb}, now: time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC)}
+	e.airbnb = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if e.caido {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = io.WriteString(w, icalAirbnb)
+	}))
+	resend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var m resendEmail
+		_ = json.NewDecoder(r.Body).Decode(&m)
+		e.mu.Lock()
+		e.mails = append(e.mails, m)
+		e.mu.Unlock()
+		_, _ = io.WriteString(w, `{"id":"x"}`)
+	}))
+	t.Cleanup(func() { e.airbnb.Close(); resend.Close() })
+
+	e.srv = &Server{
+		Config: func() Config {
+			return ConfigFromEnv(func(k string) string {
+				return map[string]string{
+					"AIRBNB_ICAL_URL": e.airbnb.URL,
+					"ADMIN_PASSWORD":  testPassword,
+					"EXPORT_TOKEN":    testToken,
+					"RESEND_API_KEY":  "re_test",
+					"ALLOWED_ORIGINS": origen,
+					"MAIL_TO":         "consultas@magatia.com.ar",
+					"MAIL_FROM":       "no-reply@magatia.com.ar",
+					"MAIL_FROM_NAME":  "Magatia",
+				}[k]
+			})
+		},
+		DB:        func() (DB, error) { return e.db, nil },
+		Now:       func() time.Time { return e.now },
+		ResendURL: resend.URL,
+	}
+	e.mux = http.NewServeMux()
+	e.srv.Register(e.mux)
+	return e
+}
+
+// pedir hace un pedido al panel con la sesión (si hay) y decodifica la respuesta.
+func (e *entorno) pedir(method, path string, body any, out any) int {
+	e.t.Helper()
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req := httptest.NewRequest(method, "https://www.magatia.com.ar"+path, rd)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", origen)
+	req.Header.Set("CF-Connecting-IP", "1.2.3.4")
+	if e.cookie != nil {
+		req.AddCookie(e.cookie)
+	}
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == cookieSesion {
+			e.cookie = c
+		}
+	}
+	if out != nil && rec.Body.Len() > 0 {
+		if err := json.Unmarshal(rec.Body.Bytes(), out); err != nil {
+			e.t.Fatalf("%s %s: respuesta no es JSON: %s", method, path, rec.Body.String())
+		}
+	}
+	return rec.Code
+}
+
+func (e *entorno) ingresar() {
+	e.t.Helper()
+	if code := e.pedir("POST", "/api/admin/ingresar", map[string]string{"password": testPassword}, nil); code != http.StatusNoContent {
+		e.t.Fatalf("ingresar: %d", code)
+	}
+}
+
+func (e *entorno) ultimosMails() []resendEmail {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := e.mails
+	e.mails = nil
+	return out
+}
+
+func reservaDe(nombre, email, llegada, salida, estado string) map[string]any {
+	return map[string]any{
+		"tipo": "reserva", "estado": estado, "llegada": llegada, "salida": salida, "personas": 4, "precio": 300000,
+		"huesped": map[string]any{"nombre": nombre, "email": email, "telefono": "343 15 444-5555"},
+	}
+}
+
+// ---------------------------------------------------------------------------
+
+func TestParseICalYOcupado(t *testing.T) {
+	rangos, err := ParseICal([]byte(icalAirbnb))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rangos) != 2 || rangos[0].Desde != "2027-01-10" || rangos[0].Hasta != "2027-01-15" || rangos[0].Detalle != "Reserved" {
+		t.Fatalf("rangos = %+v", rangos)
+	}
+	if _, err := ParseICal([]byte("<html>")); err == nil {
+		t.Fatal("una página HTML no debería leerse como calendario")
+	}
+
+	got := Ocupado([]Rango{
+		{Desde: "2027-01-10", Hasta: "2027-01-15"},
+		{Desde: "2027-01-15", Hasta: "2027-01-17"}, // se toca: se une
+		{Desde: "2026-12-01", Hasta: "2026-12-05"}, // pasado: se descarta
+		{Desde: "2027-02-01", Hasta: "2027-02-03"},
+	}, "2027-01-05")
+	want := []Rango{{Desde: "2027-01-10", Hasta: "2027-01-17"}, {Desde: "2027-02-01", Hasta: "2027-02-03"}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("Ocupado = %+v", got)
+	}
+}
+
+func TestDisponibilidadJuntaAirbnbYDirectasSinNombres(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	if code := e.pedir("POST", "/api/admin/reservas", reservaDe("Juan Pérez", "", "2027-01-20", "2027-01-23", "pendiente"), nil); code != http.StatusCreated {
+		t.Fatalf("crear: %d", code)
+	}
+	var cancelada respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Ana", "", "2027-03-01", "2027-03-05", "pendiente"), &cancelada)
+	r := reservaDe("Ana", "", "2027-03-01", "2027-03-05", "cancelada")
+	r["huesped"].(map[string]any)["id"] = cancelada.Reserva.HuespedID
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(cancelada.Reserva.ID), r, nil)
+
+	req := httptest.NewRequest("GET", "https://www.magatia.com.ar/api/disponibilidad", nil)
+	req.Header.Set("Origin", origen)
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("disponibilidad: %d %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "Juan") || strings.Contains(rec.Body.String(), "Reserved") {
+		t.Fatalf("la disponibilidad pública no debe mostrar nombres: %s", rec.Body.String())
+	}
+	if rec.Header().Get("Access-Control-Allow-Origin") != origen || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("headers: %v", rec.Header())
+	}
+	var d Disponibilidad
+	_ = json.Unmarshal(rec.Body.Bytes(), &d)
+	want := []Rango{{Desde: "2027-01-10", Hasta: "2027-01-15"}, {Desde: "2027-01-20", Hasta: "2027-01-23"}, {Desde: "2027-02-01", Hasta: "2027-02-03"}}
+	if d.Airbnb != AirbnbEnVivo || len(d.Ocupado) != 3 {
+		t.Fatalf("disponibilidad = %+v", d)
+	}
+	for i := range want {
+		if d.Ocupado[i] != want[i] {
+			t.Fatalf("ocupado[%d] = %+v, quiero %+v", i, d.Ocupado[i], want[i])
+		}
+	}
+
+	// Si Airbnb se cae, se usa la última copia
+	e.caido = true
+	e.srv.memoria = nil
+	rec = httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, httptest.NewRequest("GET", "https://www.magatia.com.ar/api/disponibilidad", nil))
+	_ = json.Unmarshal(rec.Body.Bytes(), &d)
+	if d.Airbnb != AirbnbCopia || len(d.Ocupado) != 3 {
+		t.Fatalf("con Airbnb caído: %+v", d)
+	}
+}
+
+func TestIngreso(t *testing.T) {
+	e := nuevoEntorno(t)
+	if code := e.pedir("GET", "/api/admin/reservas", nil, nil); code != http.StatusUnauthorized {
+		t.Fatalf("sin sesión: %d", code)
+	}
+	for i := 0; i < maxFallos; i++ {
+		if code := e.pedir("POST", "/api/admin/ingresar", map[string]string{"password": "mal"}, nil); code != http.StatusUnauthorized {
+			t.Fatalf("contraseña mal: %d", code)
+		}
+	}
+	if code := e.pedir("POST", "/api/admin/ingresar", map[string]string{"password": testPassword}, nil); code != http.StatusTooManyRequests {
+		t.Fatalf("después de %d fallos: %d", maxFallos, code)
+	}
+	e.now = e.now.Add(ventanaFallos + time.Minute)
+	e.ingresar()
+	if !e.cookie.HttpOnly || !e.cookie.Secure || e.cookie.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("cookie insegura: %+v", e.cookie)
+	}
+	if code := e.pedir("GET", "/api/admin/reservas", nil, nil); code != http.StatusOK {
+		t.Fatalf("con sesión: %d", code)
+	}
+
+	// Otro sitio no puede usar la sesión
+	req := httptest.NewRequest("POST", "https://www.magatia.com.ar/api/admin/reservas", strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "https://otro-sitio.com")
+	req.AddCookie(e.cookie)
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("otro origen: %d", rec.Code)
+	}
+
+	// La sesión vence
+	e.now = e.now.Add(duracionSesion + time.Hour)
+	if code := e.pedir("GET", "/api/admin/reservas", nil, nil); code != http.StatusUnauthorized {
+		t.Fatalf("sesión vencida: %d", code)
+	}
+}
+
+func TestReservaConfirmadaCambiosYCancelacionMandanMails(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+
+	// Se pisa con Airbnb: avisa y no guarda
+	var choque respuestaChoque
+	if code := e.pedir("POST", "/api/admin/reservas", reservaDe("Lucía Gómez", "lucia@example.com", "2027-01-12", "2027-01-16", "confirmada"), &choque); code != http.StatusConflict {
+		t.Fatalf("choque: %d", code)
+	}
+	if len(choque.Choques) != 1 || choque.Choques[0].Origen != "airbnb" {
+		t.Fatalf("choques = %+v", choque.Choques)
+	}
+
+	// Confirmada con mail: le llega la confirmación (con copia oculta al dueño)
+	var g respuestaGuardado
+	if code := e.pedir("POST", "/api/admin/reservas", reservaDe("Lucía Gómez", "lucia@example.com", "2027-01-16", "2027-01-19", "confirmada"), &g); code != http.StatusCreated {
+		t.Fatalf("crear: %d", code)
+	}
+	if g.Mail != MailEnviado {
+		t.Fatalf("mail = %q (%s)", g.Mail, g.MailError)
+	}
+	mails := e.ultimosMails()
+	if len(mails) != 1 || mails[0].To[0] != "lucia@example.com" || len(mails[0].Bcc) != 0 ||
+		mails[0].From != "Magatia <no-reply@magatia.com.ar>" || mails[0].ReplyTo != "consultas@magatia.com.ar" ||
+		!strings.Contains(mails[0].Subject, "confirmada") || !strings.Contains(mails[0].HTML, "$ 300.000") {
+		t.Fatalf("mail de confirmación: %+v", mails)
+	}
+
+	// Pago: mail con el saldo
+	var p respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/pagos", Pago{Fecha: "2027-01-06", Monto: 100000, Concepto: "Seña"}, &p)
+	if p.Reserva.Cobrado != 100000 || p.Reserva.Saldo() != 200000 || p.Mail != MailEnviado {
+		t.Fatalf("pago: %+v", p)
+	}
+	if m := e.ultimosMails(); len(m) != 1 || !strings.Contains(m[0].Text, "$ 200.000") {
+		t.Fatalf("mail de pago: %+v", m)
+	}
+
+	// Cambio de fechas: mail con lo que cambió
+	r := reservaDe("Lucía Gómez", "lucia@example.com", "2027-01-17", "2027-01-20", "confirmada")
+	r["huesped"].(map[string]any)["id"] = g.Reserva.HuespedID
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(g.Reserva.ID), r, &g)
+	m := e.ultimosMails()
+	if g.Mail != MailEnviado || len(m) != 1 || !strings.Contains(m[0].Text, "Llegada: antes 16 ene 2027, ahora 17 ene 2027") {
+		t.Fatalf("mail de cambio: %q %+v", g.Mail, m)
+	}
+
+	// Cambiar solo la nota no avisa al huésped
+	r["nota"] = "Llegan tarde"
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(g.Reserva.ID), r, &g)
+	if m := e.ultimosMails(); len(m) != 0 {
+		t.Fatalf("la nota no debería mandar mail: %+v", m)
+	}
+
+	// Cancelación
+	r["estado"] = "cancelada"
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(g.Reserva.ID), r, &g)
+	if m := e.ultimosMails(); len(m) != 1 || !strings.Contains(m[0].Subject, "cancelada") {
+		t.Fatalf("mail de cancelación: %+v", m)
+	}
+
+	// Todo quedó en el historial
+	var d detalleReserva
+	e.pedir("GET", "/api/admin/reservas/"+itoa(g.Reserva.ID), nil, &d)
+	if len(d.Historial) < 8 {
+		t.Fatalf("historial corto: %+v", d.Historial)
+	}
+}
+
+func TestSinMailNoSeManda(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	var g respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Pedro", "", "2027-02-10", "2027-02-12", "pendiente"), &g)
+	if g.Mail != MailNoAplica {
+		t.Fatalf("pendiente no debería mandar mail: %q", g.Mail)
+	}
+	r := reservaDe("Pedro", "", "2027-02-10", "2027-02-12", "confirmada")
+	r["huesped"].(map[string]any)["id"] = g.Reserva.HuespedID
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(g.Reserva.ID), r, &g)
+	if g.Mail != MailSinMail || len(e.ultimosMails()) != 0 {
+		t.Fatalf("sin mail: %q", g.Mail)
+	}
+}
+
+func TestConsultaSeConvierteEnReserva(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	c := Consulta{Creada: "2027-01-05T10:00:00Z", Nombre: "Marta", Email: "marta@example.com", Llegada: "2027-04-01", Salida: "2027-04-04", Personas: 2}
+	if err := e.db.GuardarConsulta(t.Context(), &c); err != nil {
+		t.Fatal(err)
+	}
+	var res struct{ ConsultasNuevas int }
+	e.pedir("GET", "/api/admin/resumen", nil, &res)
+	if res.ConsultasNuevas != 1 {
+		t.Fatalf("consultas nuevas = %d", res.ConsultasNuevas)
+	}
+	r := reservaDe("Marta", "marta@example.com", "2027-04-01", "2027-04-04", "confirmada")
+	r["consultaId"] = c.ID
+	e.pedir("POST", "/api/admin/reservas", r, nil)
+	var lista struct{ Consultas []Consulta }
+	e.pedir("GET", "/api/admin/consultas", nil, &lista)
+	if lista.Consultas[0].Estado != "convertida" || lista.Consultas[0].ReservaID == 0 {
+		t.Fatalf("consulta = %+v", lista.Consultas[0])
+	}
+}
+
+func TestExportarICalParaAirbnb(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Juan", "", "2027-03-01", "2027-03-04", "confirmada"), nil)
+	e.pedir("POST", "/api/admin/reservas", map[string]any{"tipo": "bloqueo", "titulo": "Pintura", "llegada": "2027-05-01", "salida": "2027-05-03"}, nil)
+
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, httptest.NewRequest("GET", "https://www.magatia.com.ar/api/calendario/"+testToken+".ics", nil))
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, "DTSTART;VALUE=DATE:20270301") || !strings.Contains(body, "Bloqueado (Magatia)") {
+		t.Fatalf("ics: %d %s", rec.Code, body)
+	}
+	if strings.Contains(body, "Juan") || strings.Contains(body, "Pintura") {
+		t.Fatal("el .ics no debe llevar nombres")
+	}
+	rec = httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, httptest.NewRequest("GET", "https://www.magatia.com.ar/api/calendario/otro-token-cualquiera-x.ics", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("token incorrecto: %d", rec.Code)
+	}
+}
+
+func TestTareasDelDia(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	// Llega en 2 días y salió ayer
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Llega Pronto", "llega@example.com", "2027-01-07", "2027-01-09", "confirmada"), nil)
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Ya Se Fue", "fue@example.com", "2027-01-01", "2027-01-04", "confirmada"), nil)
+	// Y una que llega mañana sin mail (aparece en el resumen)
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Sin Mail", "", "2027-01-06", "2027-01-07", "confirmada"), nil)
+	e.ultimosMails()
+
+	e.now = time.Date(2027, 1, 5, 11, 0, 0, 0, time.UTC) // 8:00 en Argentina
+	if err := e.srv.Tareas(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	asuntos := map[string]resendEmail{}
+	for _, m := range e.ultimosMails() {
+		asuntos[m.Subject] = m
+	}
+	if _, ok := asuntos["Te esperamos el jueves 7 de enero de 2027"]; !ok {
+		t.Fatalf("falta el recordatorio: %v", keys(asuntos))
+	}
+	if _, ok := asuntos["Gracias por quedarte en Magatia"]; !ok {
+		t.Fatalf("falta el pedido de reseña: %v", keys(asuntos))
+	}
+	var resumen resendEmail
+	for a, m := range asuntos {
+		if strings.HasPrefix(a, "Magatia, resumen del día") {
+			resumen = m
+		}
+	}
+	if !strings.Contains(resumen.Text, "Mañana, miércoles 6 de enero") || !strings.Contains(resumen.Text, "Llega Sin Mail, 1 noche") {
+		t.Fatalf("resumen: %q", resumen.Text)
+	}
+
+	// No se repiten
+	if err := e.srv.Tareas(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range e.ultimosMails() {
+		if !strings.HasPrefix(m.Subject, "Magatia, resumen") {
+			t.Fatalf("mail repetido: %s", m.Subject)
+		}
+	}
+}
+
+func TestAvisoSiAirbnbFalla(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.now = time.Date(2027, 1, 5, 15, 0, 0, 0, time.UTC)
+	if err := e.srv.Tareas(t.Context()); err != nil { // anda: queda registrado
+		t.Fatal(err)
+	}
+	e.caido = true
+	e.now = e.now.Add(time.Hour)
+	_ = e.srv.Tareas(t.Context())
+	if m := e.ultimosMails(); len(m) != 0 {
+		t.Fatalf("no debería avisar a la hora: %+v", m)
+	}
+	e.now = e.now.Add(3 * time.Hour)
+	_ = e.srv.Tareas(t.Context())
+	m := e.ultimosMails()
+	if len(m) != 1 || !strings.Contains(m[0].Subject, "Airbnb") {
+		t.Fatalf("aviso: %+v", m)
+	}
+	e.now = e.now.Add(time.Hour)
+	_ = e.srv.Tareas(t.Context())
+	if m := e.ultimosMails(); len(m) != 0 {
+		t.Fatalf("el aviso no debería repetirse enseguida: %+v", m)
+	}
+}
+
+func TestEstadisticasYExcel(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	var g respuestaGuardado
+	// 2 noches en febrero y 1 en marzo
+	if code := e.pedir("POST", "/api/admin/reservas", reservaDe("Juan", "", "2027-02-27", "2027-03-02", "confirmada"), &g); code != http.StatusCreated {
+		t.Fatalf("crear: %d", code)
+	}
+	e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/pagos", Pago{Fecha: "2027-02-10", Monto: 50000}, nil)
+
+	var st estadisticas
+	if code := e.pedir("GET", "/api/admin/estadisticas?anio=2027", nil, &st); code != 200 {
+		t.Fatalf("estadísticas: %d", code)
+	}
+	ene, feb, mar := st.Meses[0], st.Meses[1], st.Meses[2]
+	if ene.Airbnb != 5 || feb.Directas != 2 || mar.Directas != 1 || feb.Ingresos != 200000 || mar.Ingresos != 100000 || feb.Cobrado != 50000 {
+		t.Fatalf("enero = %+v\nfebrero = %+v\nmarzo = %+v", ene, feb, mar)
+	}
+	if st.Total.Directas != 3 || st.Total.Airbnb != 5 {
+		t.Fatalf("total = %+v", st.Total)
+	}
+	if st.SaldoPendiente != 250000 {
+		t.Fatalf("saldo pendiente = %d", st.SaldoPendiente)
+	}
+
+	req := httptest.NewRequest("GET", "https://www.magatia.com.ar/api/admin/exportar.csv", nil)
+	req.AddCookie(e.cookie)
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	if !strings.HasPrefix(body, "\xEF\xBB\xBF") || !strings.Contains(body, "Directa;reserva;confirmada;Juan") || !strings.Contains(body, "Airbnb;") {
+		t.Fatalf("csv: %s", body)
+	}
+}
+
+func TestAjustesYMinimoNoches(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	a := AjustesIniciales()
+	a.HoraEntrada, a.HoraSalida, a.MinimoNoches = "14:00", "10:00", 2
+	a.Reglas = []ReglaMinimo{{Desde: "2027-01-01", Hasta: "2027-02-28", Noches: 3}}
+	if code := e.pedir("PUT", "/api/admin/ajustes", a, nil); code != 200 {
+		t.Fatalf("ajustes: %d", code)
+	}
+	a.HoraEntrada = "25:00"
+	if code := e.pedir("PUT", "/api/admin/ajustes", a, nil); code != http.StatusBadRequest {
+		t.Fatalf("hora mal: %d", code)
+	}
+	got, _ := e.db.Ajustes(t.Context())
+	if got.MinimoPara("2027-01-15") != 3 || got.MinimoPara("2027-03-15") != 2 {
+		t.Fatalf("mínimo: %+v", got)
+	}
+}
+
+func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
+
+func keys(m map[string]resendEmail) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+func TestPanelEnSuDominio(t *testing.T) {
+	e := nuevoEntorno(t)
+	base := e.srv.Config
+	e.srv.Config = func() Config { c := base(); c.AdminHost = "panel.magatia.com.ar"; return c }
+	h := e.srv.PorDominio(e.mux)
+
+	var cookie *http.Cookie
+	pedir := func(method, u string, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, u, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if strings.HasPrefix(u, "https://admin.") {
+			req.Header.Set("Origin", "https://panel.magatia.com.ar")
+		}
+		req.Header.Set("CF-Connecting-IP", "1.2.3.4")
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == cookieSesion {
+				cookie = c
+			}
+		}
+		return rec
+	}
+
+	if rec := pedir("GET", "https://panel.magatia.com.ar/", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `src="panel.js"`) {
+		t.Fatalf("panel en admin: %d", rec.Code)
+	}
+	if rec := pedir("GET", "https://panel.magatia.com.ar/panel.js", ""); rec.Code != 200 {
+		t.Fatalf("panel.js en admin: %d", rec.Code)
+	}
+	if rec := pedir("GET", "https://panel.magatia.com.ar/reservas", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("sin sesión: %d", rec.Code)
+	}
+	if rec := pedir("POST", "https://panel.magatia.com.ar/ingresar", `{"password":"`+testPassword+`"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("ingresar en admin: %d %s", rec.Code, rec.Body)
+	}
+	if rec := pedir("GET", "https://panel.magatia.com.ar/reservas", ""); rec.Code != 200 {
+		t.Fatalf("reservas en admin: %d", rec.Code)
+	}
+	// En el dominio del panel no se atiende nada más
+	if rec := pedir("GET", "https://panel.magatia.com.ar/api/disponibilidad", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("disponibilidad en admin: %d", rec.Code)
+	}
+
+	// En el sitio público, el panel manda al dominio nuevo
+	cookie = nil
+	for u, want := range map[string]string{
+		"https://www.magatia.com.ar/api/admin":              "https://panel.magatia.com.ar/",
+		"https://www.magatia.com.ar/api/admin/":             "https://panel.magatia.com.ar/",
+		"https://www.magatia.com.ar/api/admin/reservas?a=1": "https://panel.magatia.com.ar/reservas?a=1",
+	} {
+		if rec := pedir("GET", u, ""); rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != want {
+			t.Fatalf("%s: %d → %q", u, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if rec := pedir("POST", "https://www.magatia.com.ar/api/admin/ingresar", `{"password":"`+testPassword+`"}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("ingresar en www: %d", rec.Code)
+	}
+	if rec := pedir("GET", "https://www.magatia.com.ar/api/disponibilidad", ""); rec.Code != 200 {
+		t.Fatalf("disponibilidad en www: %d", rec.Code)
+	}
+	// En la compu el panel sigue en /api/admin/
+	if rec := pedir("GET", "http://localhost:8787/api/admin/", ""); rec.Code != 200 {
+		t.Fatalf("panel en localhost: %d", rec.Code)
+	}
+	if got := e.srv.Config().PanelURL(); got != "https://panel.magatia.com.ar/" {
+		t.Fatalf("PanelURL = %q", got)
+	}
+}
+
+func TestDatosAirbnb(t *testing.T) {
+	if c, f := datosDeICal("Reservation URL: https://www.airbnb.com/hosting/reservations/details/HMABC123 Phone Number (Last 4 Digits): 1234"); c != "HMABC123" || f != "1234" {
+		t.Fatalf("datosDeICal = %q %q", c, f)
+	}
+
+	e := nuevoEntorno(t)
+	e.ingresar()
+	var lista struct {
+		Airbnb []EstadiaAirbnb `json:"airbnb"`
+	}
+	e.pedir("GET", "/api/admin/reservas", nil, &lista)
+	if len(lista.Airbnb) != 2 {
+		t.Fatalf("airbnb = %+v", lista.Airbnb)
+	}
+	a, b := lista.Airbnb[0], lista.Airbnb[1]
+	if !a.Reserva || a.Clave != "HMABC123" || a.Link != linkReservaAirbnb+"HMABC123" || a.TelefonoFinal != "1234" {
+		t.Fatalf("reserva de airbnb = %+v", a)
+	}
+	if b.Reserva || b.Link != "" || b.Clave != "" {
+		t.Fatalf("bloqueo de airbnb = %+v", b)
+	}
+
+	// El dueño le carga el nombre
+	datos := DatosAirbnb{Nombre: " Marta Ruiz ", Personas: 3, Telefono: "+54 343 4123456", Nota: "Llega tarde"}
+	if code := e.pedir("PUT", "/api/admin/airbnb/HMABC123", datos, nil); code != 200 {
+		t.Fatalf("guardar datos: %d", code)
+	}
+	if code := e.pedir("PUT", "/api/admin/airbnb/no%20vale", datos, nil); code != http.StatusBadRequest {
+		t.Fatalf("clave inválida: %d", code)
+	}
+	if code := e.pedir("PUT", "/api/admin/airbnb/HMABC123", DatosAirbnb{Personas: 9}, nil); code != http.StatusBadRequest {
+		t.Fatalf("personas de más: %d", code)
+	}
+	e.pedir("GET", "/api/admin/reservas", nil, &lista)
+	if got := lista.Airbnb[0]; got.Nombre != "Marta Ruiz" || got.Personas != 3 || got.Nota != "Llega tarde" {
+		t.Fatalf("con datos = %+v", got)
+	}
+
+	// Aparece con nombre en los choques
+	var choque struct {
+		Choques []Choque `json:"choques"`
+	}
+	if code := e.pedir("POST", "/api/admin/reservas", reservaDe("Otro", "", "2027-01-12", "2027-01-14", "pendiente"), &choque); code != http.StatusConflict ||
+		len(choque.Choques) != 1 || choque.Choques[0].Nombre != "Marta Ruiz (Airbnb)" {
+		t.Fatalf("choque: %d %+v", code, choque)
+	}
+
+	// La disponibilidad pública no muestra nada de esto
+	req := httptest.NewRequest("GET", "https://www.magatia.com.ar/api/disponibilidad", nil)
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	for _, x := range []string{"Marta", "HMABC", "1234", "4123456"} {
+		if strings.Contains(rec.Body.String(), x) {
+			t.Fatalf("la disponibilidad pública muestra %q: %s", x, rec.Body)
+		}
+	}
+
+	// Borrar todo saca los datos
+	e.pedir("PUT", "/api/admin/airbnb/HMABC123", DatosAirbnb{}, nil)
+	e.pedir("GET", "/api/admin/reservas", nil, &lista)
+	if lista.Airbnb[0].Nombre != "" {
+		t.Fatalf("no se borraron: %+v", lista.Airbnb[0])
+	}
+}

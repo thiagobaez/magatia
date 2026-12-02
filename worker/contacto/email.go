@@ -42,6 +42,7 @@ type emailData struct {
 	ReplyHref    template.URL
 	TelHref      template.URL
 	WhatsAppHref template.URL
+	PanelHref    template.URL
 	Recibido     string
 }
 
@@ -77,6 +78,9 @@ func RenderEmail(c Consulta, receivedAt time.Time) (Email, error) {
 	}
 	if wa := WhatsAppLink(c.Telefono); wa != "" {
 		d.WhatsAppHref = template.URL(wa)
+	}
+	if strings.HasPrefix(c.PanelURL, "https://") || strings.HasPrefix(c.PanelURL, "http://localhost") {
+		d.PanelHref = template.URL(c.PanelURL)
 	}
 
 	var buf bytes.Buffer
@@ -130,6 +134,9 @@ func textVersion(c Consulta, d emailData, noches int) string {
 	b.WriteString("\n\nRespondé este mail para contestarle directamente.\n")
 	if d.WhatsAppHref != "" {
 		fmt.Fprintf(&b, "WhatsApp: %s\n", d.WhatsAppHref)
+	}
+	if d.PanelHref != "" {
+		fmt.Fprintf(&b, "Agendar en el panel: %s\n", d.PanelHref)
 	}
 	fmt.Fprintf(&b, "Recibido el %s desde www.magatia.com.ar\n", d.Recibido)
 	return b.String()

@@ -124,6 +124,11 @@
                   {{- end}}
                 </tr>
               </table>
+              {{- if .PanelHref}}
+              <p style="margin:18px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#5e5e59;">
+                Cuando la confirmes, <a href="{{.PanelHref}}" target="_blank" style="color:#7f5f22;text-decoration:underline;font-weight:bold;">agendala en el panel</a>: los datos ya están cargados.
+              </p>
+              {{- end}}
             </td>
           </tr>
 

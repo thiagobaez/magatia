@@ -1,0 +1,63 @@
+name: Publicar Worker
+
+# Cada vez que llega a master un cambio en worker/, corre las pruebas, crea las
+# tablas nuevas de la base (si hay) y publica el Worker en Cloudflare.
+# Los secretos del Worker (contraseña, link de Airbnb, claves) viven en
+# Cloudflare y no se tocan.
+#
+# Necesita dos secretos en GitHub (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   token con la plantilla "Edit Cloudflare Workers" + D1 Edit
+#   CLOUDFLARE_ACCOUNT_ID  ID de la cuenta de Cloudflare
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "worker/**"
+      - ".github/workflows/worker.yml"
+  workflow_dispatch: # permite correrlo a mano desde la pestaña Actions
+
+permissions:
+  contents: read
+
+# Nunca dos publicaciones a la vez
+concurrency:
+  group: worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: worker/go.mod
+          cache-dependency-path: worker/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Pruebas
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Instalar Wrangler
+        run: npm ci
+
+      - name: Crear tablas nuevas de la base
+        run: npx wrangler d1 migrations apply magatia-reservas --remote
+
+      - name: Publicar
+        run: npx wrangler deploy

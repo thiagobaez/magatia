@@ -15,13 +15,13 @@ El sitio está hecho en **HTML, CSS y JavaScript**, sin dependencias de compilac
 | `privacidad.html` | Política de privacidad y cookies (Ley 25.326) |
 | `terminos.html` | Términos y condiciones |
 | `style.css` | Estilos (colores y tipografías definidos arriba de todo, en `:root`) |
-| `script.js` | Menú del celular, visor de fotos, botón de WhatsApp y reseñas |
+| `script.js` | Menú del celular, visor de fotos, botón de WhatsApp, reseñas y calendario de disponibilidad |
 | `reviews.json` | Reseñas de Google que muestra la página (se actualiza solo) |
 | `src/` | Fotos originales y logos |
 | `src/web/` | Fotos optimizadas en WebP que usa la página |
 | `scripts/fetch-reviews.mjs` | Descarga las reseñas de Google |
 | `.github/workflows/google-reviews.yml` | Corre el script anterior todos los días |
-| `worker/` | Backend del formulario de contacto, en Go (Cloudflare Worker) |
+| `worker/` | Backend en Go (Cloudflare Worker): formulario de contacto, reservas y panel |
 | `docs/` | Guías de configuración |
 
 ## ⭐ Reseñas de Google
@@ -54,7 +54,7 @@ El Worker atiende `www.magatia.com.ar/api/*`, así que la página y el formulari
 **1. Resend**
 - En Resend: **Domains → Add Domain**, agregá `magatia.com.ar` y cargá en Cloudflare DNS los registros que te indica (Resend puede hacerlo solo si lo conectás con Cloudflare).
 - En **API Keys**, creá una clave con permiso **Sending access**.
-- El remitente es `web@magatia.com.ar`. Para usar otro, cambiá `MAIL_FROM` en `worker/wrangler.toml`.
+- El remitente es `no-reply@magatia.com.ar` (las respuestas de los huéspedes van a `consultas@magatia.com.ar`). Para usar otro, cambiá `MAIL_FROM` en `worker/wrangler.toml`.
 
 **2. Turnstile**
 - En el panel de Cloudflare: **Turnstile → Add widget**, con los dominios `magatia.com.ar` y `www.magatia.com.ar` y modo **Managed**.
@@ -71,6 +71,42 @@ npx wrangler secret put RESEND_API_KEY         # pegá la clave de Resend (re_..
 **Publicar cambios del Worker:** `cd worker && npx wrangler deploy` (compila Go a WebAssembly y lo sube).
 
 **Probar en tu computadora:** copiá `worker/.dev.vars.example` como `worker/.dev.vars`, corré `npm run dev` dentro de `worker/` y, en otra terminal, `python3 -m http.server 8000` en la raíz. El formulario en `localhost` apunta solo al Worker local. Las pruebas automáticas se corren con `go test ./...` dentro de `worker/`.
+
+## 📅 Reservas, disponibilidad y panel
+
+El mismo Worker junta las reservas de **Airbnb** con las **directas** (las que llegan por WhatsApp o por el formulario) y las muestra en un solo lugar:
+
+- **Calendario en la web** (sección de contacto): consulta `/api/disponibilidad` en cada visita. El Worker lee en ese momento el calendario de Airbnb y le suma las reservas directas. Solo muestra días libres u ocupados, nunca nombres. Si Airbnb no responde, usa la última copia que pudo leer.
+- **Panel** en [panel.magatia.com.ar](https://panel.magatia.com.ar/), con contraseña. Desde ahí:
+  - Calendario con todo junto, reservas directas (pendientes o confirmadas), bloqueos de fechas, cobros y señas, fichas de huéspedes.
+  - Reservas de Airbnb con botón **Ver en Airbnb** y el final del teléfono. Airbnb no comparte el nombre del huésped: se le puede cargar nombre, personas, teléfono y una nota, que se ven en el calendario y en el resumen del día.
+  - Los teléfonos se cargan con país (banderita y código, Argentina por defecto).
+  - Las consultas del formulario quedan guardadas: con **Confirmar reserva** se agendan con los datos ya cargados. El mail de cada consulta trae un link directo.
+  - Botones de WhatsApp con el mensaje armado (confirmación, recordatorio, saldo).
+  - Números por mes (ocupación, noches, ingresos, cobrado), exportar a Excel e historial de cambios.
+  - Ajustes: horarios, indicaciones de llegada, mínimo de noches por temporada y mails automáticos.
+  - Se puede instalar en el celular como app ("Agregar a la pantalla de inicio").
+- **Mails al huésped** (solo si tiene mail; salen de `no-reply@` y le llegan solo al huésped): confirmación, cambios de fechas/personas/precio, pagos, cancelación, recordatorio antes de llegar y pedido de reseña después de la salida.
+- **Mails para vos**: resumen del día a las 8 cuando hay llegadas, salidas o consultas, y aviso si el calendario de Airbnb deja de responder por más de 3 horas.
+- **Airbnb bloquea tus reservas directas** importando el link `/api/calendario/<EXPORT_TOKEN>.ics` (está en Ajustes del panel). Airbnb lo relee cada algunas horas: si confirmás una reserva para dentro de poco, bloqueala también a mano en Airbnb.
+
+Código: `worker/reservas/` (lógica, mails y panel en `worker/reservas/panel/`), esquema de la base en `worker/migrations/`.
+
+**Puesta en marcha (una sola vez)**
+
+```bash
+cd worker
+npx wrangler d1 create magatia-reservas          # copiá el database_id que devuelve en wrangler.toml
+npx wrangler d1 migrations apply magatia-reservas --remote
+npx wrangler secret put ADMIN_PASSWORD           # contraseña del panel (mínimo 12 caracteres)
+npx wrangler secret put AIRBNB_ICAL_URL          # Airbnb: Calendario, Disponibilidad, Conectar calendarios, Exportar
+npx wrangler secret put EXPORT_TOKEN             # texto al azar, por ejemplo el resultado de: openssl rand -hex 16
+npx wrangler deploy
+```
+
+Después, en el panel: completá los horarios en **Ajustes** y copiá el link para Airbnb (Calendario, Disponibilidad, Conectar calendarios, Importar calendario).
+
+**Probar en tu computadora:** `npx wrangler d1 migrations apply magatia-reservas --local` una vez, y después `npm run dev`. El panel queda en http://localhost:8787/api/admin/ con la contraseña de `.dev.vars`.
 
 ## 🔄 Cambios en estilos o JavaScript
 

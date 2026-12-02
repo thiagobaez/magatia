@@ -5,3 +5,10 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 TURNSTILE_HOSTNAMES=
 # Con tu clave real de Resend, las pruebas locales mandan mails de verdad
 RESEND_API_KEY=re_pega_aca_tu_clave
+# Panel de reservas (http://localhost:8787/api/admin/)
+ADMIN_PASSWORD=clave-local-de-prueba
+EXPORT_TOKEN=token-local-de-prueba-123456
+# Link de exportación del calendario de Airbnb (opcional en local)
+AIRBNB_ICAL_URL=
+# En local, los links de los mails apuntan acá
+SITE_URL=http://localhost:8787
