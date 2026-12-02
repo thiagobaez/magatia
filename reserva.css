@@ -59,7 +59,29 @@
   background: var(--papel);
   border-radius: 0 var(--radius) var(--radius) 0;
 }
-.booking__notice.is-ok { border-left-color: #2e7d4f; }
+/* Después de enviar: cartel verde bien visible */
+.booking__notice.is-ok {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1.5px solid #2e7d4f;
+  border-radius: var(--radius);
+  background: #eaf5ee;
+  color: #1d5235;
+  font-weight: 600;
+}
+.booking__tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #2e7d4f;
+  color: #fff;
+  font-size: 1rem;
+}
 
 /* Pasos: es una secuencia, por eso van numerados */
 .booking__form { counter-reset: paso; margin-top: 20px; }

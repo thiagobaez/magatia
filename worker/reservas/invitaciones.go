@@ -659,14 +659,19 @@ func (s *Server) invitacionPublica(w http.ResponseWriter, r *http.Request) {
 	aviso := "Listo, recibimos tus datos."
 	switch {
 	case confirmada:
-		aviso = "Listo, tu reserva quedó confirmada. Te mandamos un mail con todos los datos."
-		_, _ = s.avisarHuesped(ctx, cfg, db, final, mailConfirmada(final, ajustes, cfg))
-	case primera:
-		if err := s.enviar(ctx, cfg, mailDatosRecibidos(final, inv, ajustes, cfg)); err != nil {
-			log.Printf("mail datos recibidos: %v", err)
-		}
-	default:
+		aviso = "Listo, tu reserva quedó confirmada."
+	case !primera:
 		aviso = "Listo, actualizamos tus datos."
+	}
+	// Al huésped le llega una copia de todo lo que completó (en la
+	// confirmación, si la reserva se confirmó sola, para no mandarle dos mails)
+	copia := mailDatosRecibidos(final, inv, acomp, primera, ajustes, cfg)
+	if confirmada {
+		copia = mailConfirmada(final, ajustes, cfg)
+		copia.Bloques = append(copia.Bloques, bloquesDatos(final, inv, acomp)...)
+	}
+	if estadoMail, _ := s.avisarHuesped(ctx, cfg, db, final, copia); estadoMail == MailEnviado {
+		aviso += " Te mandamos una copia de tus datos a " + final.Email() + "."
 	}
 	if err := s.enviar(ctx, cfg, mailDatosAlDueno(final, inv, acomp, primera, confirmada, choques, s, cfg)); err != nil {
 		log.Printf("mail datos al dueño: %v", err)
@@ -973,24 +978,63 @@ func lineasPago(a Ajustes, sena int64) []string {
 	return l
 }
 
-// mailDatosRecibidos le confirma al huésped que llegaron sus datos.
-func mailDatosRecibidos(r Reserva, inv Invitacion, a Ajustes, cfg Config) Mensaje {
+// bloquesDatos es la copia de lo que completó el huésped.
+func bloquesDatos(r Reserva, inv Invitacion, acomp []Acompanante) []BloqueMail {
+	h := Huesped{}
+	if r.Huesped != nil {
+		h = *r.Huesped
+	}
+	datos := []string{"Nombre: " + h.Nombre, "DNI o pasaporte: " + h.DNI, "Teléfono: " + h.Telefono, "Mail: " + h.Email}
+	if h.Patente != "" {
+		datos = append(datos, "Patente: "+h.Patente)
+	}
+	if inv.HoraLlegada != "" {
+		datos = append(datos, "Hora estimada de llegada: "+inv.HoraLlegada)
+	}
+	bloques := []BloqueMail{{Titulo: "Tus datos", Lineas: datos}}
+	if len(acomp) > 0 {
+		l := make([]string, len(acomp))
+		for n, a := range acomp {
+			l[n] = fmt.Sprintf("%s, DNI %s", a.Nombre, a.DNI)
+		}
+		bloques = append(bloques, BloqueMail{Titulo: "Quiénes vienen con vos", Lineas: l})
+	}
+	if inv.Comentarios != "" {
+		bloques = append(bloques, BloqueMail{Titulo: "Tus comentarios", Lineas: strings.Split(inv.Comentarios, "\n")})
+	}
+	if inv.NormasAceptadas != "" {
+		bloques = append(bloques, BloqueMail{Titulo: "Normas de la casa", Lineas: []string{"Las aceptaste al enviar tus datos."}})
+	}
+	return bloques
+}
+
+// mailDatosRecibidos le manda al huésped la copia de lo que completó.
+func mailDatosRecibidos(r Reserva, inv Invitacion, acomp []Acompanante, primera bool, a Ajustes, cfg Config) Mensaje {
 	m := paraHuesped(r, cfg, "datos-recibidos")
 	m.Asunto = "Recibimos tus datos para la reserva en Magatia"
 	m.Titulo = "Recibimos tus datos"
+	m.Intro = []string{fmt.Sprintf("Gracias %s, ya tenemos tus datos para la estadía. Te dejamos una copia de lo que completaste.", primerNombre(r))}
+	if !primera {
+		m.Asunto = "Actualizamos tus datos para la reserva en Magatia"
+		m.Titulo = "Actualizamos tus datos"
+		m.Intro = []string{fmt.Sprintf("Hola %s, guardamos los cambios. Así quedaron tus datos:", primerNombre(r))}
+	}
 	m.Preheader = fmt.Sprintf("Del %s al %s", fechaCorta(r.Llegada), fechaCorta(r.Salida))
-	m.Intro = []string{fmt.Sprintf("Gracias %s, ya tenemos tus datos para la estadía.", primerNombre(r))}
 	m.Estadia = estadiaDe(r, a)
 	m.Filas = filasInvitacion(r, inv)
-	if inv.Tiene(SeccionPago) && inv.ComprobanteSubido == "" {
+	m.Bloques = bloquesDatos(r, inv, acomp)
+	if r.Estado != EstadoConfirmada && inv.Tiene(SeccionPago) && inv.ComprobanteSubido == "" {
 		lineas := lineasPago(a, inv.Sena)
 		if inv.Tiene(SeccionComprobante) {
 			lineas = append(lineas, "Cuando transfieras, subí el comprobante en el mismo link.")
 		}
-		m.Bloques = []BloqueMail{{Titulo: "Para confirmar tu reserva", Lineas: lineas}}
+		m.Bloques = append(m.Bloques, BloqueMail{Titulo: "Para confirmar tu reserva", Lineas: lineas})
 	}
-	m.Cierre = []string{proximoPaso(inv), cierreContacto}
-	m.Botones = []BotonMail{{Texto: "Ver mis datos", Href: templateURL(inv.Link)}}
+	m.Cierre = []string{cierreContacto}
+	if r.Estado != EstadoConfirmada {
+		m.Cierre = []string{proximoPaso(inv), cierreContacto}
+	}
+	m.Botones = []BotonMail{{Texto: "Ver o corregir mis datos", Href: templateURL(inv.Link)}}
 	return m
 }
 

@@ -237,9 +237,11 @@
   // Aviso flotante
 
   let toastTimer;
-  function toast(msg, { error = false, link = null, ms = 6000 } = {}) {
+  // Avisos: ✓ cuando algo salió bien, ! si falló, i para información
+  function toast(msg, { error = false, info = false, link = null, ms = 9000 } = {}) {
     const t = $('[data-toast]');
-    t.replaceChildren(el('span', { text: msg }));
+    t.replaceChildren(el('span', { class: 'toast__icono', 'aria-hidden': 'true', text: error ? '!' : (info ? 'i' : '✓') }), el('span', { class: 'toast__texto', text: msg }));
+    t.classList.toggle('is-info', info);
     if (link) t.append(el('a', { href: link.href, target: '_blank', rel: 'noopener', text: link.texto }));
     t.classList.toggle('is-error', error);
     t.hidden = false;
@@ -469,7 +471,7 @@
     if (manual) return abrirReserva(manual.reserva.id);
     const ab = evs.find((e) => e.airbnb);
     if (ab && ab.airbnb.reserva) return abrirAirbnb(ab.airbnb);
-    if (ab) return toast(`${ab.airbnb.detalle}: del ${fechaCorta(ab.desde)} al ${fechaCorta(ab.hasta)}. Se maneja desde Airbnb.`);
+    if (ab) return toast(`${ab.airbnb.detalle}: del ${fechaCorta(ab.desde)} al ${fechaCorta(ab.hasta)}. Se maneja desde Airbnb.`, { info: true });
     nuevaReserva({ llegada: dia, salida: sumarDias(dia, 1) });
   }
 
@@ -495,7 +497,7 @@
       else if (a.telefonoFinal) sub.push(`tel. termina en ${a.telefonoFinal}`);
       return el('li', {}, el('button', {
         type: 'button', class: 'item',
-        onclick: () => (a.reserva ? abrirAirbnb(a) : toast(`${a.detalle}: se maneja desde Airbnb.`)),
+        onclick: () => (a.reserva ? abrirAirbnb(a) : toast(`${a.detalle}: se maneja desde Airbnb.`, { info: true })),
       },
       el('div', {},
         el('div', { class: 'item__titulo' }, a.reserva ? (a.nombre || a.detalle) : a.detalle, ' ', el('span', { class: `tag tag--${a.reserva ? 'airbnb' : 'bloqueo'}`, text: 'Airbnb' })),
@@ -883,7 +885,13 @@
       const ex = estado.editando;
       const res = ex ? await api('PUT', `/reservas/${ex.id}`, datosReserva()) : await api('POST', '/reservas', datosReserva());
       dlg.close();
-      avisarResultado(res, ex ? 'Cambios guardados.' : (estado.tipo === 'bloqueo' ? 'Fechas bloqueadas.' : 'Reserva guardada.'));
+      let base = ex ? 'Cambios guardados.' : (estado.tipo === 'bloqueo' ? 'Fechas bloqueadas.' : 'Reserva guardada.');
+      const ahora = res.reserva.estado;
+      if (res.reserva.tipo === 'reserva' && (!ex || ex.estado !== ahora)) {
+        if (ahora === 'confirmada') base = 'Reserva confirmada.';
+        if (ahora === 'cancelada') base = 'Reserva cancelada.';
+      }
+      avisarResultado(res, base);
       const eraConsulta = estado.consultaId;
       await Promise.all([cargarReservas(estado.cargadoDesde), cargarResumen()]);
       if (eraConsulta) location.hash = '#calendario';
@@ -913,7 +921,7 @@
   function avisarResultado(res, base) {
     const r = res.reserva;
     const tel = r.huesped && r.huesped.telefono;
-    if (res.mail === 'enviado') return toast(`${base} Le mandamos un mail a ${r.huesped.email}.`);
+    if (res.mail === 'enviado') return toast(`${base} Le mandamos el mail a ${r.huesped.email}.`);
     if (res.mail === 'sin_mail' || res.mail === 'error') {
       const wa = tel ? linkWhatsApp(tel, mensajeWhatsApp(r, r.estado === 'cancelada' ? 'cancelacion' : 'confirmacion')) : '';
       const msg = res.mail === 'error' ? `${base} ${res.mailError}` : `${base} No tiene mail cargado.`;

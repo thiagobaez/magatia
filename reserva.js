@@ -212,7 +212,7 @@
     let texto = v.aviso || '';
     if (!texto && v.completada) texto = 'Ya recibimos tus datos. Si necesitás corregir algo, cambialo acá y guardá.';
     if (!texto && v.alCompletar === 'confirmar' && v.estado === 'pendiente') texto = 'Cuando envíes tus datos, la reserva queda confirmada.';
-    aviso.textContent = texto;
+    aviso.replaceChildren(...(v.aviso ? [el('span', { class: 'booking__tick', 'aria-hidden': 'true', text: '✓' })] : []), el('span', { text: texto }));
     aviso.hidden = !texto;
     aviso.classList.toggle('is-ok', !!v.aviso);
   }
@@ -320,6 +320,8 @@
       const cuerpo = await achicar(archivo);
       vista = await pedir('POST', '/comprobante', cuerpo, cuerpo.type || 'application/octet-stream');
       pintar();
+      const aviso = $('[data-aviso]');
+      window.scrollTo({ top: aviso.getBoundingClientRect().top + window.scrollY - 110, behavior: 'smooth' });
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;
@@ -353,7 +355,9 @@
     try {
       vista = await pedir('POST', '', cuerpo);
       pintar();
-      $('[data-aviso]').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Que se vea el cartel de "Listo" (queda arriba del formulario)
+      const aviso = $('[data-aviso]');
+      window.scrollTo({ top: aviso.getBoundingClientRect().top + window.scrollY - 110, behavior: 'smooth' });
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;

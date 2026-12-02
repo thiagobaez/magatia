@@ -785,7 +785,8 @@ func TestLinkDeReserva(t *testing.T) {
 		asuntos = append(asuntos, m.To[0]+": "+m.Subject)
 	}
 	if len(mails) != 2 || !strings.Contains(asuntos[0], "juan@example.com: Tu reserva en Magatia está confirmada") ||
-		!strings.Contains(asuntos[1], "consultas@magatia.com.ar: Juan Pérez completó sus datos") || !strings.Contains(mails[1].HTML, "Leo Pérez, DNI 50222333") {
+		!strings.Contains(asuntos[1], "consultas@magatia.com.ar: Juan Pérez completó sus datos") || !strings.Contains(mails[1].HTML, "Leo Pérez, DNI 50222333") ||
+		!strings.Contains(mails[0].HTML, "DNI o pasaporte: 30.123.456") || !strings.Contains(mails[0].HTML, "Leo Pérez, DNI 50222333") {
 		t.Fatalf("mails al completar: %v", asuntos)
 	}
 
@@ -843,7 +844,8 @@ func TestLinkQueQuedaPendiente(t *testing.T) {
 		t.Fatalf("completar: %d %+v", code, v)
 	}
 	mails := e.ultimosMails()
-	if len(mails) != 2 || mails[0].To[0] != "marta@example.com" || !strings.Contains(mails[0].Subject, "Recibimos tus datos") {
+	if len(mails) != 2 || mails[0].To[0] != "marta@example.com" || !strings.Contains(mails[0].Subject, "Recibimos tus datos") ||
+		!strings.Contains(mails[0].HTML, "28999111") || !strings.Contains(v.Aviso, "copia de tus datos a marta@example.com") {
 		t.Fatalf("mails: %+v", mails)
 	}
 	if code := e.pedir("POST", "/api/invitacion/"+token+"/comprobante", nil, nil); code != http.StatusBadRequest {
