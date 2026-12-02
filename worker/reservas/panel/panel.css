@@ -756,3 +756,18 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 /* Marca de que el nombre salió del padrón de AFIP */
 .afip { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #e6f2ea; color: #1d5235; font-size: .74rem; font-weight: 700; vertical-align: 2px; }
 .persona__afip .afip { margin-left: 0; }
+
+/* "Ya vino antes" en la reserva y en el expediente */
+.ficha__vuelve { display: block; margin: 10px 0 0; padding: 0; border: 0; background: none; color: var(--dorado); font: 600 .92rem var(--fuente); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vuelve { margin-left: 8px; padding: 1px 8px; border: 0; border-radius: 999px; background: var(--dorado-suave); color: #6b5212; font: 700 .74rem var(--fuente); cursor: pointer; vertical-align: 1px; }
+
+/* Expedientes */
+.volver { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--cal); font-size: 1.6rem; line-height: 1; cursor: pointer; color: var(--tinta); }
+.volver:hover { background: var(--linea); }
+[data-dialogo-expediente] .hoja__head h2 { flex: 1; min-width: 0; }
+.item__flecha { flex: none; font-size: 1.5rem; color: var(--tinta-suave); }
+.persona-x { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--linea); }
+.persona-x:first-child { border-top: 0; }
+.persona-x__nombre { padding: 0; border: 0; background: none; font: 700 1rem var(--fuente); color: var(--tinta); text-align: left; text-decoration: underline; text-decoration-color: var(--dorado); text-underline-offset: 3px; cursor: pointer; }
+.segmento--chico { flex: none; margin: 0; }
+.segmento--chico button { padding: 6px 12px; font-size: .85rem; }

@@ -181,7 +181,7 @@ func TestPadronEnElLink(t *testing.T) {
 
 	// La página busca los nombres antes de mostrarlos
 	var p respuestaPadron
-	if code := e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"30.123.456", "99999999", "PAS123"}}, &p); code != 200 {
+	if code := e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"30.123.456", "99887766", "PAS123"}}, &p); code != 200 {
 		t.Fatalf("padrón: %d", code)
 	}
 	if !p.Disponible || len(p.Resultados) != 3 || p.Resultados[0].Nombre != "Juan Carlos Perez" || !p.Resultados[0].Encontrado ||
@@ -193,7 +193,7 @@ func TestPadronEnElLink(t *testing.T) {
 	}
 
 	datos := map[string]any{"dni": "30123456", "nacionalidad": "AR", "telefono": "+54 343 4123456", "email": "juan@example.com",
-		"acompanantes": []map[string]string{{"dni": "99999999", "nacionalidad": "AR"}, {"dni": "c1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva"}}}
+		"acompanantes": []map[string]string{{"dni": "99887766", "nacionalidad": "AR"}, {"dni": "c1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva"}}}
 	var err apiError
 	if code := e.pedir("POST", "/api/invitacion/"+token, datos, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "persona 2") {
 		t.Fatalf("DNI que no está en el padrón y sin nombre: %d %q", code, err.Error)
@@ -227,7 +227,7 @@ func TestPadronEnElLink(t *testing.T) {
 		t.Fatalf("personas: %+v", d.Acompanantes)
 	}
 	personas["acompanantes"] = []map[string]string{{"dni": "30123456"}}
-	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "repetido") {
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "mismo documento") {
 		t.Fatalf("DNI repetido: %d %q", code, err.Error)
 	}
 

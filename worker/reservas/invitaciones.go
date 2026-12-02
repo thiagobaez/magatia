@@ -133,6 +133,7 @@ type Acompanante struct {
 	Nacionalidad string `json:"nacionalidad,omitempty"`
 	TipoDoc      string `json:"tipoDoc,omitempty"`
 	Verificado   string `json:"verificado,omitempty"`
+	NoVino       bool   `json:"noVino,omitempty"` // se marcó que no vino
 }
 
 // Archivos guarda los comprobantes (en producción, un bucket de R2).
@@ -257,7 +258,7 @@ func (d DB) GuardarComprobante(ctx context.Context, id int64, clave, tipo string
 
 // Acompanantes devuelve las personas que vienen con el titular.
 func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, error) {
-	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni, nacionalidad, tipo_doc, verificado FROM acompanantes
+	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni, nacionalidad, tipo_doc, verificado, no_vino FROM acompanantes
 		WHERE reserva_id = ? ORDER BY orden`, reservaID)
 	if err != nil {
 		return nil, err
@@ -266,7 +267,7 @@ func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, e
 	out := []Acompanante{}
 	for rows.Next() {
 		var a Acompanante
-		if err := rows.Scan(&a.Nombre, &a.DNI, &a.Nacionalidad, &a.TipoDoc, &a.Verificado); err != nil {
+		if err := rows.Scan(&a.Nombre, &a.DNI, &a.Nacionalidad, &a.TipoDoc, &a.Verificado, &a.NoVino); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -274,15 +275,31 @@ func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, e
 	return out, rows.Err()
 }
 
-// GuardarAcompanantes reemplaza la lista de acompañantes de la reserva.
+// GuardarAcompanantes reemplaza la lista de acompañantes de la reserva. Quien
+// ya estaba marcado como que no vino lo sigue estando.
 func (d DB) GuardarAcompanantes(ctx context.Context, reservaID int64, lista []Acompanante) error {
+	antes, err := d.Acompanantes(ctx, reservaID)
+	if err != nil {
+		return err
+	}
+	noVino := map[string]bool{}
+	for _, a := range antes {
+		if c := claveDoc(a.Nacionalidad, a.DNI); c != "" && a.NoVino {
+			noVino[c] = true
+		}
+	}
+	for n := range lista {
+		if noVino[claveDoc(lista[n].Nacionalidad, lista[n].DNI)] {
+			lista[n].NoVino = true
+		}
+	}
 	if _, err := d.SQL.ExecContext(ctx, `DELETE FROM acompanantes WHERE reserva_id = ?`, reservaID); err != nil {
 		return err
 	}
 	for n, a := range lista {
 		if _, err := d.SQL.ExecContext(ctx, `INSERT INTO acompanantes (reserva_id, orden, nombre, dni, nacionalidad,
-			tipo_doc, verificado) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			reservaID, n+1, a.Nombre, a.DNI, a.Nacionalidad, a.TipoDoc, a.Verificado); err != nil {
+			tipo_doc, verificado, no_vino) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			reservaID, n+1, a.Nombre, a.DNI, a.Nacionalidad, a.TipoDoc, a.Verificado, a.NoVino); err != nil {
 			return err
 		}
 	}
@@ -704,27 +721,20 @@ func (s *Server) invitacionPublica(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiError{msg})
 		return
 	}
+	if msg := db.enOtraReserva(ctx, res, ps); msg != "" {
+		writeJSON(w, http.StatusBadRequest, apiError{msg + " Si es un error, escribinos por WhatsApp al " + whatsappDueno + "."})
+		return
+	}
 	titular := ps[0]
 
 	now := s.now()
+	// Una persona, una ficha: si ya vino antes (o vino de acompañante y tiene
+	// ficha), sus datos nuevos se suman a esa ficha
 	h := Huesped{Nombre: titular.Nombre, Email: in.Email, Telefono: in.Telefono, DNI: titular.DNI, Patente: in.Patente,
 		Nacionalidad: titular.Nacionalidad, TipoDoc: titular.TipoDoc, Verificado: titular.Verificado}
-	if res.Huesped != nil {
-		h.ID = res.HuespedID
-		h.Notas = res.Huesped.Notas
-		if h.Patente == "" {
-			h.Patente = res.Huesped.Patente
-		}
-	}
-	if err := db.GuardarHuesped(ctx, &h, now); err != nil {
+	if _, err := db.guardarFicha(ctx, res.Huesped, h, false, res.ID, now); err != nil {
 		errorDB(w, "link de reserva", err)
 		return
-	}
-	if h.ID != res.HuespedID {
-		if err := db.AsignarHuesped(ctx, res.ID, h.ID); err != nil {
-			errorDB(w, "link de reserva", err)
-			return
-		}
 	}
 	if inv.Tiene(SeccionAcompanantes) {
 		if err := db.GuardarAcompanantes(ctx, res.ID, in.Acompanantes); err != nil {

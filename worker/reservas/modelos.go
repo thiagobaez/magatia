@@ -55,6 +55,8 @@ type Reserva struct {
 	Creada       string   `json:"creada,omitempty"`
 	Actualizada  string   `json:"actualizada,omitempty"`
 	Pagos        []Pago   `json:"pagos,omitempty"`
+	// Se marca desde el expediente de la estadía (no se cambia al editar)
+	TitularNoVino bool `json:"titularNoVino,omitempty"`
 }
 
 // Ocupa dice si la reserva bloquea fechas (todas menos las canceladas).
@@ -289,8 +291,15 @@ func limpiarHuesped(h *Huesped) string {
 	if msg := limpiarDocumento(&h.Nacionalidad, &h.TipoDoc, &h.DNI, false); msg != "" {
 		return msg
 	}
+	h.Nombre = strings.Join(strings.Fields(h.Nombre), " ")
 	if h.Nombre == "" {
 		return "Poné el nombre del huésped."
+	}
+	if msg := revisarNombre(h.Nombre); msg != "" {
+		return "Revisá el nombre del huésped: " + msg
+	}
+	if d := digitos(h.Telefono); h.Telefono != "" && (d < 8 || d > 15) {
+		return "Revisá el teléfono: poné el código de área (por ejemplo, 343 412-3456)."
 	}
 	if h.Email != "" && !emailRe.MatchString(h.Email) {
 		return "Revisá el mail del huésped: no parece válido."
@@ -363,6 +372,16 @@ func limpiarReserva(r *Reserva) string {
 		return "La nota es demasiado larga (máximo 1000 caracteres)."
 	}
 	return ""
+}
+
+func digitos(s string) int {
+	n := 0
+	for _, c := range s {
+		if c >= '0' && c <= '9' {
+			n++
+		}
+	}
+	return n
 }
 
 func limpiarPago(p *Pago) string {

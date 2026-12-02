@@ -336,7 +336,7 @@ func TestReservaConfirmadaCambiosYCancelacionMandanMails(t *testing.T) {
 
 	// Pago: mail con el saldo
 	var p respuestaGuardado
-	e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/pagos", Pago{Fecha: "2027-01-06", Monto: 100000, Concepto: "Seña"}, &p)
+	e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/pagos", Pago{Fecha: "2027-01-05", Monto: 100000, Concepto: "Seña"}, &p)
 	if p.Reserva.Cobrado != 100000 || p.Reserva.Saldo() != 200000 || p.Mail != MailEnviado {
 		t.Fatalf("pago: %+v", p)
 	}
@@ -513,7 +513,11 @@ func TestEstadisticasYExcel(t *testing.T) {
 	if code := e.pedir("POST", "/api/admin/reservas", reservaDe("Juan", "", "2027-02-27", "2027-03-02", "confirmada"), &g); code != http.StatusCreated {
 		t.Fatalf("crear: %d", code)
 	}
+	e.now = time.Date(2027, 3, 15, 12, 0, 0, 0, time.UTC) // el pago es de febrero: ya pasó
+	e.ingresar()
 	e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/pagos", Pago{Fecha: "2027-02-10", Monto: 50000}, nil)
+	e.now = time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC) // y se vuelve a hoy para ver lo que falta cobrar
+	e.ingresar()
 
 	var st estadisticas
 	if code := e.pedir("GET", "/api/admin/estadisticas?anio=2027", nil, &st); code != 200 {
@@ -847,7 +851,7 @@ func TestLinkDeReserva(t *testing.T) {
 	}
 	// Saldo en efectivo y después le cargo la foto del recibo
 	var efectivo respuestaGuardado
-	e.pedir("POST", "/api/admin/reservas/"+id+"/pagos", map[string]any{"fecha": "2027-01-06", "monto": 10000, "metodo": "efectivo"}, &efectivo)
+	e.pedir("POST", "/api/admin/reservas/"+id+"/pagos", map[string]any{"fecha": "2027-01-05", "monto": 10000, "metodo": "efectivo"}, &efectivo)
 	pid := efectivo.Reserva.Pagos[1].ID
 	if rec := verPago(pid); rec.Code != http.StatusNotFound {
 		t.Fatalf("sin comprobante: %d", rec.Code)

@@ -92,6 +92,8 @@ type detalleReserva struct {
 	Acompanantes []Acompanante `json:"acompanantes"`
 	// Mensaje para reenviar por WhatsApp el link activo
 	MensajeLink string `json:"mensajeLink,omitempty"`
+	// Quiénes de la reserva ya se alojaron antes
+	Antecedentes []Antecedente `json:"antecedentes"`
 }
 
 func (s *Server) verReserva(w http.ResponseWriter, r *http.Request, _ Config, db DB) {
@@ -132,6 +134,10 @@ func (s *Server) verReserva(w http.ResponseWriter, r *http.Request, _ Config, db
 	}
 	if acomp, err := db.Acompanantes(r.Context(), id); err == nil {
 		out.Acompanantes = acomp
+	}
+	out.Antecedentes = []Antecedente{}
+	if res.Tipo == TipoReserva {
+		out.Antecedentes = db.antecedentes(r.Context(), res, out.Acompanantes, s.hoy())
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -181,6 +187,15 @@ func (s *Server) crearReserva(w http.ResponseWriter, r *http.Request, cfg Config
 	s.padronAlHuesped(ctx, cfg, db, res.Huesped, nil)
 
 	now := s.now()
+	// Una persona, una ficha: si ese documento ya tiene ficha, la reserva va a esa
+	if res.Huesped != nil {
+		f, err := db.guardarFicha(ctx, db.fichaElegida(ctx, res.Huesped, nil), *res.Huesped, true, 0, now)
+		if err != nil {
+			errorDB(w, "crear reserva", err)
+			return
+		}
+		res.Huesped = &f
+	}
 	if err := db.CrearReserva(ctx, &res, now); err != nil {
 		errorDB(w, "crear reserva", err)
 		return
@@ -231,6 +246,21 @@ func (s *Server) editarReserva(w http.ResponseWriter, r *http.Request, cfg Confi
 		writeJSON(w, http.StatusBadRequest, apiError{msg})
 		return
 	}
+	if res.Tipo == TipoReserva {
+		acomp, _ := db.Acompanantes(ctx, id)
+		cargadas := len(acomp)
+		if antes.Huesped != nil && antes.Huesped.DNI != "" {
+			cargadas++
+		}
+		switch {
+		case res.Personas > 0 && cargadas > res.Personas:
+			writeJSON(w, http.StatusBadRequest, apiError{fmt.Sprintf("Hay %d personas cargadas en la reserva. Para que sean menos, sacá a alguien en Quiénes vienen.", cargadas)})
+			return
+		case res.Precio > 0 && res.Precio < antes.Cobrado:
+			writeJSON(w, http.StatusBadRequest, apiError{fmt.Sprintf("Ya pagó %s: el precio total no puede ser menor.", pesos(antes.Cobrado))})
+			return
+		}
+	}
 	// La ficha del huésped la decide el panel: con ID se actualiza esa ficha
 	// (por ejemplo, para corregir el nombre); sin ID se crea una nueva.
 	if !s.sinChoques(w, ctx, cfg, db, res, in.Forzar) {
@@ -241,9 +271,20 @@ func (s *Server) editarReserva(w http.ResponseWriter, r *http.Request, cfg Confi
 	} else {
 		s.padronAlHuesped(ctx, cfg, db, res.Huesped, nil)
 	}
+	if res.Huesped != nil {
+		f, err := db.guardarFicha(ctx, db.fichaElegida(ctx, res.Huesped, antes.Huesped), *res.Huesped, true, 0, s.now())
+		if err != nil {
+			errorDB(w, "editar reserva", err)
+			return
+		}
+		res.Huesped = &f
+	}
 	if err := db.ActualizarReserva(ctx, &res, s.now()); err != nil {
 		errorDB(w, "editar reserva", err)
 		return
+	}
+	if antes.HuespedID != res.HuespedID {
+		db.borrarFichaSinReservas(ctx, antes.HuespedID)
 	}
 	final, err := db.Reserva(ctx, id)
 	if err != nil {
@@ -364,6 +405,21 @@ func (s *Server) agregarPago(w http.ResponseWriter, r *http.Request, cfg Config,
 	}
 	if res.Tipo != TipoReserva {
 		writeJSON(w, http.StatusBadRequest, apiError{"Los bloqueos no llevan pagos."})
+		return
+	}
+	if p.Fecha > s.hoy() {
+		writeJSON(w, http.StatusBadRequest, apiError{"La fecha del pago no puede ser de un día que todavía no pasó."})
+		return
+	}
+	// La seña y el saldo no pueden ser más de lo que falta (otros cobros, como
+	// una noche extra, sí)
+	if c := strings.ToLower(p.Concepto); res.Precio > 0 && (c == "seña" || c == "saldo" || c == "") && p.Monto > res.Precio-res.Cobrado {
+		falta := res.Precio - res.Cobrado
+		msg := fmt.Sprintf("Es más de lo que falta pagar (%s).", pesos(falta))
+		if falta <= 0 {
+			msg = "Ya está todo pagado."
+		}
+		writeJSON(w, http.StatusBadRequest, apiError{msg + " Si es por otra cosa, elegí \"Otra cosa\" y escribí qué es."})
 		return
 	}
 	p.ReservaID = id
@@ -531,7 +587,18 @@ func (s *Server) editarHuesped(w http.ResponseWriter, r *http.Request, cfg Confi
 		return
 	}
 	s.padronAlHuesped(r.Context(), cfg, db, &h, nil)
-	if err := db.GuardarHuesped(r.Context(), &h, s.now()); err != nil {
+	// Si ese documento ya es de otra ficha, es la misma persona: se juntan
+	actual, err := db.Huesped(r.Context(), id)
+	if errors.Is(err, errNoExiste) {
+		writeJSON(w, http.StatusNotFound, apiError{"Esa ficha ya no existe."})
+		return
+	}
+	if err != nil {
+		errorDB(w, "editar huésped", err)
+		return
+	}
+	h, err = db.guardarFicha(r.Context(), &actual, h, true, 0, s.now())
+	if err != nil {
 		errorDB(w, "editar huésped", err)
 		return
 	}

@@ -175,7 +175,14 @@
   let personas = [];
   const esAR = (p) => !p.nacionalidad || p.nacionalidad === 'AR';
   const soloNumeros = (d) => String(d || '').replace(/[.\s-]/g, '');
-  const dniValido = (d) => /^\d{6,8}$/.test(soloNumeros(d).replace(/^0+/, ''));
+  const dniValido = (d) => { const x = soloNumeros(d).replace(/^0+/, ''); return /^\d{6,8}$/.test(x) && !/^(\d)\1+$/.test(x); };
+  // Un nombre tiene letras y no tiene números (devuelve qué está mal, o '')
+  function problemaNombre(n) {
+    if (/\d/.test(n)) return 'no puede tener números';
+    if (/[^\p{L}\s'’.-]/u.test(n)) return 'tiene caracteres que no van en un nombre';
+    if ((n.match(/\p{L}/gu) || []).length < 2) return 'es demasiado corto';
+    return '';
+  }
   const conPuntos = (d) => soloNumeros(d).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const documento = (p) => (esAR(p)
     ? `DNI ${conPuntos(p.dni)}`
@@ -336,7 +343,9 @@
       if (esAR(p) && !dniValido(p.dni)) return mal(`Revisá el DNI de ${quien(n)}.`);
       if (!esAR(p) && !/^[A-Z0-9][A-Z0-9 .-]{4,18}[A-Z0-9]$/.test(p.dni)) return mal(`Revisá el número de documento de ${quien(n)}.`);
       if (!esAR(p) && !p.nombre) return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
-      if (personas.slice(0, n).some((o) => o.dni === p.dni && o.nacionalidad === p.nacionalidad)) return mal(`El documento de ${quien(n)} está repetido.`);
+      if (!esAR(p) && problemaNombre(p.nombre)) return mal(`Revisá el nombre de ${quien(n)}: ${problemaNombre(p.nombre)}.`);
+      const igual = personas.slice(0, n).findIndex((o) => o.dni === p.dni && o.nacionalidad === p.nacionalidad);
+      if (igual >= 0) return mal(`${quien(n)[0].toUpperCase()}${quien(n).slice(1)} tiene el mismo documento que ${quien(igual)}: cada persona va una sola vez.`);
     }
     // Se buscan los nombres de los argentinos que falten
     const buscar = personas.filter((p) => esAR(p) && !p.verificado);
@@ -389,9 +398,10 @@
     const error = $('[data-error-confirmar]');
     for (const input of $$('[data-confirmar] [data-c]')) {
       const n = Number(input.dataset.c);
-      personas[n].nombre = input.value.trim();
-      if (!personas[n].nombre) {
-        error.textContent = `Escribí el nombre y apellido de ${quien(n)}.`;
+      personas[n].nombre = input.value.trim().replace(/\s+/g, ' ');
+      const problema = personas[n].nombre ? problemaNombre(personas[n].nombre) : '';
+      if (!personas[n].nombre || problema) {
+        error.textContent = problema ? `Revisá el nombre de ${quien(n)}: ${problema}.` : `Escribí el nombre y apellido de ${quien(n)}.`;
         error.hidden = false;
         input.focus();
         return;

@@ -112,7 +112,7 @@
     <!-- Más: lo que se usa poco -->
     <section class="vista" data-vista="mas" hidden>
       <nav class="mas" aria-label="Más secciones">
-        <a class="mas__item card" href="#huespedes"><b>Huéspedes</b><span>Buscar a alguien y ver sus estadías</span></a>
+        <a class="mas__item card" href="#huespedes"><b>Huéspedes</b><span>Buscar a alguien y ver cuándo vino y con quién</span></a>
         <a class="mas__item card" href="#numeros"><b>Números</b><span>Ocupación, lo cobrado y lo que falta cobrar</span></a>
         <a class="mas__item card" href="#ajustes"><b>Ajustes</b><span>Horarios, datos para la seña, normas y mails</span></a>
       </nav>
@@ -124,7 +124,7 @@
         <div class="card__head"><h2>Huéspedes</h2></div>
         <div class="campo">
           <label for="buscar-huesped">Buscar</label>
-          <input id="buscar-huesped" type="search" placeholder="Nombre, mail, teléfono, DNI o patente" data-buscar-huesped autocomplete="off">
+          <input id="buscar-huesped" type="search" placeholder="Nombre, DNI, pasaporte, mail o teléfono" data-buscar-huesped autocomplete="off">
         </div>
         <ul class="lista" data-lista-huespedes></ul>
       </div>
@@ -411,6 +411,7 @@
         <div><span>Se va</span><strong data-f-sale></strong></div>
       </div>
       <p class="ficha__datos" data-f-datos></p>
+      <button class="ficha__vuelve" type="button" data-f-vuelve hidden></button>
     </div>
 
     <div class="ficha__cuerpo">
@@ -557,13 +558,25 @@
         <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
       </div>
       <div class="hoja__body">
-        <p class="small muted" data-pe-ayuda></p>
-        <div data-pe-lista></div>
-        <button class="btn-texto" type="button" data-pe-agregar>Agregar otra persona</button>
+        <div data-pe-paso-lista>
+          <p class="small muted" data-pe-ayuda></p>
+          <div data-pe-lista></div>
+          <button class="btn-texto" type="button" data-pe-agregar>Agregar otra persona</button>
+        </div>
+        <!-- Si ahora vienen más personas, antes de guardar se pregunta por el precio -->
+        <div data-pe-paso-precio hidden>
+          <h3 class="paso__preg">¿Cambia el precio?</h3>
+          <p data-pe-precio-texto></p>
+          <div class="campo" style="max-width:260px">
+            <label for="pe-precio">Precio total ($)</label>
+            <input id="pe-precio" class="monto" type="number" min="0" step="1" inputmode="numeric" data-pe-precio>
+          </div>
+          <p class="ayuda" data-pe-precio-aviso></p>
+        </div>
         <p class="aviso aviso--error" role="alert" data-pe-error hidden></p>
       </div>
       <div class="hoja__foot">
-        <button class="btn btn--line" type="button" data-cerrar>Volver</button>
+        <button class="btn btn--line" type="button" data-pe-volver>Volver</button>
         <button class="btn btn--gold" type="submit" data-pe-guardar>Guardar</button>
       </div>
     </form>
@@ -607,6 +620,17 @@
         <button class="btn btn--gold" type="submit">Guardar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Expediente: todo lo de una persona -->
+  <dialog class="hoja" data-dialogo-expediente aria-labelledby="dx-nombre">
+    <div class="hoja__head">
+      <button class="volver" type="button" data-x-volver hidden aria-label="Volver">‹</button>
+      <h2 id="dx-nombre" data-x-nombre></h2>
+      <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+    </div>
+    <div class="hoja__body" data-x-cuerpo></div>
+    <div class="hoja__foot" data-x-pie hidden></div>
   </dialog>
 
   <!-- Ficha de huésped -->

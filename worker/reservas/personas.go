@@ -2,12 +2,14 @@ package reservas
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -60,7 +62,7 @@ func limpiarDocumento(nacionalidad, tipo, doc *string, obligatorio bool) string 
 	}
 	if esArgentino(*nacionalidad) {
 		*tipo = DocDNI
-		if d := dniArgentino(*doc); d != "" {
+		if d := dniArgentino(*doc); d != "" && !todosIguales(d) {
 			*doc = d
 			return ""
 		}
@@ -131,7 +133,35 @@ func nombreValido(p Acompanante, quien string) string {
 	if utf8.RuneCountInString(p.Nombre) > 80 {
 		return "El nombre de " + quien + " es demasiado largo."
 	}
+	if msg := revisarNombre(p.Nombre); msg != "" {
+		return "Revisá el nombre de " + quien + ": " + msg
+	}
 	return ""
+}
+
+// revisarNombre: un nombre tiene letras y no tiene números ni símbolos raros.
+func revisarNombre(n string) string {
+	letras := 0
+	for _, c := range n {
+		switch {
+		case unicode.IsLetter(c):
+			letras++
+		case unicode.IsDigit(c):
+			return "no puede tener números."
+		case c == ' ' || c == '\'' || c == '’' || c == '-' || c == '.':
+		default:
+			return "tiene caracteres que no van en un nombre."
+		}
+	}
+	if letras < 2 {
+		return "es demasiado corto."
+	}
+	return ""
+}
+
+// todosIguales: "11111111" no es un DNI.
+func todosIguales(d string) bool {
+	return strings.Count(d, d[:1]) == len(d)
 }
 
 // completarPersonas busca en el padrón a cada persona argentina y revisa que
@@ -143,9 +173,10 @@ func (s *Server) completarPersonas(ctx context.Context, cfg Config, db DB, ps []
 		}
 	}
 	for n, p := range ps {
+		p.Nombre = strings.Join(strings.Fields(p.Nombre), " ")
 		for m := range n {
-			if ps[m].DNI == p.DNI && ps[m].Nacionalidad == p.Nacionalidad {
-				return fmt.Sprintf("El documento %s está repetido.", p.DNI)
+			if claveDoc(ps[m].Nacionalidad, ps[m].DNI) == claveDoc(p.Nacionalidad, p.DNI) {
+				return fmt.Sprintf("Hay dos personas con el mismo documento (%s): cada persona va una sola vez.", documentoTexto(p.Nacionalidad, p.TipoDoc, p.DNI))
 			}
 		}
 	}
@@ -201,6 +232,10 @@ func (p Acompanante) texto() string {
 type entradaPersonas struct {
 	Titular      Acompanante   `json:"titular"`
 	Acompanantes []Acompanante `json:"acompanantes"`
+	// Si ahora vienen más (o menos) personas, el panel manda la cantidad y
+	// el precio que corresponde (puede ser el mismo)
+	Personas *int   `json:"personas,omitempty"`
+	Precio   *int64 `json:"precio,omitempty"`
 }
 
 func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Config, db DB) {
@@ -240,11 +275,28 @@ func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Con
 		}
 		return fmt.Sprintf("la persona %d", n+1)
 	}
+	switch {
+	case in.Personas == nil && res.Personas > 0 && len(ps) > res.Personas:
+		writeJSON(w, http.StatusBadRequest, apiError{fmt.Sprintf("La reserva es para %d y cargaste %d personas: confirmá la cantidad y el precio.", res.Personas, len(ps))})
+		return
+	case in.Personas != nil && (*in.Personas < len(ps) || *in.Personas > maxPersonas):
+		writeJSON(w, http.StatusBadRequest, apiError{fmt.Sprintf("La cantidad de personas tiene que ser entre %d y %d.", len(ps), maxPersonas)})
+		return
+	case in.Precio != nil && (*in.Precio < 0 || *in.Precio > 100_000_000):
+		writeJSON(w, http.StatusBadRequest, apiError{"Revisá el precio."})
+		return
+	}
 	if msg := s.completarPersonas(ctx, cfg, db, ps, quien); msg != "" {
 		writeJSON(w, http.StatusBadRequest, apiError{msg})
 		return
 	}
+	if msg := db.enOtraReserva(ctx, res, ps); msg != "" {
+		writeJSON(w, http.StatusBadRequest, apiError{msg})
+		return
+	}
 
+	// El titular: su ficha (si ese documento ya tiene una, es esa; el panel
+	// corrige, así que la ficha actual pasa a ser la de ese documento)
 	h := Huesped{}
 	if res.Huesped != nil {
 		h = *res.Huesped
@@ -252,15 +304,10 @@ func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Con
 	antes := h.Nombre
 	h.Nombre, h.DNI, h.Nacionalidad, h.TipoDoc, h.Verificado = in.Titular.Nombre, in.Titular.DNI, in.Titular.Nacionalidad, in.Titular.TipoDoc, in.Titular.Verificado
 	now := s.now()
-	if err := db.GuardarHuesped(ctx, &h, now); err != nil {
+	h, err = db.guardarFicha(ctx, res.Huesped, h, true, res.ID, now)
+	if err != nil {
 		errorDB(w, "personas", err)
 		return
-	}
-	if h.ID != res.HuespedID {
-		if err := db.AsignarHuesped(ctx, res.ID, h.ID); err != nil {
-			errorDB(w, "personas", err)
-			return
-		}
 	}
 	if err := db.GuardarAcompanantes(ctx, res.ID, in.Acompanantes); err != nil {
 		errorDB(w, "personas", err)
@@ -271,10 +318,221 @@ func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Con
 		detalle += fmt.Sprintf(". El nombre pasó de %q a %q", antes, h.Nombre)
 	}
 	s.registrar(ctx, db, res.ID, "Personas", detalle)
+
+	// Cantidad de personas y precio
+	if in.Personas != nil || in.Precio != nil {
+		personas, precio := res.Personas, res.Precio
+		if in.Personas != nil {
+			personas = *in.Personas
+		}
+		if in.Precio != nil {
+			precio = *in.Precio
+		}
+		if personas != res.Personas || precio != res.Precio {
+			if _, err := db.SQL.ExecContext(ctx, `UPDATE reservas SET personas = ?, precio = ?, actualizada = ? WHERE id = ?`,
+				personas, precio, now.UTC().Format(time.RFC3339), res.ID); err != nil {
+				errorDB(w, "personas", err)
+				return
+			}
+		}
+	}
 	final, err := db.Reserva(ctx, res.ID)
 	if err != nil {
 		final = res
 	}
+	out := map[string]any{"reserva": final}
+	if final.Personas != res.Personas || final.Precio != res.Precio {
+		cambios := []string{}
+		if final.Personas != res.Personas {
+			cambios = append(cambios, fmt.Sprintf("personas: %d → %d", res.Personas, final.Personas))
+		}
+		if final.Precio != res.Precio {
+			cambios = append(cambios, fmt.Sprintf("precio: %s → %s", pesos(res.Precio), pesos(final.Precio)))
+		}
+		s.registrar(ctx, db, res.ID, "Modificada", strings.Join(cambios, "; "))
+		// Si ya estaba confirmada, al huésped le llega el aviso del cambio
+		if final.Estado == EstadoConfirmada && len(cambiosReserva(res, final)) > 0 {
+			ajustes, _ := db.Ajustes(ctx)
+			out["mail"], out["mailError"] = s.avisarHuesped(ctx, cfg, db, final, mailModificada(res, final, ajustes, cfg))
+		}
+	}
 	acomp, _ := db.Acompanantes(ctx, res.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"reserva": final, "acompanantes": acomp})
+	out["acompanantes"] = acomp
+	writeJSON(w, http.StatusOK, out)
+}
+
+// ---------------------------------------------------------------------------
+// Una persona, una ficha: la ficha se reconoce por el documento. Si alguien
+// vuelve (o vino antes como acompañante y ahora reserva), se usa su misma
+// ficha y se le suman los datos nuevos, sin borrar los que ya tenía.
+
+const huespedCols = `id, nombre, email, telefono, dni, patente, notas, creado, nacionalidad, tipo_doc, verificado`
+
+func scanHuesped(s scanner) (Huesped, error) {
+	var h Huesped
+	err := s.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado, &h.Nacionalidad, &h.TipoDoc, &h.Verificado)
+	if errors.Is(err, sql.ErrNoRows) {
+		return h, errNoExiste
+	}
+	return h, err
+}
+
+// Huesped busca una ficha por su ID.
+func (d DB) Huesped(ctx context.Context, id int64) (Huesped, error) {
+	return scanHuesped(d.SQL.QueryRowContext(ctx, `SELECT `+huespedCols+` FROM huespedes WHERE id = ?`, id))
+}
+
+// fichaPorDocumento busca la ficha de esa persona (la más vieja, si hubiera
+// repetidas de antes).
+func (d DB) fichaPorDocumento(ctx context.Context, clave string) (Huesped, error) {
+	partes := strings.SplitN(strings.TrimPrefix(clave, "doc:"), ":", 2)
+	if len(partes) != 2 {
+		return Huesped{}, errNoExiste
+	}
+	return scanHuesped(d.SQL.QueryRowContext(ctx, `SELECT `+huespedCols+` FROM huespedes
+		WHERE `+docCol("dni")+` = ? AND COALESCE(NULLIF(nacionalidad, ''), 'AR') = ? ORDER BY id LIMIT 1`, partes[1], partes[0]))
+}
+
+// mezclarFicha suma los datos nuevos a una ficha: lo que viene vacío no borra
+// lo que había. Las notas se juntan.
+func mezclarFicha(base, nuevo Huesped) Huesped {
+	m := base
+	for _, c := range []struct {
+		dst *string
+		src string
+	}{
+		{&m.Nombre, nuevo.Nombre}, {&m.Email, nuevo.Email}, {&m.Telefono, nuevo.Telefono}, {&m.DNI, nuevo.DNI},
+		{&m.Patente, nuevo.Patente}, {&m.Nacionalidad, nuevo.Nacionalidad}, {&m.TipoDoc, nuevo.TipoDoc},
+	} {
+		if c.src != "" {
+			*c.dst = c.src
+		}
+	}
+	if nuevo.DNI != "" {
+		m.Verificado = nuevo.Verificado // el nombre es (o no) el del padrón para ese documento
+	}
+	switch {
+	case nuevo.Notas == "" || nuevo.Notas == base.Notas:
+	case base.Notas == "":
+		m.Notas = nuevo.Notas
+	default:
+		m.Notas = base.Notas + "\n" + nuevo.Notas
+	}
+	return m
+}
+
+// fichaDeReserva: la ficha que el panel eligió para la reserva (o nil).
+func (d DB) fichaElegida(ctx context.Context, h *Huesped, antes *Huesped) *Huesped {
+	if h == nil || h.ID == 0 {
+		return nil
+	}
+	if antes != nil && antes.ID == h.ID {
+		return antes
+	}
+	if f, err := d.Huesped(ctx, h.ID); err == nil {
+		return &f
+	}
+	return nil
+}
+
+// borrarFichaSinReservas borra una ficha que quedó sin ninguna reserva.
+func (d DB) borrarFichaSinReservas(ctx context.Context, id int64) {
+	if id == 0 {
+		return
+	}
+	if _, err := d.SQL.ExecContext(ctx, `DELETE FROM huespedes WHERE id = ?
+		AND NOT EXISTS (SELECT 1 FROM reservas WHERE huesped_id = ?)`, id, id); err != nil {
+		log.Printf("borrar ficha sin reservas: %v", err)
+	}
+}
+
+// guardarFicha guarda los datos de una persona en la ficha que corresponde y
+// la devuelve con su ID.
+//
+//   - actual: la ficha que tiene hoy la reserva, o la que se está editando (puede ser nil).
+//   - corrige: true cuando se edita esa ficha desde el panel (cambiarle el DNI
+//     es corregirlo); false cuando el DNI lo pone el huésped (si no coincide
+//     con el de la ficha, es otra persona y no se toca la ficha de nadie).
+//   - reservaID: si no es 0, la reserva pasa a esa ficha.
+//
+// Si el documento ya es de otra ficha, se usa esa (sumando los datos). La
+// ficha que queda sin reservas, se borra.
+func (d DB) guardarFicha(ctx context.Context, actual *Huesped, nuevo Huesped, corrige bool, reservaID int64, ahora time.Time) (Huesped, error) {
+	clave := claveDoc(nuevo.Nacionalidad, nuevo.DNI)
+	final := nuevo
+	final.ID = 0
+	if actual != nil {
+		final.ID = actual.ID
+		if !corrige {
+			final = mezclarFicha(*actual, nuevo)
+		}
+	}
+	mover := false // pasar todas las reservas de la ficha actual a la de su documento
+	if clave != "" {
+		claveActual := ""
+		if actual != nil && actual.DNI != "" {
+			claveActual = claveDoc(actual.Nacionalidad, actual.DNI)
+		}
+		existente, err := d.fichaPorDocumento(ctx, clave)
+		switch {
+		case err != nil && !errors.Is(err, errNoExiste):
+			return nuevo, err
+		case err == nil && (actual == nil || existente.ID != actual.ID):
+			// La persona ya tiene su ficha: se le suman los datos
+			final = mezclarFicha(existente, nuevo)
+			// Era la misma persona (ficha repetida o corrección del DNI): todas sus reservas pasan
+			mover = actual != nil && (corrige || claveActual == clave)
+		case errors.Is(err, errNoExiste) && actual != nil && !corrige && claveActual != "" && claveActual != clave:
+			// El huésped puso un documento que no es el de la ficha: es otra persona
+			final = nuevo
+			final.ID = 0
+		}
+	}
+	if err := d.GuardarHuesped(ctx, &final, ahora); err != nil {
+		return final, err
+	}
+	if actual != nil && actual.ID != final.ID {
+		if mover {
+			if _, err := d.SQL.ExecContext(ctx, `UPDATE reservas SET huesped_id = ? WHERE huesped_id = ?`, final.ID, actual.ID); err != nil {
+				return final, err
+			}
+		}
+		if reservaID != 0 {
+			if err := d.AsignarHuesped(ctx, reservaID, final.ID); err != nil {
+				return final, err
+			}
+		}
+		// La ficha que quedó sin reservas no sirve más
+		if _, err := d.SQL.ExecContext(ctx, `DELETE FROM huespedes WHERE id = ?
+			AND NOT EXISTS (SELECT 1 FROM reservas WHERE huesped_id = ?)`, actual.ID, actual.ID); err != nil {
+			return final, err
+		}
+	} else if reservaID != 0 {
+		if err := d.AsignarHuesped(ctx, reservaID, final.ID); err != nil {
+			return final, err
+		}
+	}
+	return final, nil
+}
+
+// enOtraReserva: una persona no puede estar en dos reservas que se pisan
+// (por ejemplo, si se guardó una reserva encima de otra).
+func (d DB) enOtraReserva(ctx context.Context, res Reserva, ps []*Acompanante) string {
+	for _, p := range ps {
+		ap, err := d.apariciones(ctx, claveDoc(p.Nacionalidad, p.DNI))
+		if err != nil {
+			continue
+		}
+		for rid := range ap {
+			if rid == res.ID {
+				continue
+			}
+			otra, err := d.Reserva(ctx, rid)
+			if err != nil || otra.Estado == EstadoCancelada || !SePisa(res.Llegada, res.Salida, Rango{Desde: otra.Llegada, Hasta: otra.Salida}) {
+				continue
+			}
+			return fmt.Sprintf("%s ya está en otra reserva en esas fechas (%s, del %s al %s).", p.Nombre, otra.Nombre(), fechaCorta(otra.Llegada), fechaCorta(otra.Salida))
+		}
+	}
+	return ""
 }

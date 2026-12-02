@@ -1157,6 +1157,7 @@
     $('[data-f-llega]').replaceChildren('—');
     $('[data-f-sale]').replaceChildren('—');
     $('[data-f-datos]').textContent = '';
+    $('[data-f-vuelve]').hidden = true;
     $('[data-f-ahora]').className = 'ahora ahora--gris';
     $('[data-f-ahora]').replaceChildren(cargando('Cargando la reserva…'));
     $$('[data-panel]').forEach((x) => x.replaceChildren());
@@ -1203,6 +1204,15 @@
     if (r.personas) datos.push(plural(r.personas, 'persona', 'personas'));
     if (r.precio) datos.push(`total ${pesos(r.precio)}`);
     $('[data-f-datos]').textContent = datos.join(', ');
+    // Si quien reservó ya vino antes, se ve apenas se abre la reserva
+    const h0 = r.huesped || {};
+    const vuelve = (d.antecedentes || []).find((a) => a.clave === claveDe(h0));
+    const bv = $('[data-f-vuelve]');
+    bv.hidden = !vuelve;
+    if (vuelve) {
+      bv.textContent = `★ Ya vino ${vecesTexto(vuelve.veces)}, la última en ${mesAnio(vuelve.ultima)}. Ver su historia`;
+      bv.onclick = () => abrirExpediente(vuelve.clave);
+    }
 
     renderAhora(r, d, info);
     renderPanelHuesped(r, d, info);
@@ -1399,9 +1409,15 @@
 
     const acomp = d.acompanantes || [];
     if (acomp.length) {
+      const antes = new Map((d.antecedentes || []).map((a) => [a.clave, a]));
       partes.push(el('h3', { class: 'sub', text: 'Vienen con ' + (primerNombre(h.nombre || nombreDe(r)) || 'el huésped') }),
-        el('ol', { class: 'personas' }, acomp.map((x) => el('li', {}, el('b', { text: x.nombre }), `, ${documentoTexto(x)}`,
-          x.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : ''))));
+        el('ol', { class: 'personas' }, acomp.map((x) => {
+          const a = antes.get(claveDe(x));
+          const cx = claveDe(x);
+          return el('li', {}, cx ? el('button', { type: 'button', class: 'persona-x__nombre', text: x.nombre, onclick: () => abrirExpediente(cx) }) : el('b', { text: x.nombre }), `, ${documentoTexto(x)}`,
+            x.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : '',
+            a ? el('button', { type: 'button', class: 'vuelve', text: `ya vino ${vecesTexto(a.veces)}`, onclick: () => abrirExpediente(a.clave) }) : '');
+        })));
     }
     if (r.estado !== 'cancelada') {
       const total = Math.max(r.personas || 0, 1 + acomp.length);
@@ -1420,7 +1436,13 @@
     // Si la caja "Ahora" ya se ocupa del link, acá no se repiten sus botones
     const bloque = bloqueLink(r, d, info, Boolean(proximoPaso(r, d, info).link));
     if (bloque) partes.push(bloque);
-    if (h.id) partes.push(el('button', { type: 'button', class: 'btn-texto', text: 'Ver su ficha y otras estadías', onclick: () => abrirHuesped(h) }));
+    // Si ya vino antes, el link a su historia está arriba de todo
+    const yaVino = (d.antecedentes || []).some((a) => a.clave === claveDe(h));
+    if (r.estado !== 'cancelada' && r.llegada <= hoy()) {
+      partes.push(el('button', { type: 'button', class: 'btn-texto', text: 'Ver quién vino', onclick: () => abrirEstadia(r.id) }));
+    } else if (h.id && !yaVino) {
+      partes.push(el('button', { type: 'button', class: 'btn-texto', text: 'Ver su ficha', onclick: () => abrirExpediente(claveDe(h)) }));
+    }
     cont.replaceChildren(...partes);
   }
 
@@ -1461,7 +1483,15 @@
 
   const esAR = (p) => !p.nacionalidad || p.nacionalidad === 'AR';
   const soloNumeros = (d) => String(d || '').replace(/[.\s-]/g, '');
-  const dniValido = (d) => /^\d{6,8}$/.test(soloNumeros(d).replace(/^0+/, ''));
+  const dniValido = (d) => { const x = soloNumeros(d).replace(/^0+/, ''); return /^\d{6,8}$/.test(x) && !/^(\d)\1+$/.test(x); };
+  // Un nombre tiene letras y no tiene números (devuelve qué está mal, o '')
+  function problemaNombre(n) {
+    if (/\d/.test(n)) return 'no puede tener números';
+    if (/[^\p{L}\s'’.-]/u.test(n)) return 'tiene caracteres que no van en un nombre';
+    if ((n.match(/\p{L}/gu) || []).length < 2) return 'es demasiado corto';
+    return '';
+  }
+  const claveDocumento = (p) => `${p.nacionalidad || 'AR'}:${esAR(p) ? soloNumeros(p.dni).replace(/^0+/, '') : String(p.dni).toUpperCase()}`;
   const conPuntos = (d) => soloNumeros(d).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   function documentoTexto(p) {
     if (!p.dni) return '';
@@ -1494,17 +1524,28 @@
     const ayuda = $(`[data-dni-ayuda="${cual}"]`);
     ayuda.hidden = true;
     if (!esAR(doc) || !dniValido(input.value)) return;
-    ayuda.textContent = 'Buscando en AFIP…';
+    ayuda.textContent = 'Buscando…';
     ayuda.hidden = false;
+    const textos = [];
+    // ¿Ya vino antes? Entonces es su misma ficha: se completan los datos que falten
+    if (cual === 'r') {
+      try {
+        const ex = await api('GET', `/expediente?clave=${encodeURIComponent(claveDe({ dni: input.value, nacionalidad: 'AR' }))}`);
+        const p = ex.persona;
+        for (const k of ['email', 'telefono']) if (!f.elements[k].value && p[k]) f.elements[k].value = p[k];
+        if (!f.elements.nombre.value) f.elements.nombre.value = p.nombre;
+        textos.push(`★ Ya la conocemos: ${p.nombre}${p.veces ? `, vino ${vecesTexto(p.veces)}` : ''}. Esta reserva se suma a su ficha.`);
+      } catch { /* no vino nunca */ }
+    }
     const r = await nombreDeAFIP(input.value);
     if (r && r.nombre) {
       f.elements.nombre.value = r.nombre;
-      ayuda.textContent = `✓ Según AFIP es ${r.nombre}. Ya lo pusimos en el nombre.`;
+      textos.push(`✓ Según AFIP es ${r.nombre}. Ya lo pusimos en el nombre.`);
     } else if (r && r.noEsta) {
-      ayuda.textContent = 'Ese DNI no está en AFIP. Revisalo, o dejá el nombre como está.';
-    } else {
-      ayuda.hidden = true;
+      textos.push('Ese DNI no está en AFIP. Revisalo, o dejá el nombre como está.');
     }
+    ayuda.textContent = textos.join(' ');
+    ayuda.hidden = !textos.length;
   }));
 
   const dlgPe = $('[data-dialogo-personas]');
@@ -1519,6 +1560,7 @@
     while (pe.length < Math.min(r.personas || 1, 6)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
     $('[data-pe-ayuda]').textContent = 'Poné el DNI de cada persona y el nombre se completa solo con el de AFIP. Si alguien es de otro país, elegí su nacionalidad.';
     $('[data-pe-error]').hidden = true;
+    pasoPe('lista');
     pintarPe();
     dlgPe.showModal();
   }
@@ -1613,6 +1655,19 @@
     });
   }
 
+  // La ventana tiene dos pasos: la lista de personas y, si ahora son más, el precio
+  let personasNuevas = 0;
+  function pasoPe(cual) {
+    $('[data-pe-paso-lista]').hidden = cual !== 'lista';
+    $('[data-pe-paso-precio]').hidden = cual !== 'precio';
+    $('[data-pe-error]').hidden = true;
+    $('.hoja__body', dlgPe).scrollTop = 0;
+  }
+  $('[data-pe-volver]').addEventListener('click', () => {
+    if (!$('[data-pe-paso-precio]').hidden) pasoPe('lista');
+    else dlgPe.close();
+  });
+
   $('[data-pe-agregar]').addEventListener('click', () => {
     leerPe();
     pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
@@ -1632,6 +1687,9 @@
     for (const [n, p] of lista.entries()) {
       if (esAR(p) && !dniValido(p.dni)) return mal(p.dni ? `Revisá el DNI de ${quien(n)}.` : `Falta el DNI de ${quien(n)}.`);
       if (!esAR(p) && p.dni.length < 6) return mal(`Revisá el número de documento de ${quien(n)}.`);
+      const igual = lista.slice(0, n).findIndex((o) => claveDocumento(o) === claveDocumento(p));
+      if (igual >= 0) return mal(`${quien(n)[0].toUpperCase()}${quien(n).slice(1)} tiene el mismo documento que ${quien(igual)}: cada persona va una sola vez.`);
+      if (p.nombre && problemaNombre(p.nombre)) return mal(`Revisá el nombre de ${quien(n)}: ${problemaNombre(p.nombre)}.`);
       if (!p.nombre && !(esAR(p) && p.verificado)) {
         // Puede que todavía no se haya buscado: se busca ahora
         const r = esAR(p) ? await nombreDeAFIP(p.dni) : null;
@@ -1639,11 +1697,35 @@
       }
     }
     const limpia = (p) => ({ nombre: p.nombre, dni: p.dni, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc });
+    const body = { titular: limpia(lista[0]), acompanantes: lista.slice(1).map(limpia) };
+    const r = ficha.r;
+    // ¿Ahora son más que los de la reserva? Antes de guardar, el precio
+    if (lista.length > (r.personas || 0)) {
+      if ($('[data-pe-paso-precio]').hidden) {
+        personasNuevas = lista.length;
+        $('[data-pe-precio-texto]').textContent = r.personas
+          ? `Ahora son ${personasNuevas} personas y la reserva era para ${r.personas}. Si cobrás más, poné el precio nuevo; si no, dejalo como está.`
+          : `Son ${personasNuevas} personas. Si cambia el precio, ponelo acá; si no, dejalo como está.`;
+        $('[data-pe-precio]').value = r.precio || '';
+        const email = r.huesped && r.huesped.email;
+        $('[data-pe-precio-aviso]').textContent = r.estado === 'confirmada' && email ? `Si cambia, le avisamos por mail a ${email}.` : '';
+        pasoPe('precio');
+        $('[data-pe-precio]').focus();
+        return;
+      }
+      body.personas = lista.length;
+      body.precio = Math.round(Number($('[data-pe-precio]').value) || 0);
+    }
     const listo = ocupado($('[data-pe-guardar]'), 'Guardando…');
     try {
-      await api('PUT', `/reservas/${ficha.r.id}/personas`, { titular: limpia(lista[0]), acompanantes: lista.slice(1).map(limpia) });
+      const out = await api('PUT', `/reservas/${r.id}/personas`, body);
       dlgPe.close();
-      toast('Listo, guardamos quiénes vienen.');
+      const cambio = body.personas && (out.reserva.precio !== r.precio);
+      let msg = 'Listo, guardamos quiénes vienen.';
+      if (cambio) msg = `Listo: ${body.personas} personas, total ${pesos(out.reserva.precio)}.`;
+      else if (body.personas && body.personas !== r.personas) msg = `Listo: ahora son ${body.personas} personas.`;
+      if (out.mail === 'enviado') msg += ` Le avisamos a ${r.huesped.email}.`;
+      toast(msg, { error: out.mail === 'error' });
       refrescar('huesped');
     } catch (e2) {
       mal(e2.message);
@@ -1873,6 +1955,7 @@
     pagoNuevo = { que, metodo: 'transferencia', inv: inv || info.sueltos[0] || null, archivo: null };
     formP.reset();
     $('[data-p-fecha]').value = hoy();
+    $('[data-p-fecha]').max = hoy();
     $('[data-p-archivo-texto]').textContent = 'Adjuntar foto o PDF';
     $('[data-p-error]').hidden = true;
     const email = r.huesped && r.huesped.email;
@@ -2173,17 +2256,180 @@
   // Huéspedes
 
   let huespedTimer;
+  // Huéspedes: todos los que se alojaron, hayan reservado o venido de acompañantes
   async function verHuespedes() {
     const q = $('[data-buscar-huesped]').value.trim();
     const ul = $('[data-lista-huespedes]');
     ul.replaceChildren(el('li', {}, cargando(q ? 'Buscando…' : 'Cargando…')));
-    const { huespedes } = await api('GET', `/huespedes?q=${encodeURIComponent(q)}`);
-    ul.replaceChildren(...huespedes.map((h) => el('li', {}, el('button', { type: 'button', class: 'item', onclick: () => abrirHuesped(h) },
+    const { personas } = await api('GET', `/personas?q=${encodeURIComponent(q)}`);
+    ul.replaceChildren(...personas.map((p) => el('li', {}, el('button', { type: 'button', class: 'item', onclick: () => abrirExpediente(p.clave) },
       el('div', {},
-        el('div', { class: 'item__titulo', text: h.nombre }),
-        el('div', { class: 'item__sub', text: [h.email, h.telefono, h.patente].filter(Boolean).join(', ') || 'Sin datos de contacto' })),
-      el('div', { class: 'item__lado' }, el('span', { class: 'small muted', text: plural(h.estadias || 0, 'estadía', 'estadías') }))))));
-    if (!huespedes.length) ul.append(el('li', { class: 'vacio', text: q ? 'No encontramos a nadie con esa búsqueda.' : 'Todavía no hay huéspedes. Se agregan solos al cargar reservas.' }));
+        el('div', { class: 'item__titulo', text: p.nombre }),
+        el('div', { class: 'item__sub', text: [documentoTexto(p), p.ultima ? `última vez: ${mesAnio(p.ultima)}` : (p.proxima ? `viene en ${mesAnio(p.proxima)}` : '')].filter(Boolean).join(', ') || 'Sin documento' }),
+        el('div', { class: 'item__sub', text: `Teléfono: ${p.telefono || '—'}, mail: ${p.email || '—'}` })),
+      el('div', { class: 'item__lado' }, el('span', { class: 'small muted', text: p.veces ? `vino ${vecesTexto(p.veces)}` : (p.proxima ? 'primera vez' : '') }))))));
+    if (!personas.length) ul.append(el('li', { class: 'vacio', text: q ? 'No encontramos a nadie con esa búsqueda.' : 'Todavía no hay huéspedes. Se agregan solos al cargar reservas.' }));
+  }
+
+  const vecesTexto = (n) => (n === 1 ? '1 vez' : `${n} veces`);
+  const mesAnio = (s) => { const d = aFecha(s); return `${MESES[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+
+  // La clave de una persona: su documento o, si no tiene, su ficha
+  function claveDe(p) {
+    if (p.dni) {
+      const nac = p.nacionalidad || 'AR';
+      const doc = nac === 'AR' && dniValido(p.dni) ? soloNumeros(p.dni).replace(/^0+/, '') : String(p.dni).toUpperCase().trim();
+      return `doc:${nac}:${doc}`;
+    }
+    return p.id ? `h:${p.id}` : '';
+  }
+
+  // --- Expedientes: de una persona y de una estadía, en la misma ventana. Se
+  // pasa de una a la otra y "Volver" lleva a la anterior.
+  const dlgX = $('[data-dialogo-expediente]');
+  let pilaX = []; // vistas abiertas: { tipo: 'persona', clave } o { tipo: 'estadia', id }
+  let personaX = null;
+
+  function abrirExpediente(clave) {
+    pilaX = [{ tipo: 'persona', clave }];
+    mostrarX();
+  }
+  function abrirEstadia(id) {
+    pilaX = [{ tipo: 'estadia', id }];
+    mostrarX();
+  }
+  function irX(vista) {
+    pilaX.push(vista);
+    mostrarX();
+  }
+  $('[data-x-volver]').addEventListener('click', () => { pilaX.pop(); mostrarX(); });
+  dlgX.addEventListener('close', () => { pilaX = []; });
+
+  async function mostrarX() {
+    const v = pilaX[pilaX.length - 1];
+    $('[data-x-volver]').hidden = pilaX.length < 2;
+    $('[data-x-nombre]').textContent = 'Cargando…';
+    $('[data-x-cuerpo]').replaceChildren(cargando());
+    $('[data-x-pie]').replaceChildren();
+    $('[data-x-pie]').hidden = true;
+    if (!dlgX.open) dlgX.showModal();
+    try {
+      if (v.tipo === 'persona') pintarPersonaX(await api('GET', `/expediente?clave=${encodeURIComponent(v.clave)}`));
+      else pintarEstadiaX(await api('GET', `/reservas/${v.id}`));
+    } catch (err) {
+      $('[data-x-nombre]').textContent = 'No se pudo abrir';
+      $('[data-x-cuerpo]').replaceChildren(el('p', { class: 'aviso aviso--error', text: err.message }));
+    }
+    $('.hoja__body', dlgX).scrollTop = 0;
+  }
+
+  const filaX = (k, ...v) => el('div', {}, el('dt', { text: k }), el('dd', {}, ...v));
+  const nacionalidadTexto = (p) => { const x = paisISO(p.nacionalidad || 'AR'); return `${x.bandera} ${x.nombre}`; };
+
+  // Una persona: nombre, nacionalidad, cuántas veces vino y sus estadías
+  function pintarPersonaX(ex) {
+    const p = ex.persona;
+    personaX = p;
+    $('[data-x-nombre]').textContent = p.nombre;
+    // Siempre los mismos datos; lo que no se cargó (por ejemplo, el mail de
+    // un acompañante) aparece con un guion
+    const filas = [filaX('Nacionalidad', nacionalidadTexto(p)), filaX('Documento', p.dni ? documentoTexto(p) : '—')];
+    if (p.telefono) {
+      const wa = linkWhatsApp(p.telefono);
+      filas.push(filaX('Teléfono', el('a', { href: `tel:${p.telefono.replace(/[^\d+]/g, '')}`, text: p.telefono }),
+        wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
+    } else {
+      filas.push(filaX('Teléfono', '—'));
+    }
+    filas.push(filaX('Mail', p.email ? el('a', { href: `mailto:${p.email}`, text: p.email }) : '—'));
+    if (p.patente) filas.push(filaX('Patente', p.patente));
+    if (p.notas) filas.push(filaX('Notas', p.notas));
+    filas.push(filaX('Vino', p.veces ? vecesTexto(p.veces) : 'Todavía no'));
+    const estadias = ex.estadias.map((e) => {
+      const tags = [];
+      if (e.estado === 'cancelada') tags.push(el('span', { class: 'tag tag--cancelada', text: 'Cancelada' }));
+      else if (!e.vino) tags.push(el('span', { class: 'tag tag--cancelada', text: 'No vino' }));
+      else if (e.llegada > hoy()) tags.push(el('span', { class: 'tag tag--pendiente', text: 'Próxima' }));
+      return el('li', {}, el('button', { type: 'button', class: 'item', onclick: () => irX({ tipo: 'estadia', id: e.reservaId }) },
+        el('div', {},
+          el('div', { class: 'item__titulo' }, `${fechaCorta(e.llegada)} → ${fechaCorta(e.salida)}`, ' ', ...tags),
+          el('div', { class: 'item__sub', text: e.reservo ? 'Hizo la reserva' : `Vino con ${e.titular}` })),
+        el('span', { class: 'item__flecha', 'aria-hidden': 'true', text: '›' })));
+    });
+    $('[data-x-cuerpo]').replaceChildren(
+      el('dl', { class: 'datos' }, filas),
+      el('h3', { class: 'sub', text: 'Sus estadías' }),
+      el('ul', { class: 'lista' }, estadias));
+    if (p.huespedId) {
+      $('[data-x-pie]').append(el('span'), el('button', {
+        type: 'button', class: 'btn btn--line', text: 'Corregir sus datos',
+        onclick: () => {
+          dlgX.close();
+          abrirHuesped({ id: p.huespedId, nombre: p.nombre, email: p.email, telefono: p.telefono, dni: p.dni, patente: p.patente, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc });
+        },
+      }));
+      $('[data-x-pie]').hidden = false;
+    }
+  }
+
+  // Una estadía: cómo está, quién la reservó (con su contacto) y quiénes vinieron
+  function pintarEstadiaX(d) {
+    const r = d.reserva;
+    const h = r.huesped || {};
+    const h0 = hoy();
+    $('[data-x-nombre]').textContent = `${fechaCorta(r.llegada)} → ${fechaCorta(r.salida)}`;
+    let estadoTexto = ESTADOS[r.estado] || r.estado;
+    if (r.estado !== 'cancelada') {
+      if (r.salida <= h0) estadoTexto = 'Terminada';
+      else if (r.llegada <= h0) estadoTexto = 'En el departamento ahora';
+      else estadoTexto += `, llega ${cuandoLlega(r)}`;
+    }
+    const empezo = r.estado !== 'cancelada' && r.llegada <= h0;
+    const filas = [filaX('Estado', estadoTexto), filaX('Noches', String(noches(r.llegada, r.salida)))];
+    filas.push(filaX('Reservó', h.nombre || nombreDe(r)));
+    if (h.telefono) {
+      const wa = linkWhatsApp(h.telefono);
+      filas.push(filaX('Teléfono', el('a', { href: `tel:${h.telefono.replace(/[^\d+]/g, '')}`, text: h.telefono }),
+        wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
+    }
+    if (h.email) filas.push(filaX('Mail', el('a', { href: `mailto:${h.email}`, text: h.email })));
+
+    const personas = [{ ...h, rol: 'Hizo la reserva', noVino: r.titularNoVino }];
+    for (const a of d.acompanantes || []) personas.push({ ...a, rol: 'Acompañante' });
+    const lista = personas.filter((p) => p.nombre).map((p) => {
+      const clave = claveDe(p);
+      const sub = [p.rol, p.dni ? `${documentoTexto(p)}` : '', p.nacionalidad && p.nacionalidad !== 'AR' ? nacionalidadTexto(p) : ''].filter(Boolean).join(', ');
+      const nombre = clave
+        ? el('button', { type: 'button', class: 'persona-x__nombre', text: p.nombre, onclick: () => irX({ tipo: 'persona', clave }) })
+        : el('b', { text: p.nombre });
+      // Solo cuando la estadía ya empezó se marca quién vino
+      const asistencia = empezo && clave ? el('div', { class: 'segmento segmento--chico', role: 'group', 'aria-label': `¿${p.nombre} vino?` },
+        ...[['Vino', true], ['No vino', false]].map(([txt, vino]) => el('button', {
+          type: 'button', 'aria-pressed': String(!p.noVino === vino), text: txt,
+          onclick: async (e) => {
+            if (!p.noVino === vino) return;
+            const grupo = e.target.parentElement;
+            try {
+              await api('PUT', `/reservas/${r.id}/asistencia`, { clave, vino });
+              p.noVino = !vino;
+              $$('button', grupo).forEach((b, i) => b.setAttribute('aria-pressed', String(i === (vino ? 0 : 1))));
+              toast(vino ? `Listo: ${primerNombre(p.nombre)} vino.` : `Listo: ${primerNombre(p.nombre)} no vino.`);
+            } catch (err) { toast(err.message, { error: true }); }
+          },
+        }))) : (p.noVino ? el('span', { class: 'tag tag--cancelada', text: 'No vino' }) : '');
+      return el('li', { class: 'persona-x' }, el('div', {}, nombre, el('div', { class: 'item__sub', text: sub })), asistencia);
+    });
+
+    $('[data-x-cuerpo]').replaceChildren(
+      el('dl', { class: 'datos' }, filas),
+      el('h3', { class: 'sub', text: empezo ? 'Quiénes vinieron' : 'Quiénes vienen' }),
+      empezo ? el('p', { class: 'small muted', text: 'Si alguien no vino, marcalo.' }) : '',
+      el('ul', { class: 'lista' }, lista.length ? lista : [el('li', { class: 'vacio', text: 'Todavía no se cargaron las personas.' })]));
+    $('[data-x-pie]').append(el('span'), el('button', {
+      type: 'button', class: 'btn btn--dark', text: 'Abrir la reserva',
+      onclick: () => { dlgX.close(); abrirReserva(r.id); },
+    }));
+    $('[data-x-pie]').hidden = false;
   }
   $('[data-buscar-huesped]').addEventListener('input', () => {
     clearTimeout(huespedTimer);

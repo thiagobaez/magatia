@@ -17,7 +17,7 @@ type DB struct{ SQL *sql.DB }
 var errNoExiste = errors.New("no existe")
 
 const reservaCols = `r.id, r.tipo, r.estado, r.huesped_id, r.titulo, r.llegada, r.salida, r.personas,
-	r.precio, r.nota, r.consulta_id, r.recordatorio_enviado, r.resena_enviada, r.creada, r.actualizada,
+	r.precio, r.nota, r.consulta_id, r.recordatorio_enviado, r.resena_enviada, r.creada, r.actualizada, r.titular_no_vino,
 	COALESCE((SELECT SUM(p.monto) FROM pagos p WHERE p.reserva_id = r.id), 0),
 	COALESCE(h.nombre, ''), COALESCE(h.email, ''), COALESCE(h.telefono, ''), COALESCE(h.dni, ''),
 	COALESCE(h.patente, ''), COALESCE(h.notas, ''), COALESCE(h.nacionalidad, ''), COALESCE(h.tipo_doc, ''),
@@ -31,7 +31,7 @@ func scanReserva(s scanner) (Reserva, error) {
 	var r Reserva
 	var h Huesped
 	err := s.Scan(&r.ID, &r.Tipo, &r.Estado, &r.HuespedID, &r.Titulo, &r.Llegada, &r.Salida, &r.Personas,
-		&r.Precio, &r.Nota, &r.ConsultaID, &r.Recordatorio, &r.Resena, &r.Creada, &r.Actualizada,
+		&r.Precio, &r.Nota, &r.ConsultaID, &r.Recordatorio, &r.Resena, &r.Creada, &r.Actualizada, &r.TitularNoVino,
 		&r.Cobrado, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Nacionalidad, &h.TipoDoc,
 		&h.Verificado)
 	if err != nil {
@@ -208,8 +208,9 @@ func (d DB) Huespedes(ctx context.Context, buscar string, limite int) ([]Huesped
 	if buscar = strings.TrimSpace(buscar); buscar != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(buscar) + "%"
 		q += ` WHERE h.nombre LIKE ? ESCAPE '\' OR h.email LIKE ? ESCAPE '\' OR h.telefono LIKE ? ESCAPE '\'
-			OR h.dni LIKE ? ESCAPE '\' OR h.patente LIKE ? ESCAPE '\'`
-		args = append(args, like, like, like, like, like)
+			OR h.dni LIKE ? ESCAPE '\' OR h.patente LIKE ? ESCAPE '\' OR ` + docCol("h.dni") + ` LIKE ?`
+		soloDoc := "%" + strings.ToUpper(strings.NewReplacer(".", "", " ", "", "-", "").Replace(buscar)) + "%"
+		args = append(args, like, like, like, like, like, soloDoc)
 	}
 	q += ` ORDER BY h.nombre COLLATE NOCASE LIMIT ?`
 	args = append(args, limite)
