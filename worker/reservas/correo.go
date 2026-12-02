@@ -153,6 +153,11 @@ func (s *Server) enviar(ctx context.Context, cfg Config, m Mensaje) error {
 	if m.Etiqueta != "" {
 		tags = []resendTag{{Name: "tipo", Value: m.Etiqueta}}
 	}
+	// Nada sale sin "responder a": si alguien responde un mail de no-reply@,
+	// la respuesta llega a consultas@
+	if m.ResponderA == "" {
+		m.ResponderA = mailContacto
+	}
 	body, err := json.Marshal(resendEmail{From: from, To: m.Para, ReplyTo: m.ResponderA,
 		Subject: m.Asunto, HTML: html, Text: m.Texto(), Tags: tags})
 	if err != nil {
@@ -185,11 +190,7 @@ func (s *Server) enviar(ctx context.Context, cfg Config, m Mensaje) error {
 
 func paraHuesped(r Reserva, cfg Config, etiqueta string) Mensaje {
 	// Sale de no-reply@: las respuestas van a la casilla de consultas
-	m := Mensaje{Para: []string{r.Email()}, ResponderA: mailContacto, Etiqueta: etiqueta}
-	if len(cfg.MailTo) > 0 {
-		m.ResponderA = cfg.MailTo[0]
-	}
-	return m
+	return Mensaje{Para: []string{r.Email()}, ResponderA: mailContacto, Etiqueta: etiqueta}
 }
 
 func primerNombre(r Reserva) string {
