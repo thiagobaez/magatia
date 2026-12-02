@@ -2,8 +2,10 @@ package reservas
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -31,16 +33,41 @@ const icalAirbnb = "BEGIN:VCALENDAR\r\nPRODID:-//Airbnb Inc//Hosting Calendar 1.
 	"SUMMARY:Airbnb (Not available)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 
 type entorno struct {
-	t      *testing.T
-	srv    *Server
-	mux    *http.ServeMux
-	db     DB
-	now    time.Time
-	airbnb *httptest.Server
-	caido  bool // Airbnb no responde
-	mu     sync.Mutex
-	mails  []resendEmail
-	cookie *http.Cookie
+	t        *testing.T
+	srv      *Server
+	mux      *http.ServeMux
+	db       DB
+	now      time.Time
+	airbnb   *httptest.Server
+	caido    bool // Airbnb no responde
+	mu       sync.Mutex
+	mails    []resendEmail
+	cookie   *http.Cookie
+	archivos *archivosMemoria
+}
+
+// archivosMemoria reemplaza a R2 en las pruebas.
+type archivosMemoria struct {
+	mu    sync.Mutex
+	datos map[string][]byte
+	tipos map[string]string
+}
+
+func (a *archivosMemoria) Guardar(_ context.Context, clave, tipo string, datos []byte) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.datos[clave], a.tipos[clave] = datos, tipo
+	return nil
+}
+
+func (a *archivosMemoria) Leer(_ context.Context, clave string) ([]byte, string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	d, ok := a.datos[clave]
+	if !ok {
+		return nil, "", errors.New("no existe")
+	}
+	return d, a.tipos[clave], nil
 }
 
 func nuevoEntorno(t *testing.T) *entorno {
@@ -65,7 +92,8 @@ func nuevoEntorno(t *testing.T) *entorno {
 		}
 	}
 
-	e := &entorno{t: t, db: DB{SQL: sqldb}, now: time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC)}
+	e := &entorno{t: t, db: DB{SQL: sqldb}, now: time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC),
+		archivos: &archivosMemoria{datos: map[string][]byte{}, tipos: map[string]string{}}}
 	e.airbnb = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if e.caido {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -99,6 +127,7 @@ func nuevoEntorno(t *testing.T) *entorno {
 			})
 		},
 		DB:        func() (DB, error) { return e.db, nil },
+		Archivos:  func() (Archivos, error) { return e.archivos, nil },
 		Now:       func() time.Time { return e.now },
 		ResendURL: resend.URL,
 	}
@@ -672,5 +701,152 @@ func TestDatosAirbnb(t *testing.T) {
 	e.pedir("GET", "/api/admin/reservas", nil, &lista)
 	if lista.Airbnb[0].Nombre != "" {
 		t.Fatalf("no se borraron: %+v", lista.Airbnb[0])
+	}
+}
+
+func TestLinkDeReserva(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	a := AjustesIniciales()
+	a.PagoAlias, a.PagoTitular = "magatia.lapaz", "Thiago Báez"
+	a.HoraEntrada, a.HoraSalida = "14:00", "10:00"
+	if err := e.db.GuardarAjustes(context.Background(), a, e.now); err != nil {
+		t.Fatal(err)
+	}
+
+	r := reservaDe("Juan Pérez", "juan@example.com", "2027-02-27", "2027-03-02", "pendiente")
+	r["personas"] = 3
+	var g respuestaGuardado
+	if code := e.pedir("POST", "/api/admin/reservas", r, &g); code != http.StatusCreated {
+		t.Fatalf("crear reserva: %d", code)
+	}
+	id := itoa(g.Reserva.ID)
+	e.ultimosMails()
+
+	// Sin alias ni normas no deja pedirlas; con todo bien, manda el mail
+	todo := []string{"acompanantes", "pago", "comprobante", "normas"}
+	if code := e.pedir("POST", "/api/admin/reservas/"+id+"/invitacion", map[string]any{"secciones": todo, "alCompletar": "confirmar", "sena": 900000, "enviarPor": "mail"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("seña mayor al total: %d", code)
+	}
+	var creada respuestaInvitacion
+	if code := e.pedir("POST", "/api/admin/reservas/"+id+"/invitacion", map[string]any{"secciones": todo, "alCompletar": "confirmar", "sena": 90000, "enviarPor": "mail", "email": "juan@example.com"}, &creada); code != http.StatusCreated {
+		t.Fatalf("crear link: %d", code)
+	}
+	link := creada.Invitacion.Link
+	token := link[strings.Index(link, "#")+1:]
+	if !strings.HasPrefix(link, "https://www.magatia.com.ar/reserva.html#") || !tokenRe.MatchString(token) {
+		t.Fatalf("link = %q", link)
+	}
+	mails := e.ultimosMails()
+	if len(mails) != 1 || mails[0].To[0] != "juan@example.com" || !strings.Contains(mails[0].HTML, link) ||
+		!strings.Contains(mails[0].HTML, "$ 90.000") || mails[0].ReplyTo != "consultas@magatia.com.ar" {
+		t.Fatalf("mail del link: %+v", mails)
+	}
+	if !strings.Contains(creada.Mensaje, link) || !strings.Contains(creada.Mensaje, "Hola Juan!") {
+		t.Fatalf("mensaje de WhatsApp: %q", creada.Mensaje)
+	}
+
+	// El huésped abre el link
+	var v VistaInvitacion
+	if code := e.pedir("GET", "/api/invitacion/"+token, nil, &v); code != 200 {
+		t.Fatalf("ver link: %d", code)
+	}
+	if v.Personas != 3 || v.Sena != 90000 || v.Pago == nil || v.Pago.Alias != "magatia.lapaz" || len(v.Normas) != 2 || v.Nombre != "Juan Pérez" {
+		t.Fatalf("vista = %+v", v)
+	}
+	if code := e.pedir("GET", "/api/invitacion/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", nil, nil); code != http.StatusNotFound {
+		t.Fatalf("token inventado: %d", code)
+	}
+
+	datos := map[string]any{"nombre": "Juan Pérez", "dni": "30.123.456", "telefono": "+54 343 4123456", "email": "juan@example.com",
+		"patente": "ab123cd", "horaLlegada": "16:30", "aceptaNormas": true,
+		"acompanantes": []map[string]string{{"nombre": "Ana Gómez", "dni": "31111222"}}}
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != http.StatusBadRequest {
+		t.Fatalf("faltan acompañantes: %d", code)
+	}
+	datos["acompanantes"] = []map[string]string{{"nombre": "Ana Gómez", "dni": "31111222"}, {"nombre": "Leo Pérez", "dni": "50222333"}}
+	datos["aceptaNormas"] = false
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != http.StatusBadRequest {
+		t.Fatalf("sin aceptar normas: %d", code)
+	}
+	datos["aceptaNormas"] = true
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, &v); code != 200 || !strings.Contains(v.Aviso, "confirmada") {
+		t.Fatalf("completar: %d %+v", code, v)
+	}
+	var d detalleReserva
+	e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
+	if d.Reserva.Estado != "confirmada" || d.Reserva.Huesped.DNI != "30.123.456" || d.Reserva.Huesped.Patente != "AB123CD" ||
+		len(d.Acompanantes) != 2 || d.Invitaciones[0].HoraLlegada != "16:30" || d.Invitaciones[0].NormasAceptadas == "" {
+		t.Fatalf("reserva completada: %+v", d)
+	}
+	mails = e.ultimosMails()
+	asuntos := []string{}
+	for _, m := range mails {
+		asuntos = append(asuntos, m.To[0]+": "+m.Subject)
+	}
+	if len(mails) != 2 || !strings.Contains(asuntos[0], "juan@example.com: Tu reserva en Magatia está confirmada") ||
+		!strings.Contains(asuntos[1], "consultas@magatia.com.ar: Juan Pérez completó sus datos") || !strings.Contains(mails[1].HTML, "Leo Pérez, DNI 50222333") {
+		t.Fatalf("mails al completar: %v", asuntos)
+	}
+
+	// Comprobante
+	subir := func(cuerpo []byte) int {
+		req := httptest.NewRequest("POST", "https://www.magatia.com.ar/api/invitacion/"+token+"/comprobante", bytes.NewReader(cuerpo))
+		rec := httptest.NewRecorder()
+		e.mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := subir([]byte("<html><script>alert(1)</script>")); code != http.StatusUnsupportedMediaType {
+		t.Fatalf("archivo no permitido: %d", code)
+	}
+	pdf := []byte("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n")
+	if code := subir(pdf); code != 200 {
+		t.Fatalf("subir comprobante: %d", code)
+	}
+	if len(e.ultimosMails()) != 1 {
+		t.Fatal("al dueño le tiene que llegar el aviso del comprobante")
+	}
+	req := httptest.NewRequest("GET", "https://www.magatia.com.ar/api/admin/invitaciones/"+itoa(creada.Invitacion.ID)+"/comprobante", nil)
+	req.AddCookie(e.cookie)
+	rec := httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/pdf" || !bytes.Equal(rec.Body.Bytes(), pdf) {
+		t.Fatalf("ver comprobante: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	// Un link nuevo anula el anterior
+	var otro respuestaInvitacion
+	if code := e.pedir("POST", "/api/admin/reservas/"+id+"/invitacion", map[string]any{"secciones": []string{}, "alCompletar": "pendiente", "enviarPor": "whatsapp"}, &otro); code != http.StatusCreated {
+		t.Fatalf("link nuevo: %d", code)
+	}
+	if code := e.pedir("GET", "/api/invitacion/"+token, nil, nil); code != http.StatusGone {
+		t.Fatalf("link anulado: %d", code)
+	}
+	if len(e.ultimosMails()) != 0 {
+		t.Fatal("por WhatsApp no se manda mail")
+	}
+}
+
+func TestLinkQueQuedaPendiente(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	var g respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Marta Ruiz", "", "2027-02-27", "2027-03-02", "pendiente"), &g)
+	var creada respuestaInvitacion
+	if code := e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/invitacion", map[string]any{"secciones": []string{}, "alCompletar": "pendiente", "enviarPor": "link"}, &creada); code != http.StatusCreated {
+		t.Fatalf("crear link: %d", code)
+	}
+	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
+	datos := map[string]any{"nombre": "Marta Ruiz", "dni": "28999111", "telefono": "343 4123456", "email": "marta@example.com"}
+	var v VistaInvitacion
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, &v); code != 200 || v.Estado != "pendiente" {
+		t.Fatalf("completar: %d %+v", code, v)
+	}
+	mails := e.ultimosMails()
+	if len(mails) != 2 || mails[0].To[0] != "marta@example.com" || !strings.Contains(mails[0].Subject, "Recibimos tus datos") {
+		t.Fatalf("mails: %+v", mails)
+	}
+	if code := e.pedir("POST", "/api/invitacion/"+token+"/comprobante", nil, nil); code != http.StatusBadRequest {
+		t.Fatalf("este link no pide comprobante: %d", code)
 	}
 }

@@ -345,6 +345,13 @@
       estado.destacarConsulta = Number(m[1]);
       h = 'consultas';
     }
+    // Desde los mails: #reserva-ID abre esa reserva
+    const mr = h.match(/^reserva-(\d+)$/);
+    if (mr) {
+      h = 'calendario';
+      history.replaceState(null, '', '#calendario');
+      setTimeout(() => abrirReserva(Number(mr[1])), 0);
+    }
     if (!VISTAS.includes(h)) h = 'calendario';
     $$('[data-vista]').forEach((v) => { v.hidden = v.dataset.vista !== h; });
     $$('[data-tab]').forEach((a) => {
@@ -747,6 +754,7 @@
     setTipo(r.tipo);
     actualizarNoches();
     renderCobros(r);
+    renderLink(r, data);
     renderWhatsApp(r);
     renderHistorial($('[data-historial-reserva]'), data.historial);
     $('[data-p-fecha]').value = hoy();
@@ -1014,6 +1022,142 @@
     $('[data-botones-wa]').replaceChildren(...botones);
   }
 
+  // ---------------------------------------------------------------------------
+  // Link para el huésped
+
+  const SECCIONES_LINK = { acompanantes: 'acompañantes', pago: 'seña', comprobante: 'comprobante', normas: 'normas' };
+  let linkReserva = null;
+
+  function guardarPreferencia(clave, valor) {
+    try { localStorage.setItem(`magatia-link-${clave}`, JSON.stringify(valor)); } catch { /* sin almacenamiento */ }
+  }
+  function preferencia(clave, porDefecto) {
+    try { const v = localStorage.getItem(`magatia-link-${clave}`); return v === null ? porDefecto : JSON.parse(v); } catch { return porDefecto; }
+  }
+
+  function renderLink(r, data) {
+    linkReserva = r;
+    const sec = $('[data-seccion-link]');
+    const cont = $('[data-link-estado]');
+    $('[data-link-armar]').hidden = true;
+    const activa = r.tipo === 'reserva' && r.estado !== 'cancelada';
+    const invs = data.invitaciones || [];
+    const inv = invs.find((i) => !i.anulada);
+    const conDatos = invs.find((i) => i.completada);
+    const conComprobante = invs.find((i) => i.comprobanteSubido);
+    sec.hidden = !activa && !conDatos && !conComprobante;
+    if (sec.hidden) return;
+
+    const partes = [];
+    if (inv) {
+      const pide = inv.secciones.map((x) => (x === 'pago' && inv.sena ? `seña de ${pesos(inv.sena)}` : SECCIONES_LINK[x]));
+      const por = { mail: ', mandado por mail', whatsapp: ', para mandar por WhatsApp' }[inv.enviadaPor] || '';
+      partes.push(el('p', { class: 'small', text: `Creado el ${momento(inv.creada)}${por}. Pide sus datos${pide.length ? `, ${pide.join(', ')}` : ''}. Al completarlo, la reserva ${inv.alCompletar === 'confirmar' ? 'se confirma sola' : 'queda pendiente'}.` }));
+      partes.push(inv.completada
+        ? el('p', { class: 'link-ok', text: `Completado el ${momento(inv.completada)}` })
+        : el('p', { class: 'link-espera', text: 'Todavía no lo completó' }));
+    }
+
+    // Lo que mandó el huésped (de este link o de uno anterior)
+    const datos = [];
+    if (conDatos && conDatos.horaLlegada) datos.push(['Llega a las', conDatos.horaLlegada]);
+    if (conDatos && conDatos.normasAceptadas) datos.push(['Normas', `aceptadas el ${momento(conDatos.normasAceptadas)}`]);
+    for (const [n, a] of (data.acompanantes || []).entries()) datos.push([`Persona ${n + 2}`, `${a.nombre}, DNI ${a.dni}`]);
+    if (conDatos && conDatos.comentarios) datos.push(['Comentarios', conDatos.comentarios]);
+    if (datos.length) partes.push(el('ul', { class: 'link-datos' }, datos.map(([k, v]) => el('li', {}, el('b', { text: `${k}: ` }), v))));
+    if (conComprobante) {
+      partes.push(el('p', { class: 'small' }, `Subió el comprobante el ${momento(conComprobante.comprobanteSubido)} · `,
+        el('a', { href: `${BASE}/invitaciones/${conComprobante.id}/comprobante`, target: '_blank', rel: 'noopener', text: 'Ver comprobante' })));
+    }
+
+    const botones = [];
+    if (inv) {
+      botones.push(el('button', {
+        type: 'button', class: 'btn btn--line btn--sm', text: 'Copiar link',
+        onclick: async () => { try { await navigator.clipboard.writeText(inv.link); toast('Link copiado.'); } catch { prompt('Copiá el link:', inv.link); } },
+      }));
+      const tel = r.huesped && r.huesped.telefono;
+      botones.push(el('a', { class: 'btn btn--wa btn--sm', href: linkWhatsApp(tel, data.mensajeLink) || `https://wa.me/?text=${encodeURIComponent(data.mensajeLink || inv.link)}`, target: '_blank', rel: 'noopener', text: 'Mandar por WhatsApp' }));
+    }
+    if (activa && r.llegada >= hoy()) {
+      botones.push(el('button', { type: 'button', class: `btn ${inv ? 'btn--line' : 'btn--gold'} btn--sm`, text: inv ? 'Armar otro' : 'Armar link para el huésped', onclick: () => abrirArmarLink(r) }));
+    }
+    if (inv) {
+      botones.push(el('button', {
+        type: 'button', class: 'btn btn--danger btn--sm', text: 'Anular',
+        onclick: async () => {
+          if (!confirm('¿Anular el link? El huésped ya no va a poder usarlo.')) return;
+          try { await api('DELETE', `/invitaciones/${inv.id}`); toast('Link anulado.'); abrirReserva(r.id); } catch (err) { toast(err.message, { error: true }); }
+        },
+      }));
+    }
+    if (!inv && !activa) partes.push(el('p', { class: 'small muted', text: 'La reserva está cancelada: no se puede armar un link.' }));
+    else if (!inv && r.llegada < hoy()) partes.push(el('p', { class: 'small muted', text: 'La reserva ya empezó: no se puede armar un link.' }));
+    if (botones.length) partes.push(el('div', { class: 'acciones' }, botones));
+    cont.replaceChildren(...partes);
+  }
+
+  function abrirArmarLink(r) {
+    const caja = $('[data-link-armar]');
+    const secciones = preferencia('secciones', ['acompanantes', 'pago', 'comprobante', 'normas']);
+    $$('[data-lk-sec]').forEach((c) => { c.checked = secciones.includes(c.dataset.lkSec); });
+    const pct = (estado.ajustes && estado.ajustes.senaPorcentaje) || 0;
+    $('[data-lk-sena]').value = r.precio && pct ? Math.round((r.precio * pct) / 100 / 1000) * 1000 : '';
+    $('[data-lk-al]').value = preferencia('al', 'pendiente');
+    const mail = (r.huesped && r.huesped.email) || '';
+    $('[data-lk-mail]').value = mail;
+    $('[data-lk-por]').value = mail ? 'mail' : 'whatsapp';
+    $('[data-lk-error]').hidden = true;
+    actualizarArmar();
+    caja.hidden = false;
+    const acciones = $('[data-link-estado] .acciones');
+    if (acciones) acciones.hidden = true;
+    caja.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function actualizarArmar() {
+    $('[data-lk-sena-campo]').hidden = !$('[data-lk-sec="pago"]').checked;
+    $('[data-lk-mail-campo]').hidden = $('[data-lk-por]').value !== 'mail';
+  }
+  $$('[data-lk-sec]').forEach((c) => c.addEventListener('change', actualizarArmar));
+  $('[data-lk-por]').addEventListener('change', actualizarArmar);
+  $('[data-lk-cancelar]').addEventListener('click', () => {
+    $('[data-link-armar]').hidden = true;
+    const acciones = $('[data-link-estado] .acciones');
+    if (acciones) acciones.hidden = false;
+  });
+  // Enter en estos campos no guarda la reserva
+  $$('[data-link-armar] input').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }));
+
+  $('[data-lk-crear]').addEventListener('click', async () => {
+    const r = linkReserva;
+    const secciones = $$('[data-lk-sec]').filter((c) => c.checked).map((c) => c.dataset.lkSec);
+    const body = {
+      secciones,
+      sena: secciones.includes('pago') ? Number($('[data-lk-sena]').value) || 0 : 0,
+      alCompletar: $('[data-lk-al]').value,
+      enviarPor: $('[data-lk-por]').value,
+      email: $('[data-lk-mail]').value,
+    };
+    const boton = $('[data-lk-crear]');
+    boton.disabled = true;
+    try {
+      const out = await api('POST', `/reservas/${r.id}/invitacion`, body);
+      guardarPreferencia('secciones', secciones);
+      guardarPreferencia('al', body.alCompletar);
+      if (body.enviarPor === 'mail' && out.mail === 'enviado') toast(`Link mandado por mail a ${body.email}.`);
+      else if (out.mailError) toast(out.mailError, { error: true });
+      else if (body.enviarPor === 'whatsapp') toast('Link creado. Tocá "Mandar por WhatsApp" para enviarlo.');
+      else toast('Link creado. Copialo y mandáselo.');
+      await abrirReserva(r.id);
+    } catch (err) {
+      const p = $('[data-lk-error]');
+      p.textContent = err.message;
+      p.hidden = false;
+    }
+    boton.disabled = false;
+  });
+
   function renderHistorial(ul, eventos) {
     ul.replaceChildren(...eventos.map((ev) => el('li', {},
       el('time', { datetime: ev.momento, text: momento(ev.momento) }),
@@ -1181,6 +1325,8 @@
     formA.elements.diasRecordatorio.value = a.diasRecordatorio || 2;
     formA.elements.linkResena.value = a.linkResena || '';
     for (const k of ['mailRecordatorio', 'mailResena', 'mailResumen', 'mailAvisoAirbnb']) formA.elements[k].checked = !!a[k];
+    for (const k of ['pagoAlias', 'pagoCbu', 'pagoTitular', 'pagoBanco', 'normas']) formA.elements[k].value = a[k] || '';
+    formA.elements.senaPorcentaje.value = a.senaPorcentaje ?? 30;
     $('[data-reglas]').replaceChildren(...(a.reglas || []).map(filaRegla));
 
     const textos = {
@@ -1211,6 +1357,12 @@
       mailResena: f.mailResena.checked,
       mailResumen: f.mailResumen.checked,
       mailAvisoAirbnb: f.mailAvisoAirbnb.checked,
+      pagoAlias: f.pagoAlias.value,
+      pagoCbu: f.pagoCbu.value,
+      pagoTitular: f.pagoTitular.value,
+      pagoBanco: f.pagoBanco.value,
+      senaPorcentaje: Number(f.senaPorcentaje.value) || 0,
+      normas: f.normas.value,
       reglas: $$('[data-reglas] > .fila').map((fila) => ({
         desde: $('[data-r="desde"]', fila).value,
         hasta: $('[data-r="hasta"]', fila).value,

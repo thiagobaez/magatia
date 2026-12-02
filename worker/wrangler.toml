@@ -35,6 +35,12 @@ database_name = "magatia-reservas"
 database_id = "7225151e-c24a-4777-8416-ef66279385fd"
 migrations_dir = "migrations"
 
+# Comprobantes de pago que suben los huéspedes desde su link de reserva.
+# Crearlo una sola vez con: npx wrangler r2 bucket create magatia-archivos
+[[r2_buckets]]
+binding = "ARCHIVOS"
+bucket_name = "magatia-archivos"
+
 # Cada hora revisa el calendario de Airbnb (y avisa si deja de responder).
 # A las 11 UTC (8 de la mañana en Argentina) manda recordatorios, pedidos de
 # reseña y el resumen del día.

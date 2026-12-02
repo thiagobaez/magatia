@@ -14,9 +14,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -26,6 +29,7 @@ import (
 	"github.com/syumai/workers-go/cloudflare/cron"
 	"github.com/syumai/workers-go/cloudflare/d1"
 	"github.com/syumai/workers-go/cloudflare/fetch"
+	"github.com/syumai/workers-go/cloudflare/r2"
 
 	"github.com/thiagobaez/magatia/worker/contacto"
 	"github.com/thiagobaez/magatia/worker/reservas"
@@ -41,12 +45,41 @@ func abrirDB() (reservas.DB, error) {
 	return reservas.DB{SQL: sql.OpenDB(c)}, nil
 }
 
+// archivosR2 guarda los comprobantes de pago en el bucket de R2 (binding "ARCHIVOS").
+type archivosR2 struct{ b *r2.Bucket }
+
+func abrirArchivos() (reservas.Archivos, error) {
+	b, err := r2.NewBucket("ARCHIVOS")
+	if err != nil {
+		return nil, fmt.Errorf("R2: %w", err)
+	}
+	return archivosR2{b}, nil
+}
+
+func (a archivosR2) Guardar(_ context.Context, clave, tipo string, datos []byte) error {
+	_, err := a.b.Put(clave, io.NopCloser(bytes.NewReader(datos)), &r2.PutOptions{HTTPMetadata: r2.HTTPMetadata{ContentType: tipo}})
+	return err
+}
+
+func (a archivosR2) Leer(_ context.Context, clave string) ([]byte, string, error) {
+	o, err := a.b.Get(clave)
+	if err != nil {
+		return nil, "", err
+	}
+	if o == nil {
+		return nil, "", errors.New("no existe")
+	}
+	datos, err := io.ReadAll(o.Body)
+	return datos, o.HTTPMetadata.ContentType, err
+}
+
 func main() {
 	client := fetch.NewClient().HTTPClient(fetch.RedirectModeFollow)
 
 	res := &reservas.Server{
-		Config: func() reservas.Config { return reservas.ConfigFromEnv(cloudflare.Getenv) },
-		DB:     abrirDB,
+		Config:   func() reservas.Config { return reservas.ConfigFromEnv(cloudflare.Getenv) },
+		DB:       abrirDB,
+		Archivos: abrirArchivos,
 		// net/http no tiene red en WebAssembly: las llamadas salen por fetch().
 		HTTP: client,
 	}

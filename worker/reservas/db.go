@@ -151,8 +151,13 @@ func (d DB) BorrarReserva(ctx context.Context, id int64) (bool, error) {
 	if err != nil || n == 0 {
 		return false, err
 	}
-	_, err = d.SQL.ExecContext(ctx, `DELETE FROM pagos WHERE reserva_id = ?`, id)
-	return true, err
+	for _, q := range []string{`DELETE FROM pagos WHERE reserva_id = ?`, `DELETE FROM invitaciones WHERE reserva_id = ?`,
+		`DELETE FROM acompanantes WHERE reserva_id = ?`} {
+		if _, err := d.SQL.ExecContext(ctx, q, id); err != nil {
+			return true, err
+		}
+	}
+	return true, nil
 }
 
 // MarcarEnviado anota cuándo se mandó el recordatorio o el pedido de reseña.

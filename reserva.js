@@ -1,0 +1,374 @@
+/* Link de reserva: el huésped completa sus datos, ve cómo pagar la seña, sube
+   el comprobante y acepta las normas. El código del link va después del "#"
+   (no viaja en el pedido de la página) y el Worker responde en /api/invitacion. */
+(() => {
+  'use strict';
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Crea elementos sin usar innerHTML con datos (evita inyecciones)
+  function el(tag, attrs = {}, ...hijos) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k === 'value') e.value = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const h of hijos.flat()) {
+      if (h === null || h === undefined || h === false) continue;
+      e.append(h instanceof Node ? h : document.createTextNode(String(h)));
+    }
+    return e;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Teléfono con país (banderita + código). Se guarda como "+54 343 412-3456".
+
+  // ISO del país y su código. Los que comparten código (+1, +7…) usan el primero.
+  const PAISES = ('AR54 UY598 BR55 CL56 PY595 BO591 PE51 CO57 MX52 ES34 US1 ' +
+    'AF93 AL355 DE49 AD376 AO244 AG1 SA966 DZ213 AM374 AW297 AU61 AT43 AZ994 BS1 BD880 BB1 BH973 BE32 BZ501 BJ229 ' +
+    'BY375 BA387 BW267 BN673 BG359 BF226 BI257 BT975 CV238 KH855 CM237 CA1 QA974 TD235 CN86 CY357 KM269 CG242 CD243 ' +
+    'KR82 CI225 CR506 HR385 CU53 CW599 DK45 DM1 DO1 EC593 EG20 SV503 AE971 ER291 SK421 SI386 EE372 SZ268 ET251 PH63 ' +
+    'FI358 FJ679 FR33 GA241 GM220 GE995 GH233 GD1 GR30 GT502 GN224 GQ240 GW245 GY592 HT509 HN504 HK852 HU36 IN91 ID62 ' +
+    'IQ964 IR98 IE353 IS354 IL972 IT39 JM1 JP81 JO962 KZ7 KE254 KG996 KW965 LA856 LS266 LV371 LB961 LR231 LY218 LI423 ' +
+    'LT370 LU352 MO853 MK389 MG261 MY60 MW265 MV960 ML223 MT356 MA212 MU230 MR222 MD373 MC377 MN976 ME382 MZ258 MM95 ' +
+    'NA264 NP977 NI505 NE227 NG234 NO47 NZ64 OM968 NL31 PK92 PA507 PG675 PL48 PT351 PR1 GB44 CF236 CZ420 RW250 RO40 ' +
+    'RU7 SM378 LC1 SN221 RS381 SC248 SL232 SG65 SY963 SO252 LK94 ZA27 SD249 SE46 CH41 SR597 TH66 TW886 TZ255 TJ992 ' +
+    'TG228 TT1 TN216 TM993 TR90 UA380 UG256 UZ998 VE58 VN84 YE967 ZM260 ZW263 PS970 GF594 GP590 MQ596 RE262 PF689')
+    .split(' ').map((x) => ({ iso: x.slice(0, 2), codigo: x.slice(2) }));
+  const PRIMEROS = 6; // Argentina y los vecinos van arriba de todo
+  {
+    let nombres = null;
+    try { nombres = new Intl.DisplayNames(['es'], { type: 'region' }); } catch { /* navegador viejo */ }
+    for (const p of PAISES) {
+      p.nombre = (nombres && nombres.of(p.iso)) || p.iso;
+      p.bandera = String.fromCodePoint(...[...p.iso].map((c) => 0x1F1E6 + c.charCodeAt(0) - 65));
+    }
+    const resto = PAISES.splice(PRIMEROS).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    PAISES.push(...resto);
+  }
+  // Para leer "+1…" o "+7…": Estados Unidos y Rusia
+  const PREFERIDOS = { 1: 'US', 7: 'RU' };
+  const PAIS_DE_CODIGO = new Map();
+  for (const p of PAISES) {
+    if (!PAIS_DE_CODIGO.has(p.codigo) || PREFERIDOS[p.codigo] === p.iso) PAIS_DE_CODIGO.set(p.codigo, p);
+  }
+  const paisISO = (iso) => PAISES.find((p) => p.iso === iso) || PAISES[0];
+  const conCodigo = (v) => /^(\+|00)/.test(v);
+
+  // "+54 343 412-3456" → { iso: 'AR', numero: '343 412-3456' }. Sin "+", se toma como argentino.
+  function separarTelefono(v) {
+    v = String(v || '').trim();
+    if (!conCodigo(v)) return { iso: 'AR', numero: v };
+    const resto = v.replace(/^(\+|00)\s*/, '');
+    const digitos = resto.replace(/\D/g, '');
+    for (const largo of [3, 2, 1]) {
+      const p = PAIS_DE_CODIGO.get(digitos.slice(0, largo));
+      if (p) return { iso: p.iso, numero: resto.replace(new RegExp(`^${p.codigo.split('').join('[\\s-]*')}[\\s-]*`), '') };
+    }
+    return { iso: 'AR', numero: v };
+  }
+
+  function unirTelefono(iso, numero) {
+    numero = String(numero || '').trim();
+    if (!numero) return '';
+    if (conCodigo(numero)) return numero; // ya lo escribieron con código de país
+    return `+${paisISO(iso).codigo} ${numero}`;
+  }
+
+  // Convierte un <input type="tel"> en país + número. El input sigue
+  // devolviendo y recibiendo el teléfono completo con .value, así el resto
+  // del panel no se entera.
+  const valorNativo = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  function campoTelefono(input) {
+    const opciones = PAISES.map((p) => el('option', { value: p.iso, text: `${p.bandera} ${p.nombre} +${p.codigo}` }));
+    opciones.splice(PRIMEROS, 0, el('option', { disabled: true, text: '──────────' }));
+    const select = el('select', { class: 'tel__pais', 'aria-label': 'País del teléfono' }, opciones);
+    const muestra = el('span', { class: 'tel__muestra', 'aria-hidden': 'true' });
+    const pintar = () => {
+      const p = paisISO(select.value);
+      muestra.textContent = `${p.bandera} +${p.codigo}`;
+      input.placeholder = p.iso === 'AR' ? '343 412-3456' : '';
+    };
+    const caja = el('div', { class: 'tel' }, el('div', { class: 'tel__caja' }, muestra, select));
+    input.replaceWith(caja);
+    caja.append(input);
+    select.value = 'AR';
+    pintar();
+    select.addEventListener('change', () => { pintar(); input.focus(); });
+    // Si pegan un número con +código, se acomoda el país solo
+    input.addEventListener('change', () => {
+      const v = valorNativo.get.call(input).trim();
+      if (conCodigo(v)) input.value = v;
+    });
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => unirTelefono(select.value, valorNativo.get.call(input)),
+      set: (v) => {
+        const t = separarTelefono(v);
+        select.value = t.iso;
+        valorNativo.set.call(input, t.numero);
+        pintar();
+      },
+    });
+  }
+  $$('input[type="tel"]').forEach(campoTelefono);
+
+
+  // ---------------------------------------------------------------------------
+  // Datos de la reserva
+
+  const token = location.hash.slice(1);
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const API = `${local ? 'http://localhost:8787' : ''}/api/invitacion/${encodeURIComponent(token)}`;
+
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const aFecha = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const fechaLarga = (s) => { const d = aFecha(s); return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; };
+  const pesos = (n) => `$ ${Number(n).toLocaleString('es-AR')}`;
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const momento = (iso) => {
+    const d = new Date(iso);
+    return `${d.getDate()} de ${MESES[d.getMonth()]} a las ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
+  const form = $('[data-form]');
+  let vista = null;
+
+  async function pedir(metodo, ruta, cuerpo, tipo) {
+    let res;
+    try {
+      res = await fetch(API + ruta, {
+        method: metodo,
+        headers: cuerpo === undefined ? {} : { 'Content-Type': tipo || 'application/json' },
+        body: cuerpo === undefined ? undefined : (tipo ? cuerpo : JSON.stringify(cuerpo)),
+      });
+    } catch {
+      throw new Error('No hay conexión. Revisá internet y probá de nuevo.');
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = new Error((data && data.error) || 'Algo salió mal. Probá de nuevo.');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function problema(msg) {
+    $('[data-cargando]').hidden = true;
+    $('[data-reserva]').hidden = true;
+    $('[data-problema-texto]').textContent = msg;
+    $('[data-problema]').hidden = false;
+  }
+
+  const tiene = (sec) => vista.secciones.includes(sec);
+
+  function pintar() {
+    const v = vista;
+    $('[data-cargando]').hidden = true;
+    $('[data-reserva]').hidden = false;
+
+    const nombre = (v.nombre || '').trim().split(/\s+/)[0];
+    $('[data-bajada]').textContent = v.estado === 'confirmada'
+      ? `${nombre ? `${nombre}, tu` : 'Tu'} reserva está confirmada. Completá o revisá tus datos antes de llegar.`
+      : `${nombre ? `Hola ${nombre}, completá` : 'Completá'} estos datos para dejar lista tu estadía. Te lleva unos minutos.`;
+
+    $('[data-llegada]').textContent = fechaLarga(v.llegada);
+    $('[data-salida]').textContent = fechaLarga(v.salida);
+    $('[data-llegada-nota]').textContent = v.horaEntrada ? `Desde las ${v.horaEntrada}` : '';
+    $('[data-salida-nota]').textContent = v.horaSalida ? `Hasta las ${v.horaSalida}` : '';
+    const datos = [['Noches', v.noches]];
+    if (v.personas) datos.push(['Personas', v.personas]);
+    if (v.precio) datos.push(['Total', pesos(v.precio)]);
+    if (tiene('pago') && v.sena) datos.push(['Seña', pesos(v.sena)]);
+    $('[data-datos]').replaceChildren(...datos.map(([k, x]) => el('div', {}, el('dt', { text: k }), el('dd', { text: x }))));
+
+    const f = form.elements;
+    f.nombre.value = v.nombre || '';
+    f.dni.value = v.dni || '';
+    f.telefono.value = v.telefono || '';
+    f.email.value = v.email || '';
+    f.patente.value = v.patente || '';
+    f.horaLlegada.value = v.horaLlegada || '';
+    f.comentarios.value = v.comentarios || '';
+
+    for (const sec of ['acompanantes', 'pago', 'comprobante', 'normas']) $(`[data-paso="${sec}"]`).hidden = !tiene(sec);
+    if (tiene('acompanantes')) pintarAcompanantes(v.acompanantes);
+    if (tiene('pago')) pintarPago();
+    if (tiene('comprobante')) pintarComprobante();
+    if (tiene('normas')) {
+      $('[data-normas]').replaceChildren(...v.normas.map((n) => el('li', { text: n })));
+      f.aceptaNormas.checked = v.normasAceptadas;
+    }
+
+    $('[data-enviar]').textContent = v.completada ? 'Guardar cambios' : 'Enviar mis datos';
+    const aviso = $('[data-aviso]');
+    let texto = v.aviso || '';
+    if (!texto && v.completada) texto = 'Ya recibimos tus datos. Si necesitás corregir algo, cambialo acá y guardá.';
+    if (!texto && v.alCompletar === 'confirmar' && v.estado === 'pendiente') texto = 'Cuando envíes tus datos, la reserva queda confirmada.';
+    aviso.textContent = texto;
+    aviso.hidden = !texto;
+    aviso.classList.toggle('is-ok', !!v.aviso);
+  }
+
+  // Acompañantes: tantos como personas menos el titular
+  function filaPersona(n, a = {}, quitable = false) {
+    const id = (campo) => `b-acomp-${n}-${campo}`;
+    return el('div', { class: 'booking__person' },
+      el('div', { class: 'booking__person-head' }, `Persona ${n + 2}`,
+        quitable ? el('button', { type: 'button', class: 'booking__remove', text: 'Quitar', onclick: (e) => { e.target.closest('.booking__person').remove(); numerarPersonas(); } }) : null),
+      el('div', { class: 'form__row' },
+        el('div', { class: 'field' }, el('label', { for: id('nombre'), text: 'Nombre y apellido' }),
+          el('input', { id: id('nombre'), type: 'text', maxlength: 80, value: a.nombre || '', 'data-a': 'nombre', autocomplete: 'off' })),
+        el('div', { class: 'field' }, el('label', { for: id('dni'), text: 'DNI o pasaporte' }),
+          el('input', { id: id('dni'), type: 'text', maxlength: 20, value: a.dni || '', 'data-a': 'dni', autocomplete: 'off' }))));
+  }
+
+  function numerarPersonas() {
+    $$('[data-acompanantes] .booking__person-head').forEach((h, n) => { h.firstChild.textContent = `Persona ${n + 2}`; });
+    $('[data-agregar-persona]').hidden = vista.personas > 0 || $$('[data-acompanantes] .booking__person').length >= 5;
+  }
+
+  function pintarAcompanantes(lista) {
+    const v = vista;
+    const cont = $('[data-acompanantes]');
+    const cuantos = v.personas > 0 ? v.personas - 1 : lista.length;
+    $('[data-acomp-ayuda]').textContent = v.personas > 1
+      ? `Nombre y DNI de las ${plural(v.personas - 1, 'persona', 'personas')} que vienen con vos.`
+      : (v.personas === 1 ? 'La reserva es para una persona: no hace falta completar nada acá.' : 'Nombre y DNI de cada persona que viene con vos.');
+    cont.replaceChildren(...Array.from({ length: cuantos }, (_, n) => filaPersona(n, lista[n], v.personas === 0)));
+    numerarPersonas();
+  }
+  $('[data-agregar-persona]').addEventListener('click', () => {
+    const cont = $('[data-acompanantes]');
+    cont.append(filaPersona(cont.children.length, {}, true));
+    numerarPersonas();
+    $('input', cont.lastElementChild).focus();
+  });
+
+  // Seña: datos para transferir, cada uno con su botón de copiar
+  function pintarPago() {
+    const v = vista;
+    $('[data-pago-ayuda]').textContent = v.sena
+      ? 'Transferí la seña a esta cuenta. Después subí el comprobante acá abajo.'
+      : 'Transferí la seña a esta cuenta.';
+    if (!tiene('comprobante')) $('[data-pago-ayuda]').textContent = 'Transferí la seña a esta cuenta y mandanos el comprobante por WhatsApp.';
+    const filas = [];
+    if (v.sena) filas.push(['Monto', pesos(v.sena), String(v.sena), true]);
+    for (const [k, campo] of [['Alias', 'alias'], ['CBU / CVU', 'cbu'], ['Titular', 'titular'], ['Banco', 'banco']]) {
+      if (v.pago[campo]) filas.push([k, v.pago[campo], v.pago[campo], false]);
+    }
+    $('[data-banco]').replaceChildren(...filas.map(([k, texto, copiar, monto]) => el('div', { class: monto ? 'is-amount' : '' },
+      el('div', {}, el('dt', { text: k }), el('dd', { text: texto })),
+      k === 'Titular' || k === 'Banco' ? null : el('button', {
+        type: 'button', class: 'booking__copy', text: 'Copiar',
+        onclick: async (e) => {
+          try { await navigator.clipboard.writeText(copiar); e.target.textContent = 'Copiado'; } catch { e.target.textContent = 'Copialo a mano'; }
+          setTimeout(() => { e.target.textContent = 'Copiar'; }, 2000);
+        },
+      }))));
+  }
+
+  // Comprobante: se sube apenas lo eligen
+  function pintarComprobante() {
+    const estado = $('[data-comprobante-estado]');
+    if (vista.comprobante) {
+      estado.replaceChildren(el('span', { class: 'booking__done', text: `Recibimos el comprobante el ${momento(vista.comprobante)}.` }), ' Si te equivocaste, podés subir otro.');
+      $('[data-archivo-texto]').textContent = 'Subir otro archivo';
+    } else {
+      estado.textContent = 'Subí una foto, una captura o el PDF del comprobante.';
+      $('[data-archivo-texto]').textContent = 'Elegir archivo';
+    }
+  }
+
+  // Fotos grandes: se achican antes de subir (las de celular pesan mucho)
+  async function achicar(archivo) {
+    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type) || archivo.size < 1.5e6) return archivo;
+    try {
+      const img = await createImageBitmap(archivo);
+      const escala = Math.min(1, 2000 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * escala);
+      c.height = Math.round(img.height * escala);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+      return blob || archivo;
+    } catch {
+      return archivo;
+    }
+  }
+
+  $('[data-archivo]').addEventListener('change', async (e) => {
+    const archivo = e.target.files[0];
+    const error = $('[data-error-archivo]');
+    error.hidden = true;
+    if (!archivo) return;
+    if (archivo.size > 10 * 1024 * 1024 && !/^image\//.test(archivo.type)) {
+      error.textContent = 'El archivo es muy grande (máximo 10 MB). Probá con una captura de pantalla.';
+      error.hidden = false;
+      return;
+    }
+    const texto = $('[data-archivo-texto]');
+    texto.textContent = 'Subiendo…';
+    try {
+      const cuerpo = await achicar(archivo);
+      vista = await pedir('POST', '/comprobante', cuerpo, cuerpo.type || 'application/octet-stream');
+      pintar();
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      pintarComprobante();
+    }
+    e.target.value = '';
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    const error = $('[data-error]');
+    error.hidden = true;
+    const cuerpo = {
+      nombre: f.nombre.value,
+      dni: f.dni.value,
+      telefono: f.telefono.value,
+      email: f.email.value,
+      patente: f.patente.value,
+      horaLlegada: f.horaLlegada.value,
+      comentarios: f.comentarios.value,
+      aceptaNormas: tiene('normas') ? f.aceptaNormas.checked : false,
+      acompanantes: tiene('acompanantes') ? $$('[data-acompanantes] .booking__person').map((p) => ({
+        nombre: $('[data-a="nombre"]', p).value,
+        dni: $('[data-a="dni"]', p).value,
+      })) : [],
+    };
+    const boton = $('[data-enviar]');
+    boton.disabled = true;
+    boton.textContent = 'Enviando…';
+    try {
+      vista = await pedir('POST', '', cuerpo);
+      pintar();
+      $('[data-aviso]').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      boton.textContent = vista.completada ? 'Guardar cambios' : 'Enviar mis datos';
+    }
+    boton.disabled = false;
+  });
+
+  $('[data-year]').textContent = String(new Date().getFullYear());
+
+  if (!/^[A-Za-z0-9_-]{32}$/.test(token)) {
+    problema('Este link no es válido. Revisá que esté completo o escribinos y te mandamos uno nuevo.');
+  } else {
+    pedir('GET', '')
+      .then((v) => { vista = v; pintar(); })
+      .catch((err) => problema(err.message));
+  }
+})();

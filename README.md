@@ -81,6 +81,7 @@ El mismo Worker junta las reservas de **Airbnb** con las **directas** (las que l
   - Calendario con todo junto, reservas directas (pendientes o confirmadas), bloqueos de fechas, cobros y señas, fichas de huéspedes.
   - Reservas de Airbnb con botón **Ver en Airbnb** y el final del teléfono. Airbnb no comparte el nombre del huésped: se le puede cargar nombre, personas, teléfono y una nota, que se ven en el calendario y en el resumen del día.
   - Los teléfonos se cargan con país (banderita y código, Argentina por defecto).
+  - **Link para el huésped:** desde cada reserva se arma un link (`reserva.html#código`) para que el huésped complete sus datos y DNI, los de sus acompañantes, vea cómo pagar la seña, suba el comprobante y acepte las normas. Se elige qué pide cada link, si al completarlo la reserva se confirma sola y si se manda por mail o WhatsApp. Los comprobantes quedan en R2 (bucket `magatia-archivos`).
   - Las consultas del formulario quedan guardadas: con **Confirmar reserva** se agendan con los datos ya cargados. El mail de cada consulta trae un link directo.
   - Botones de WhatsApp con el mensaje armado (confirmación, recordatorio, saldo).
   - Números por mes (ocupación, noches, ingresos, cobrado), exportar a Excel e historial de cambios.

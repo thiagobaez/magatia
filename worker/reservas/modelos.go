@@ -143,6 +143,14 @@ type Ajustes struct {
 	MailResena       bool          `json:"mailResena"`
 	MailResumen      bool          `json:"mailResumen"`
 	MailAvisoAirbnb  bool          `json:"mailAvisoAirbnb"`
+
+	// Link de reserva: datos para pagar la seña y normas de la casa
+	PagoAlias      string `json:"pagoAlias"`
+	PagoCBU        string `json:"pagoCbu"`
+	PagoTitular    string `json:"pagoTitular"`
+	PagoBanco      string `json:"pagoBanco"`
+	SenaPorcentaje int    `json:"senaPorcentaje"` // seña sugerida, en % del total
+	Normas         string `json:"normas"`         // una norma por línea
 }
 
 // AjustesIniciales son los valores hasta que se guarden otros desde el panel.
@@ -156,6 +164,8 @@ func AjustesIniciales() Ajustes {
 		MailResena:       true,
 		MailResumen:      true,
 		MailAvisoAirbnb:  true,
+		SenaPorcentaje:   30,
+		Normas:           "No se aceptan mascotas.\nLa capacidad máxima es de 6 personas.",
 	}
 }
 
@@ -198,6 +208,23 @@ func (a *Ajustes) Validar() string {
 	}
 	if a.DiasRecordatorio < 1 || a.DiasRecordatorio > 14 {
 		return "El recordatorio se puede mandar entre 1 y 14 días antes."
+	}
+	a.PagoAlias = strings.TrimSpace(a.PagoAlias)
+	a.PagoCBU = strings.TrimSpace(a.PagoCBU)
+	a.PagoTitular = strings.TrimSpace(a.PagoTitular)
+	a.PagoBanco = strings.TrimSpace(a.PagoBanco)
+	a.Normas = strings.TrimSpace(a.Normas)
+	for _, c := range []struct {
+		campo, valor string
+		max          int
+	}{{"alias", a.PagoAlias, 40}, {"CBU o CVU", a.PagoCBU, 30}, {"titular", a.PagoTitular, 80},
+		{"banco", a.PagoBanco, 60}, {"normas de la casa", a.Normas, 3000}} {
+		if utf8.RuneCountInString(c.valor) > c.max {
+			return fmt.Sprintf("El campo %s es demasiado largo.", c.campo)
+		}
+	}
+	if a.SenaPorcentaje < 0 || a.SenaPorcentaje > 100 {
+		return "La seña sugerida tiene que estar entre 0 y 100 %."
 	}
 	if a.Reglas == nil {
 		a.Reglas = []ReglaMinimo{}

@@ -31,6 +31,17 @@ body {
   background: var(--cal);
   min-height: 100dvh;
 }
+/* De fondo, el living del departamento con un velo gris claro: el contenido tapa
+   el centro y en los costados se ve la casa. Queda fijo al hacer scroll. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(239, 238, 235, .8), rgba(239, 238, 235, .8)),
+    url("https://www.magatia.com.ar/src/web/7-2048.webp") center / cover no-repeat;
+}
 [hidden] { display: none !important; }
 h1, h2, h3 { margin: 0; line-height: 1.25; }
 h2 { font-size: 1.2rem; font-weight: 650; }
@@ -422,3 +433,11 @@ details summary { cursor: pointer; font-weight: 650; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Link para el huésped */
+.link-armar { margin-top: 4px; }
+.link-datos { margin: 8px 0 12px; padding: 0; list-style: none; font-size: .92rem; }
+.link-datos li { padding: 4px 0; }
+.link-datos b { font-weight: 650; }
+.link-ok { color: #2e7d4f; font-weight: 650; }
+.link-espera { color: #7a5b00; font-weight: 650; }

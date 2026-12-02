@@ -78,6 +78,8 @@ type Server struct {
 	HTTP      *http.Client
 	Now       func() time.Time // opcional, para las pruebas
 	ResendURL string           // opcional, para las pruebas
+	// Archivos guarda los comprobantes que suben los huéspedes (R2)
+	Archivos func() (Archivos, error)
 
 	mu      sync.Mutex
 	memoria *lecturaAirbnb
@@ -87,6 +89,10 @@ type Server struct {
 func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/disponibilidad", s.disponibilidad)
 	mux.HandleFunc("GET /api/calendario/{archivo}", s.exportarICal)
+
+	// Link de reserva: la página del huésped (reserva.html) usa estas rutas
+	mux.HandleFunc("/api/invitacion/{token}", s.invitacionPublica)
+	mux.HandleFunc("/api/invitacion/{token}/comprobante", s.subirComprobante)
 
 	// Panel: la página y sus archivos
 	mux.HandleFunc("GET /api/admin", func(w http.ResponseWriter, r *http.Request) {
@@ -110,6 +116,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/admin/reservas/{id}", s.conSesion(s.borrarReserva))
 	mux.HandleFunc("POST /api/admin/reservas/{id}/pagos", s.conSesion(s.agregarPago))
 	mux.HandleFunc("DELETE /api/admin/pagos/{id}", s.conSesion(s.borrarPago))
+	mux.HandleFunc("POST /api/admin/reservas/{id}/invitacion", s.conSesion(s.crearInvitacion))
+	mux.HandleFunc("DELETE /api/admin/invitaciones/{id}", s.conSesion(s.anularInvitacion))
+	mux.HandleFunc("GET /api/admin/invitaciones/{id}/comprobante", s.conSesion(s.verComprobante))
 	mux.HandleFunc("GET /api/admin/huespedes", s.conSesion(s.listarHuespedes))
 	mux.HandleFunc("GET /api/admin/huespedes/{id}", s.conSesion(s.verHuesped))
 	mux.HandleFunc("PUT /api/admin/huespedes/{id}", s.conSesion(s.editarHuesped))
@@ -174,7 +183,7 @@ type Disponibilidad struct {
 	Hoy          string        `json:"hoy"`
 	MinimoNoches int           `json:"minimoNoches"`
 	Reglas       []ReglaMinimo `json:"reglas"`
-	Airbnb       string        `json:"airbnb"`
+	Airbnb       string        `json:"estado"` // estado de la lectura del calendario externo
 	Actualizado  string        `json:"actualizado,omitempty"`
 }
 
@@ -299,7 +308,7 @@ func panelHeaders(w http.ResponseWriter) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy",
-		"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "+
+		"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.magatia.com.ar; "+
 			"connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; "+
 			"frame-ancestors 'none'; base-uri 'none'")
 }

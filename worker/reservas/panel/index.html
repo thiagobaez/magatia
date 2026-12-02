@@ -179,6 +179,25 @@
         </div>
 
         <div class="seccion">
+          <h3>Link de reserva</h3>
+          <p class="ayuda" style="margin-bottom:8px">Lo que ve el huésped en su link cuando le pedís la seña o que acepte las normas.</p>
+          <div class="fila fila--2">
+            <div class="campo"><label for="a-alias">Alias</label><input id="a-alias" name="pagoAlias" type="text" maxlength="40" autocomplete="off"></div>
+            <div class="campo"><label for="a-cbu">CBU o CVU</label><input id="a-cbu" name="pagoCbu" type="text" maxlength="30" inputmode="numeric" autocomplete="off"></div>
+            <div class="campo"><label for="a-titular">Titular de la cuenta</label><input id="a-titular" name="pagoTitular" type="text" maxlength="80" autocomplete="off"></div>
+            <div class="campo"><label for="a-banco">Banco <span class="opcional">(opcional)</span></label><input id="a-banco" name="pagoBanco" type="text" maxlength="60" autocomplete="off"></div>
+          </div>
+          <div class="campo" style="max-width:220px">
+            <label for="a-sena">Seña sugerida (% del total)</label>
+            <input id="a-sena" name="senaPorcentaje" type="number" min="0" max="100">
+          </div>
+          <div class="campo">
+            <label for="a-normas">Normas de la casa <span class="opcional">(una por renglón)</span></label>
+            <textarea id="a-normas" name="normas" maxlength="3000" rows="5"></textarea>
+          </div>
+        </div>
+
+        <div class="seccion">
           <h3>Mails automáticos</h3>
           <p class="ayuda" style="margin-bottom:8px">La confirmación, los cambios, los pagos y las cancelaciones se mandan siempre que el huésped tenga mail.</p>
           <label class="check"><input type="checkbox" name="mailRecordatorio"> Recordatorio antes de llegar</label>
@@ -339,6 +358,48 @@
 
         <!-- Solo al editar -->
         <div data-solo-existente hidden>
+          <div class="seccion" data-seccion-link>
+            <h3>Link para el huésped</h3>
+            <div data-link-estado></div>
+            <div class="link-armar" data-link-armar hidden>
+              <p class="ayuda" style="margin-bottom:10px">El huésped completa sus datos desde el link. Elegí qué más le aparece:</p>
+              <label class="check"><input type="checkbox" data-lk-sec="acompanantes"> Nombre y DNI de los acompañantes</label>
+              <label class="check"><input type="checkbox" data-lk-sec="pago"> Datos para pagar la seña</label>
+              <div class="campo" style="max-width:220px;margin-left:30px" data-lk-sena-campo>
+                <label for="lk-sena">Seña ($)</label>
+                <input id="lk-sena" type="number" min="0" step="1" inputmode="numeric" data-lk-sena>
+              </div>
+              <label class="check"><input type="checkbox" data-lk-sec="comprobante"> Subir el comprobante de la transferencia</label>
+              <label class="check"><input type="checkbox" data-lk-sec="normas"> Aceptar las normas de la casa</label>
+              <div class="fila fila--2" style="margin-top:12px">
+                <div class="campo">
+                  <label for="lk-al">Cuando lo complete, la reserva</label>
+                  <select id="lk-al" data-lk-al>
+                    <option value="pendiente">Queda pendiente (la confirmás vos)</option>
+                    <option value="confirmar">Se confirma sola</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="lk-por">Mandarlo por</label>
+                  <select id="lk-por" data-lk-por>
+                    <option value="mail">Mail (se manda solo)</option>
+                    <option value="whatsapp">WhatsApp (con el mensaje listo)</option>
+                    <option value="link">Solo copiar el link</option>
+                  </select>
+                </div>
+              </div>
+              <div class="campo" data-lk-mail-campo>
+                <label for="lk-mail">Mail del huésped</label>
+                <input id="lk-mail" type="email" maxlength="120" autocomplete="off" data-lk-mail>
+              </div>
+              <p class="aviso aviso--error" role="alert" data-lk-error hidden></p>
+              <div class="acciones">
+                <button class="btn btn--gold btn--sm" type="button" data-lk-crear>Crear link</button>
+                <button class="btn btn--line btn--sm" type="button" data-lk-cancelar>Cancelar</button>
+              </div>
+            </div>
+          </div>
+
           <div class="seccion" data-seccion-pagos>
             <h3>Cobros</h3>
             <div class="cobro" data-cobro></div>

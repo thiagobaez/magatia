@@ -1,0 +1,184 @@
+/* Link de reserva (reserva.html): la página donde el huésped completa sus datos.
+   Usa los colores, tipografías, botones y campos de style.css. */
+
+.booking {
+  padding: calc(var(--header-h) + clamp(32px, 6vw, 64px)) 0 var(--section-y);
+  background: var(--cal);
+}
+.booking__inner { max-width: 760px; }
+.booking h1 {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 6vw, 3rem);
+  line-height: 1.1;
+}
+.booking__lead { margin: 0 0 1.75rem; color: var(--tinta-suave); max-width: 60ch; }
+.booking__loading { color: var(--tinta-suave); }
+
+.booking__problem {
+  padding: clamp(24px, 5vw, 40px);
+  background: var(--papel);
+  border-radius: var(--radius);
+}
+.booking__problem h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); }
+.booking__problem p { margin: 0 0 1.5rem; color: var(--tinta-suave); }
+
+/* Resumen de la estadía */
+.booking__stay {
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--carbon);
+  color: #fff;
+  border-radius: var(--radius);
+}
+.booking__dates { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.booking__dates > div { display: grid; gap: 2px; }
+.booking__label { font-size: 0.85rem; color: var(--dorado); }
+.booking__dates strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.35rem, 4.5vw, 1.8rem);
+  line-height: 1.15;
+}
+.booking__note { font-size: 0.9rem; color: #c9c8c3; }
+.booking__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--carbon-2);
+}
+.booking__facts div { display: grid; }
+.booking__facts dt { font-size: 0.85rem; color: #c9c8c3; }
+.booking__facts dd { margin: 0; font-weight: 600; }
+
+.booking__notice {
+  margin: 20px 0 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--dorado);
+  background: var(--papel);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.booking__notice.is-ok { border-left-color: #2e7d4f; }
+
+/* Pasos: es una secuencia, por eso van numerados */
+.booking__form { counter-reset: paso; margin-top: 20px; }
+.booking__step {
+  counter-increment: paso;
+  margin-top: 14px;
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--papel);
+  border-radius: var(--radius);
+}
+.booking__step[hidden] { display: none; }
+.booking__step h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.35rem, 3.5vw, 1.6rem);
+}
+.booking__num::before {
+  content: counter(paso);
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--dorado);
+  color: var(--carbon);
+  font: 600 1rem var(--font-body);
+}
+.booking__step .form__row + .form__row,
+.booking__step .form__row + .field { margin-top: 18px; }
+.booking__help { margin: -6px 0 16px; color: var(--tinta-suave); }
+.booking__upper { text-transform: uppercase; }
+
+/* Acompañantes */
+.booking__person { display: grid; gap: 12px; padding: 16px 0; border-top: 1px solid var(--linea); }
+.booking__person:first-child { border-top: 0; padding-top: 0; }
+.booking__person-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
+.booking__remove,
+.booking__add {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dorado-texto);
+  font: 600 0.95rem var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.booking__add { margin-top: 8px; }
+
+/* Datos para transferir */
+.booking__bank { display: grid; gap: 0; margin: 0; }
+.booking__bank > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--linea);
+}
+.booking__bank > div:first-child { border-top: 0; padding-top: 0; }
+.booking__bank dt { font-size: 0.85rem; color: var(--tinta-suave); }
+.booking__bank dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.booking__bank .is-amount dd { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; }
+.booking__copy {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1.5px solid var(--linea);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--tinta);
+  font: 600 0.875rem var(--font-body);
+  cursor: pointer;
+}
+.booking__copy:hover { border-color: var(--carbon); }
+
+/* Comprobante */
+.booking__file { position: relative; overflow: hidden; }
+.booking__file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.booking__file:focus-within { box-shadow: 0 0 0 3px rgba(215, 173, 94, .6); }
+.booking__done { color: #2e7d4f; font-weight: 600; }
+
+/* Normas */
+.booking__rules { margin: 0 0 18px; padding-left: 1.2rem; }
+.booking__rules li { margin-bottom: 6px; }
+.booking__check { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.booking__check input { width: 22px; height: 22px; accent-color: var(--carbon); }
+
+.booking__submit { margin-top: 22px; display: grid; gap: 12px; }
+.booking__submit .btn { width: 100%; }
+.booking__submit .btn[disabled] { opacity: .65; cursor: progress; }
+.booking__error { margin: 0; color: #b3261e; font-weight: 600; }
+.booking__fine { margin: 0; font-size: 0.875rem; color: var(--tinta-suave); text-align: center; }
+.booking__fine a { color: var(--dorado-texto); }
+
+/* Teléfono con país */
+.tel { display: flex; gap: 6px; }
+.tel input { flex: 1; min-width: 0; }
+.tel__caja { position: relative; flex: none; }
+.tel__muestra {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  min-height: 48px;
+  padding: 0 0.7em;
+  border: 1.5px solid var(--linea);
+  border-radius: var(--radius);
+  background: #fff;
+  white-space: nowrap;
+}
+.tel__muestra::after { content: "▾"; font-size: .8em; color: var(--tinta-suave); }
+.tel__pais { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.tel__caja:focus-within .tel__muestra { border-color: var(--carbon); box-shadow: 0 0 0 3px rgba(215, 173, 94, .45); }
+
+@media (max-width: 480px) {
+  .booking__dates { grid-template-columns: 1fr; }
+}

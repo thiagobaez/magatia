@@ -86,8 +86,12 @@ func (s *Server) listarReservas(w http.ResponseWriter, r *http.Request, cfg Conf
 }
 
 type detalleReserva struct {
-	Reserva   Reserva  `json:"reserva"`
-	Historial []Evento `json:"historial"`
+	Reserva      Reserva       `json:"reserva"`
+	Historial    []Evento      `json:"historial"`
+	Invitaciones []Invitacion  `json:"invitaciones"`
+	Acompanantes []Acompanante `json:"acompanantes"`
+	// Mensaje para reenviar por WhatsApp el link activo
+	MensajeLink string `json:"mensajeLink,omitempty"`
 }
 
 func (s *Server) verReserva(w http.ResponseWriter, r *http.Request, _ Config, db DB) {
@@ -112,7 +116,24 @@ func (s *Server) verReserva(w http.ResponseWriter, r *http.Request, _ Config, db
 	if hist == nil {
 		hist = []Evento{}
 	}
-	writeJSON(w, http.StatusOK, detalleReserva{res, hist})
+	out := detalleReserva{Reserva: res, Historial: hist, Invitaciones: []Invitacion{}, Acompanantes: []Acompanante{}}
+	if invs, err := db.InvitacionesDe(r.Context(), id); err == nil {
+		cfg := s.Config()
+		for n := range invs {
+			invs[n].Link = linkInvitacion(cfg, invs[n].Token)
+		}
+		out.Invitaciones = invs
+		if len(invs) > 0 && invs[0].Anulada == "" {
+			ajustes, _ := db.Ajustes(r.Context())
+			out.MensajeLink = textoInvitacion(res, invs[0], ajustes)
+		}
+	} else {
+		log.Printf("ver reserva, links: %v", err)
+	}
+	if acomp, err := db.Acompanantes(r.Context(), id); err == nil {
+		out.Acompanantes = acomp
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // entradaReserva es lo que manda el panel al crear o editar.
@@ -276,10 +297,23 @@ func (s *Server) sinChoques(w http.ResponseWriter, ctx context.Context, cfg Conf
 	if forzar || !res.Ocupa() {
 		return true
 	}
-	otras, err := db.ReservasEntre(ctx, res.Llegada, res.Salida)
+	choques, err := s.choquesDe(ctx, cfg, db, res)
 	if err != nil {
 		errorDB(w, "revisar choques", err)
 		return false
+	}
+	if len(choques) == 0 {
+		return true
+	}
+	writeJSON(w, http.StatusConflict, respuestaChoque{apiError{"Esas fechas se pisan con otra reserva."}, choques})
+	return false
+}
+
+// choquesDe lista las reservas (directas o de Airbnb) que comparten noches con res.
+func (s *Server) choquesDe(ctx context.Context, cfg Config, db DB, res Reserva) ([]Choque, error) {
+	otras, err := db.ReservasEntre(ctx, res.Llegada, res.Salida)
+	if err != nil {
+		return nil, err
 	}
 	var choques []Choque
 	for _, o := range otras {
@@ -292,11 +326,7 @@ func (s *Server) sinChoques(w http.ResponseWriter, ctx context.Context, cfg Conf
 			choques = append(choques, Choque{Origen: "airbnb", Nombre: a.Titulo(), Llegada: a.Desde, Salida: a.Hasta})
 		}
 	}
-	if len(choques) == 0 {
-		return true
-	}
-	writeJSON(w, http.StatusConflict, respuestaChoque{apiError{"Esas fechas se pisan con otra reserva."}, choques})
-	return false
+	return choques, nil
 }
 
 // ---------------------------------------------------------------------------
