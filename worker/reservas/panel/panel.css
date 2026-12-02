@@ -41,6 +41,9 @@ body {
   color: var(--tinta);
   background: var(--cal);
   min-height: 100dvh;
+  /* El pie queda siempre abajo, aunque la página tenga poco contenido */
+  display: flex;
+  flex-direction: column;
 }
 /* De fondo, el living del departamento con un velo gris claro: el contenido tapa
    el centro y en los costados se ve la casa. Queda fijo al hacer scroll. */
@@ -190,8 +193,8 @@ a { color: var(--dorado-texto); }
   vertical-align: 1px;
 }
 
-main { max-width: 1100px; margin: 0 auto; padding: 22px 14px 8px; }
-.pie { max-width: 1100px; margin: 0 auto; padding: 18px 14px 100px; text-align: center; font-size: .82rem; color: var(--tinta-suave); }
+main { flex: 1 0 auto; width: 100%; max-width: 1100px; margin: 0 auto; padding: 22px 14px 8px; }
+.pie { width: 100%; max-width: 1100px; margin: 0 auto; padding: 18px 14px 24px; text-align: center; font-size: .82rem; color: var(--tinta-suave); }
 .pie img { display: block; width: 130px; height: auto; margin: 0 auto 10px; opacity: .9; }
 .pie p { margin: 0; }
 .pie a { color: inherit; }
@@ -732,3 +735,5 @@ input.monto { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabula
 .ajuste--card { border-top: 0; padding-top: 4px; padding-bottom: 4px; }
 .ajuste--card[open] { padding-bottom: 18px; }
 .ajuste--card > summary { font-size: 1.15rem; }
+/* Lugar para el botón "+ Nueva reserva" solo donde aparece */
+body:has(.fab:not([hidden])) .pie { padding-bottom: 100px; }
