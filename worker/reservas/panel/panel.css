@@ -205,7 +205,7 @@ body.es-ingreso::before {
     linear-gradient(180deg, rgba(20, 20, 18, .55), rgba(20, 20, 18, .82)),
     url("https://www.magatia.com.ar/src/web/7-2048.webp") center / cover no-repeat;
 }
-body.es-ingreso main { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+body.es-ingreso main { min-height: 100dvh; display: grid; place-items: start center; padding: clamp(32px, 11vh, 120px) 16px 24px; }
 .ingreso { width: min(400px, 100%); justify-items: center; gap: 28px; }
 .ingreso__logo { width: min(250px, 70vw); height: auto; }
 .ingreso__caja {
