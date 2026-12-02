@@ -194,7 +194,7 @@ a { color: var(--dorado-texto); }
 }
 
 main { flex: 1 0 auto; width: 100%; max-width: 1100px; margin: 0 auto; padding: 22px 14px 8px; }
-.pie { width: 100%; max-width: 1100px; margin: 0 auto; padding: 18px 14px 24px; text-align: center; font-size: .82rem; color: var(--tinta-suave); }
+.pie { width: 100%; max-width: 1100px; margin: 0 auto; padding: 18px 14px calc(18px + env(safe-area-inset-bottom)); text-align: center; font-size: .82rem; color: var(--tinta-suave); }
 .pie img { display: block; width: 130px; height: auto; margin: 0 auto 10px; opacity: .9; }
 .pie p { margin: 0; }
 .pie a { color: inherit; }
@@ -202,13 +202,14 @@ main { flex: 1 0 auto; width: 100%; max-width: 1100px; margin: 0 auto; padding: 
 .vista > * { min-width: 0; }
 
 /* Ingreso: la foto del departamento de fondo, el logo y la contraseña */
-body.es-ingreso .top, body.es-ingreso .pie, body.es-ingreso .fab { display: none; }
+body.es-ingreso .top, body.es-ingreso .fab { display: none; }
+body.es-ingreso .pie { color: rgba(255, 255, 255, .75); }
 body.es-ingreso::before {
   background:
     linear-gradient(180deg, rgba(20, 20, 18, .55), rgba(20, 20, 18, .82)),
     url("https://www.magatia.com.ar/src/web/7-2048.webp") center / cover no-repeat;
 }
-body.es-ingreso main { min-height: 100dvh; display: grid; place-items: start center; padding: clamp(32px, 11vh, 120px) 16px 24px; }
+body.es-ingreso main { display: grid; place-items: start center; padding: clamp(32px, 11vh, 120px) 16px 24px; }
 .ingreso { width: min(400px, 100%); justify-items: center; gap: 28px; }
 .ingreso__logo { width: min(250px, 70vw); height: auto; }
 .ingreso__caja {
@@ -735,5 +736,10 @@ input.monto { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabula
 .ajuste--card { border-top: 0; padding-top: 4px; padding-bottom: 4px; }
 .ajuste--card[open] { padding-bottom: 18px; }
 .ajuste--card > summary { font-size: 1.15rem; }
-/* Lugar para el botón "+ Nueva reserva" solo donde aparece */
-body:has(.fab:not([hidden])) .pie { padding-bottom: 100px; }
+/* Donde está el botón "+ Nueva reserva": lugar para que no tape lo último de
+   la lista, y en el celular el pie se corre a la izquierda para no quedar abajo
+   del botón. El pie sigue pegado abajo de todo. */
+body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
+@media (max-width: 700px) {
+  body:has(.fab:not([hidden])) .pie { min-height: 88px; display: flex; align-items: center; padding-right: 200px; text-align: left; }
+}
