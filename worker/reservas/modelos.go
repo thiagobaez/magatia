@@ -28,7 +28,11 @@ type Huesped struct {
 	Patente  string `json:"patente,omitempty"`
 	Notas    string `json:"notas,omitempty"`
 	Creado   string `json:"creado,omitempty"`
-	Estadias int    `json:"estadias,omitempty"` // cantidad de reservas (calculado)
+	// Documento: para argentinos (nacionalidad "" o "AR") el DNI, solo números
+	Nacionalidad string `json:"nacionalidad,omitempty"` // código del país (AR, UY…)
+	TipoDoc      string `json:"tipoDoc,omitempty"`      // dni | pasaporte | cedula
+	Verificado   string `json:"verificado,omitempty"`   // cuándo se tomó el nombre del padrón de ARCA
+	Estadias     int    `json:"estadias,omitempty"`     // cantidad de reservas (calculado)
 }
 
 // Reserva es una reserva directa o un bloqueo de fechas.
@@ -280,9 +284,11 @@ func limpiarHuesped(h *Huesped) string {
 	h.Nombre = strings.TrimSpace(h.Nombre)
 	h.Email = strings.TrimSpace(strings.ToLower(h.Email))
 	h.Telefono = strings.TrimSpace(h.Telefono)
-	h.DNI = strings.TrimSpace(h.DNI)
 	h.Patente = strings.ToUpper(strings.TrimSpace(h.Patente))
 	h.Notas = strings.TrimSpace(h.Notas)
+	if msg := limpiarDocumento(&h.Nacionalidad, &h.TipoDoc, &h.DNI, false); msg != "" {
+		return msg
+	}
 	if h.Nombre == "" {
 		return "Poné el nombre del huésped."
 	}

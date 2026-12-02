@@ -20,7 +20,8 @@ const reservaCols = `r.id, r.tipo, r.estado, r.huesped_id, r.titulo, r.llegada, 
 	r.precio, r.nota, r.consulta_id, r.recordatorio_enviado, r.resena_enviada, r.creada, r.actualizada,
 	COALESCE((SELECT SUM(p.monto) FROM pagos p WHERE p.reserva_id = r.id), 0),
 	COALESCE(h.nombre, ''), COALESCE(h.email, ''), COALESCE(h.telefono, ''), COALESCE(h.dni, ''),
-	COALESCE(h.patente, ''), COALESCE(h.notas, '')`
+	COALESCE(h.patente, ''), COALESCE(h.notas, ''), COALESCE(h.nacionalidad, ''), COALESCE(h.tipo_doc, ''),
+	COALESCE(h.verificado, '')`
 
 const reservaFrom = ` FROM reservas r LEFT JOIN huespedes h ON h.id = r.huesped_id `
 
@@ -31,7 +32,8 @@ func scanReserva(s scanner) (Reserva, error) {
 	var h Huesped
 	err := s.Scan(&r.ID, &r.Tipo, &r.Estado, &r.HuespedID, &r.Titulo, &r.Llegada, &r.Salida, &r.Personas,
 		&r.Precio, &r.Nota, &r.ConsultaID, &r.Recordatorio, &r.Resena, &r.Creada, &r.Actualizada,
-		&r.Cobrado, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas)
+		&r.Cobrado, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Nacionalidad, &h.TipoDoc,
+		&h.Verificado)
 	if err != nil {
 		return r, err
 	}
@@ -176,7 +178,8 @@ func (d DB) MarcarEnviado(ctx context.Context, id int64, campo string, cuando ti
 func (d DB) GuardarHuesped(ctx context.Context, h *Huesped, ahora time.Time) error {
 	if h.ID != 0 {
 		res, err := d.SQL.ExecContext(ctx, `UPDATE huespedes SET nombre = ?, email = ?, telefono = ?, dni = ?,
-			patente = ?, notas = ? WHERE id = ?`, h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.ID)
+			patente = ?, notas = ?, nacionalidad = ?, tipo_doc = ?, verificado = ? WHERE id = ?`,
+			h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.Nacionalidad, h.TipoDoc, h.Verificado, h.ID)
 		if err != nil {
 			return err
 		}
@@ -186,8 +189,9 @@ func (d DB) GuardarHuesped(ctx context.Context, h *Huesped, ahora time.Time) err
 		// La ficha ya no existe: se crea de nuevo
 	}
 	h.Creado = ahora.UTC().Format(time.RFC3339)
-	res, err := d.SQL.ExecContext(ctx, `INSERT INTO huespedes (nombre, email, telefono, dni, patente, notas, creado)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.Creado)
+	res, err := d.SQL.ExecContext(ctx, `INSERT INTO huespedes (nombre, email, telefono, dni, patente, notas, creado,
+		nacionalidad, tipo_doc, verificado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.Creado, h.Nacionalidad, h.TipoDoc, h.Verificado)
 	if err != nil {
 		return err
 	}
@@ -197,7 +201,7 @@ func (d DB) GuardarHuesped(ctx context.Context, h *Huesped, ahora time.Time) err
 
 // Huespedes busca fichas por nombre, mail, teléfono, DNI o patente.
 func (d DB) Huespedes(ctx context.Context, buscar string, limite int) ([]Huesped, error) {
-	q := `SELECT h.id, h.nombre, h.email, h.telefono, h.dni, h.patente, h.notas, h.creado,
+	q := `SELECT h.id, h.nombre, h.email, h.telefono, h.dni, h.patente, h.notas, h.creado, h.nacionalidad, h.tipo_doc, h.verificado,
 		(SELECT COUNT(*) FROM reservas r WHERE r.huesped_id = h.id AND r.estado != 'cancelada')
 		FROM huespedes h`
 	var args []any
@@ -218,7 +222,8 @@ func (d DB) Huespedes(ctx context.Context, buscar string, limite int) ([]Huesped
 	var out []Huesped
 	for rows.Next() {
 		var h Huesped
-		if err := rows.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado, &h.Estadias); err != nil {
+		if err := rows.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado,
+			&h.Nacionalidad, &h.TipoDoc, &h.Verificado, &h.Estadias); err != nil {
 			return nil, err
 		}
 		out = append(out, h)
@@ -558,6 +563,26 @@ func (d DB) AnotarUso(ctx context.Context, clave string, cuando time.Time) error
 	}
 	_, err := d.SQL.ExecContext(ctx, `INSERT INTO limites (clave, momento) VALUES (?, ?)`, clave, cuando.Unix())
 	return err
+}
+
+// LimpiarRegistros borra lo que se guarda por poco tiempo (como dice la
+// política de privacidad): las IP anotadas para los límites y los ingresos
+// fallidos, a las 48 horas, y los nombres consultados en el padrón, al día.
+func (d DB) LimpiarRegistros(ctx context.Context, ahora time.Time) error {
+	antes := ahora.Add(-48 * time.Hour).Unix()
+	for _, q := range []struct {
+		sql string
+		arg any
+	}{
+		{`DELETE FROM limites WHERE momento < ?`, antes},
+		{`DELETE FROM intentos_login WHERE momento < ?`, antes},
+		{`DELETE FROM padron WHERE consultado < ?`, ahora.Add(-24 * time.Hour).UTC().Format(time.RFC3339)},
+	} {
+		if _, err := d.SQL.ExecContext(ctx, q.sql, q.arg); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (d DB) LimpiarFallos(ctx context.Context, ip string) error {

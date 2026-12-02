@@ -1,5 +1,6 @@
-/* Link de reserva: el huésped completa sus datos, ve cómo pagar la seña, sube
-   el comprobante y acepta las normas. El código del link va después del "#"
+/* Link de reserva: el huésped pone el documento de cada persona y confirma los
+   nombres, sus datos de contacto, ve cómo pagar la seña, sube el comprobante y
+   acepta las normas. El código del link va después del "#"
    (no viaja en el pedido de la página) y el Worker responde en /api/invitacion. */
 (() => {
   'use strict';
@@ -169,7 +170,27 @@
 
   const tiene = (sec) => vista.secciones.includes(sec);
 
-  function pintar() {
+  // Personas: el titular primero. Para los argentinos alcanza con el DNI: el
+  // nombre lo completa el Worker y se confirma en el paso 2.
+  let personas = [];
+  const esAR = (p) => !p.nacionalidad || p.nacionalidad === 'AR';
+  const soloNumeros = (d) => String(d || '').replace(/[.\s-]/g, '');
+  const dniValido = (d) => /^\d{6,8}$/.test(soloNumeros(d).replace(/^0+/, ''));
+  const conPuntos = (d) => soloNumeros(d).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const documento = (p) => (esAR(p)
+    ? `DNI ${conPuntos(p.dni)}`
+    : `${p.tipoDoc === 'cedula' ? 'Documento' : 'Pasaporte'} ${p.dni}${p.nacionalidad ? ` (${paisISO(p.nacionalidad).nombre})` : ''}`);
+  const quien = (n) => (n === 0 ? 'la persona 1 (vos)' : `la persona ${n + 1}`);
+
+  function etapa(nombre) {
+    $$('[data-etapa]').forEach((x) => { x.hidden = x.dataset.etapa !== nombre; });
+    const top = form.getBoundingClientRect().top + window.scrollY - 110;
+    if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+  }
+
+  // inicial: al abrir el link se llenan los campos y se elige el paso.
+  // Después de enviar o de subir el comprobante no se toca lo que escribieron.
+  function pintar({ inicial = false } = {}) {
     const v = vista;
     $('[data-cargando]').hidden = true;
     $('[data-reserva]').hidden = false;
@@ -190,21 +211,28 @@
     $('[data-datos]').replaceChildren(...datos.map(([k, x]) => el('div', {}, el('dt', { text: k }), el('dd', { text: x }))));
 
     const f = form.elements;
-    f.nombre.value = v.nombre || '';
-    f.dni.value = v.dni || '';
-    f.telefono.value = v.telefono || '';
-    f.email.value = v.email || '';
-    f.patente.value = v.patente || '';
-    f.horaLlegada.value = v.horaLlegada || '';
-    f.comentarios.value = v.comentarios || '';
+    if (inicial) {
+      f.telefono.value = v.telefono || '';
+      f.email.value = v.email || '';
+      f.patente.value = v.patente || '';
+      f.horaLlegada.value = v.horaLlegada || '';
+      f.comentarios.value = v.comentarios || '';
+    }
 
-    for (const sec of ['acompanantes', 'pago', 'comprobante', 'normas']) $(`[data-paso="${sec}"]`).hidden = !tiene(sec);
-    if (tiene('acompanantes')) pintarAcompanantes(v.acompanantes);
+    for (const sec of ['pago', 'comprobante', 'normas']) $(`[data-paso="${sec}"]`).hidden = !tiene(sec);
     if (tiene('pago')) pintarPago();
     if (tiene('comprobante')) pintarComprobante();
     if (tiene('normas')) {
       $('[data-normas]').replaceChildren(...v.normas.map((n) => el('li', { text: n })));
-      f.aceptaNormas.checked = v.normasAceptadas;
+      if (inicial) f.aceptaNormas.checked = v.normasAceptadas;
+    }
+
+    if (inicial) {
+      personasDeVista();
+      pintarResumenPersonas();
+      // La primera vez se empieza por los documentos; si ya los mandó, por el resumen
+      if (v.completada && personas.every((p) => p.dni && p.nombre)) etapa('resto');
+      else { pintarPersonas(); etapa('personas'); }
     }
 
     $('[data-enviar]').textContent = v.completada ? 'Guardar cambios' : 'Enviar mis datos';
@@ -217,40 +245,170 @@
     aviso.classList.toggle('is-ok', !!v.aviso);
   }
 
-  // Acompañantes: tantos como personas menos el titular
-  function filaPersona(n, a = {}, quitable = false) {
-    const id = (campo) => `b-acomp-${n}-${campo}`;
-    return el('div', { class: 'booking__person' },
-      el('div', { class: 'booking__person-head' }, `Persona ${n + 2}`,
-        quitable ? el('button', { type: 'button', class: 'booking__remove', text: 'Quitar', onclick: (e) => { e.target.closest('.booking__person').remove(); numerarPersonas(); } }) : null),
-      el('div', { class: 'form__row' },
-        el('div', { class: 'field' }, el('label', { for: id('nombre'), text: 'Nombre y apellido' }),
-          el('input', { id: id('nombre'), type: 'text', maxlength: 80, value: a.nombre || '', 'data-a': 'nombre', autocomplete: 'off' })),
-        el('div', { class: 'field' }, el('label', { for: id('dni'), text: 'DNI o pasaporte' }),
-          el('input', { id: id('dni'), type: 'text', maxlength: 20, value: a.dni || '', 'data-a': 'dni', autocomplete: 'off' }))));
-  }
-
-  function numerarPersonas() {
-    $$('[data-acompanantes] .booking__person-head').forEach((h, n) => { h.firstChild.textContent = `Persona ${n + 2}`; });
-    $('[data-agregar-persona]').hidden = vista.personas > 0 || $$('[data-acompanantes] .booking__person').length >= 5;
-  }
-
-  function pintarAcompanantes(lista) {
+  // Las personas que ya están cargadas en la reserva
+  function personasDeVista() {
     const v = vista;
-    const cont = $('[data-acompanantes]');
-    const cuantos = v.personas > 0 ? v.personas - 1 : lista.length;
-    $('[data-acomp-ayuda]').textContent = v.personas > 1
-      ? `Nombre y DNI de las ${plural(v.personas - 1, 'persona', 'personas')} que vienen con vos.`
-      : (v.personas === 1 ? 'La reserva es para una persona: no hace falta completar nada acá.' : 'Nombre y DNI de cada persona que viene con vos.');
-    cont.replaceChildren(...Array.from({ length: cuantos }, (_, n) => filaPersona(n, lista[n], v.personas === 0)));
-    numerarPersonas();
+    personas = [{ nombre: v.nombre || '', dni: v.dni || '', nacionalidad: v.nacionalidad || 'AR', tipoDoc: v.tipoDoc || '', verificado: v.verificado }];
+    if (tiene('acompanantes')) {
+      for (const a of v.acompanantes) personas.push({ ...a, nacionalidad: a.nacionalidad || 'AR', verificado: !!a.verificado });
+      const total = v.personas > 0 ? v.personas : personas.length;
+      while (personas.length < total) personas.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
+      personas.length = Math.max(1, Math.min(personas.length, total));
+    }
   }
+
+  // --- Paso 1: el documento de cada persona
+
+  function opcionesPais() {
+    const ops = PAISES.map((p) => el('option', { value: p.iso, text: `${p.bandera} ${p.nombre}` }));
+    ops.splice(PRIMEROS, 0, el('option', { disabled: true, text: '──────────' }));
+    return ops;
+  }
+
+  function filaPersona(p, n) {
+    const id = (c) => `b-p${n}-${c}`;
+    const nac = el('select', { id: id('nac'), 'data-p': 'nacionalidad' }, opcionesPais());
+    nac.value = p.nacionalidad || 'AR';
+    const tipo = el('select', { id: id('tipo'), 'data-p': 'tipoDoc' },
+      el('option', { value: 'pasaporte', text: 'Pasaporte' }), el('option', { value: 'cedula', text: 'Documento de su país' }));
+    tipo.value = p.tipoDoc === 'cedula' ? 'cedula' : 'pasaporte';
+    const quitable = vista.personas === 0 && n > 0;
+    const fila = el('div', { class: 'booking__person' },
+      el('div', { class: 'booking__person-head' }, n === 0 ? 'Persona 1 (vos)' : `Persona ${n + 1}`,
+        quitable ? el('button', { type: 'button', class: 'booking__remove', text: 'Quitar', onclick: () => { leerPersonas(); personas.splice(n, 1); pintarPersonas(); } }) : null),
+      el('div', { class: 'form__row' },
+        el('div', { class: 'field' }, el('label', { for: id('nac'), text: 'Nacionalidad' }), nac),
+        el('div', { class: 'field', 'data-ar': '' }, el('label', { for: id('dni'), text: 'DNI' }),
+          el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30.123.456', value: esAR(p) ? p.dni : '', 'data-p': 'dniAR' })),
+        el('div', { class: 'field', 'data-ext': '' }, el('label', { for: id('tipo'), text: 'Documento' }), tipo)),
+      el('div', { class: 'form__row', 'data-ext': '' },
+        el('div', { class: 'field' }, el('label', { for: id('doc'), text: 'Número' }),
+          el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', class: 'booking__upper', value: esAR(p) ? '' : p.dni, 'data-p': 'dniExt' })),
+        el('div', { class: 'field' }, el('label', { for: id('nombre'), text: 'Nombre y apellido' }),
+          el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: esAR(p) ? '' : p.nombre, 'data-p': 'nombre' }))));
+    const ver = () => {
+      const ar = nac.value === 'AR';
+      $$('[data-ar]', fila).forEach((x) => { x.hidden = !ar; });
+      $$('[data-ext]', fila).forEach((x) => { x.hidden = ar; });
+    };
+    nac.addEventListener('change', ver);
+    ver();
+    return fila;
+  }
+
+  function pintarPersonas() {
+    const v = vista;
+    $('[data-personas-ayuda]').textContent = v.padron
+      ? 'Poné el DNI de cada persona y el nombre lo completamos nosotros. Si alguien es de otro país, elegí su nacionalidad.'
+      : 'Poné el documento de cada persona. Si alguien es de otro país, elegí su nacionalidad.';
+    $('[data-personas]').replaceChildren(...personas.map(filaPersona));
+    $('[data-agregar-persona]').hidden = !tiene('acompanantes') || v.personas > 0 || personas.length >= 6;
+  }
+
+  // Lee lo que escribieron en las filas del paso 1
+  function leerPersonas() {
+    $$('[data-personas] .booking__person').forEach((fila, n) => {
+      const p = personas[n];
+      const nac = $('[data-p="nacionalidad"]', fila).value;
+      const dni = nac === 'AR' ? soloNumeros($('[data-p="dniAR"]', fila).value) : $('[data-p="dniExt"]', fila).value.trim().toUpperCase();
+      if (nac !== p.nacionalidad || dni !== p.dni) p.verificado = false;
+      if (nac === 'AR' && (p.nacionalidad !== 'AR' || dni !== p.dni)) p.nombre = '';
+      p.nacionalidad = nac;
+      p.dni = dni;
+      p.tipoDoc = nac === 'AR' ? 'dni' : $('[data-p="tipoDoc"]', fila).value;
+      if (nac !== 'AR') p.nombre = $('[data-p="nombre"]', fila).value.trim();
+    });
+  }
+
   $('[data-agregar-persona]').addEventListener('click', () => {
-    const cont = $('[data-acompanantes]');
-    cont.append(filaPersona(cont.children.length, {}, true));
-    numerarPersonas();
-    $('input', cont.lastElementChild).focus();
+    leerPersonas();
+    personas.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
+    pintarPersonas();
+    $('[data-personas] .booking__person:last-child [data-p="dniAR"]').focus();
   });
+
+  $('[data-continuar]').addEventListener('click', async () => {
+    leerPersonas();
+    const error = $('[data-error-personas]');
+    error.hidden = true;
+    const mal = (msg) => { error.textContent = msg; error.hidden = false; };
+    for (const [n, p] of personas.entries()) {
+      if (esAR(p) && !dniValido(p.dni)) return mal(`Revisá el DNI de ${quien(n)}.`);
+      if (!esAR(p) && !/^[A-Z0-9][A-Z0-9 .-]{4,18}[A-Z0-9]$/.test(p.dni)) return mal(`Revisá el número de documento de ${quien(n)}.`);
+      if (!esAR(p) && !p.nombre) return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
+      if (personas.slice(0, n).some((o) => o.dni === p.dni && o.nacionalidad === p.nacionalidad)) return mal(`El documento de ${quien(n)} está repetido.`);
+    }
+    // Se buscan los nombres de los argentinos que falten
+    const buscar = personas.filter((p) => esAR(p) && !p.verificado);
+    let disponible = vista.padron;
+    if (buscar.length && disponible) {
+      const boton = $('[data-continuar]');
+      boton.disabled = true;
+      boton.textContent = 'Buscando los nombres…';
+      try {
+        const r = await pedir('POST', '/padron', { dnis: buscar.map((p) => p.dni) });
+        disponible = r.disponible;
+        r.resultados.forEach((x, i) => {
+          if (x.encontrado) { buscar[i].nombre = x.nombre; buscar[i].verificado = true; }
+        });
+      } catch (err) {
+        if (err.status === 429) { boton.disabled = false; boton.textContent = 'Continuar'; return mal(err.message); }
+        disponible = false;
+      }
+      boton.disabled = false;
+      boton.textContent = 'Continuar';
+    }
+    pintarConfirmar(disponible);
+    etapa('confirmar');
+  });
+
+  // --- Paso 2: confirmar los nombres
+
+  function pintarConfirmar(disponible) {
+    const faltan = personas.filter((p) => !p.verificado && esAR(p)).length;
+    let ayuda = 'Revisá que los nombres y los documentos sean correctos.';
+    if (faltan) ayuda = 'Revisá los nombres. Si falta alguno, escribilo.';
+    $('[data-confirmar-ayuda]').textContent = ayuda;
+    $('[data-error-confirmar]').hidden = true;
+    $('[data-confirmar]').replaceChildren(...personas.map((p, n) => {
+      if (p.verificado || !esAR(p)) {
+        return el('li', {}, el('strong', { text: p.nombre }), el('span', { text: documento(p) }));
+      }
+      const aviso = vista.padron && disponible
+        ? `No encontramos el nombre del ${documento(p)}. Si el DNI está bien, escribí su nombre y apellido:`
+        : `${documento(p)}. Nombre y apellido:`;
+      return el('li', {},
+        el('label', { for: `b-c${n}`, text: aviso }),
+        el('input', { id: `b-c${n}`, type: 'text', maxlength: 80, autocomplete: 'off', value: p.nombre, 'data-c': n, class: 'booking__name' }));
+    }));
+  }
+
+  $('[data-corregir]').addEventListener('click', () => { pintarPersonas(); etapa('personas'); });
+
+  $('[data-correcto]').addEventListener('click', () => {
+    const error = $('[data-error-confirmar]');
+    for (const input of $$('[data-confirmar] [data-c]')) {
+      const n = Number(input.dataset.c);
+      personas[n].nombre = input.value.trim();
+      if (!personas[n].nombre) {
+        error.textContent = `Escribí el nombre y apellido de ${quien(n)}.`;
+        error.hidden = false;
+        input.focus();
+        return;
+      }
+    }
+    pintarResumenPersonas();
+    etapa('resto');
+  });
+
+  // --- Paso 3: el resto. Arriba, quiénes vienen
+
+  function pintarResumenPersonas() {
+    $('[data-resumen-personas]').replaceChildren(...personas.map((p) => el('li', {},
+      el('strong', { text: p.nombre }), el('span', { text: documento(p) }))));
+  }
+
+  $('[data-cambiar-personas]').addEventListener('click', () => { pintarPersonas(); etapa('personas'); });
 
   // Seña: datos para transferir, cada uno con su botón de copiar
   function pintarPago() {
@@ -335,25 +493,27 @@
     const f = form.elements;
     const error = $('[data-error]');
     error.hidden = true;
+    const [titular, ...acomp] = personas;
     const cuerpo = {
-      nombre: f.nombre.value,
-      dni: f.dni.value,
+      nombre: titular.nombre,
+      dni: titular.dni,
+      nacionalidad: titular.nacionalidad,
+      tipoDoc: titular.tipoDoc,
       telefono: f.telefono.value,
       email: f.email.value,
       patente: f.patente.value,
       horaLlegada: f.horaLlegada.value,
       comentarios: f.comentarios.value,
       aceptaNormas: tiene('normas') ? f.aceptaNormas.checked : false,
-      acompanantes: tiene('acompanantes') ? $$('[data-acompanantes] .booking__person').map((p) => ({
-        nombre: $('[data-a="nombre"]', p).value,
-        dni: $('[data-a="dni"]', p).value,
-      })) : [],
+      acompanantes: tiene('acompanantes') ? acomp.map((p) => ({ nombre: p.nombre, dni: p.dni, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc })) : [],
     };
     const boton = $('[data-enviar]');
     boton.disabled = true;
     boton.textContent = 'Enviando…';
     try {
       vista = await pedir('POST', '', cuerpo);
+      personasDeVista();
+      pintarResumenPersonas();
       pintar();
       // Que se vea el cartel de "Listo" (queda arriba del formulario)
       const aviso = $('[data-aviso]');
@@ -372,7 +532,7 @@
     problema('Este link no es válido. Revisá que esté completo o escribinos y te mandamos uno nuevo.');
   } else {
     pedir('GET', '')
-      .then((v) => { vista = v; pintar(); })
+      .then((v) => { vista = v; pintar({ inicial: true }); })
       .catch((err) => problema(err.message));
   }
 })();

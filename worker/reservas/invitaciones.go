@@ -125,10 +125,14 @@ type Invitacion struct {
 // Tiene dice si el link muestra esa parte.
 func (i Invitacion) Tiene(seccion string) bool { return slices.Contains(i.Secciones, seccion) }
 
-// Acompanante es una persona que viene con el titular.
+// Acompanante es una persona que viene con el titular. Para argentinos el
+// documento es el DNI (solo números) y el nombre sale del padrón de ARCA.
 type Acompanante struct {
-	Nombre string `json:"nombre"`
-	DNI    string `json:"dni"`
+	Nombre       string `json:"nombre"`
+	DNI          string `json:"dni"`
+	Nacionalidad string `json:"nacionalidad,omitempty"`
+	TipoDoc      string `json:"tipoDoc,omitempty"`
+	Verificado   string `json:"verificado,omitempty"`
 }
 
 // Archivos guarda los comprobantes (en producción, un bucket de R2).
@@ -253,7 +257,8 @@ func (d DB) GuardarComprobante(ctx context.Context, id int64, clave, tipo string
 
 // Acompanantes devuelve las personas que vienen con el titular.
 func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, error) {
-	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni FROM acompanantes WHERE reserva_id = ? ORDER BY orden`, reservaID)
+	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni, nacionalidad, tipo_doc, verificado FROM acompanantes
+		WHERE reserva_id = ? ORDER BY orden`, reservaID)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +266,7 @@ func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, e
 	out := []Acompanante{}
 	for rows.Next() {
 		var a Acompanante
-		if err := rows.Scan(&a.Nombre, &a.DNI); err != nil {
+		if err := rows.Scan(&a.Nombre, &a.DNI, &a.Nacionalidad, &a.TipoDoc, &a.Verificado); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -275,8 +280,9 @@ func (d DB) GuardarAcompanantes(ctx context.Context, reservaID int64, lista []Ac
 		return err
 	}
 	for n, a := range lista {
-		if _, err := d.SQL.ExecContext(ctx, `INSERT INTO acompanantes (reserva_id, orden, nombre, dni) VALUES (?, ?, ?, ?)`,
-			reservaID, n+1, a.Nombre, a.DNI); err != nil {
+		if _, err := d.SQL.ExecContext(ctx, `INSERT INTO acompanantes (reserva_id, orden, nombre, dni, nacionalidad,
+			tipo_doc, verificado) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			reservaID, n+1, a.Nombre, a.DNI, a.Nacionalidad, a.TipoDoc, a.Verificado); err != nil {
 			return err
 		}
 	}
@@ -535,6 +541,10 @@ type VistaInvitacion struct {
 	Email           string        `json:"email"`
 	Telefono        string        `json:"telefono"`
 	DNI             string        `json:"dni"`
+	Nacionalidad    string        `json:"nacionalidad"`
+	TipoDoc         string        `json:"tipoDoc"`
+	Verificado      bool          `json:"verificado"` // el nombre salió del padrón
+	Padron          bool          `json:"padron"`     // se puede buscar el nombre por DNI
 	Patente         string        `json:"patente"`
 	Llegada         string        `json:"llegada"`
 	Salida          string        `json:"salida"`
@@ -571,6 +581,8 @@ type DatosPago struct {
 type RespuestaHuesped struct {
 	Nombre       string        `json:"nombre"`
 	DNI          string        `json:"dni"`
+	Nacionalidad string        `json:"nacionalidad"`
+	TipoDoc      string        `json:"tipoDoc"`
 	Telefono     string        `json:"telefono"`
 	Email        string        `json:"email"`
 	Patente      string        `json:"patente"`
@@ -582,9 +594,9 @@ type RespuestaHuesped struct {
 
 var dniRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 .-]{4,18}[A-Za-z0-9]$`)
 
+// limpiar revisa los datos de contacto y cuántas personas vienen. Los
+// documentos y los nombres se revisan después, con el padrón (completarPersonas).
 func (in *RespuestaHuesped) limpiar(inv Invitacion, res Reserva) string {
-	in.Nombre = strings.TrimSpace(in.Nombre)
-	in.DNI = strings.TrimSpace(in.DNI)
 	in.Telefono = strings.TrimSpace(in.Telefono)
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	in.Patente = strings.ToUpper(strings.TrimSpace(in.Patente))
@@ -597,10 +609,6 @@ func (in *RespuestaHuesped) limpiar(inv Invitacion, res Reserva) string {
 		}
 	}
 	switch {
-	case in.Nombre == "" || utf8.RuneCountInString(in.Nombre) > 80:
-		return "Escribí tu nombre y apellido."
-	case !dniRe.MatchString(in.DNI):
-		return "Revisá tu DNI o pasaporte."
 	case digitosTel < 8 || utf8.RuneCountInString(in.Telefono) > 40:
 		return "Revisá tu teléfono: poné el código de área."
 	case !emailRe.MatchString(in.Email) || utf8.RuneCountInString(in.Email) > 120:
@@ -625,18 +633,24 @@ func (in *RespuestaHuesped) limpiar(inv Invitacion, res Reserva) string {
 	if len(in.Acompanantes) != esperados {
 		return fmt.Sprintf("Completá los datos de las %d personas que vienen con vos.", max(esperados, 0))
 	}
-	for n := range in.Acompanantes {
-		a := &in.Acompanantes[n]
-		a.Nombre = strings.TrimSpace(a.Nombre)
-		a.DNI = strings.TrimSpace(a.DNI)
-		if a.Nombre == "" || utf8.RuneCountInString(a.Nombre) > 80 {
-			return fmt.Sprintf("Escribí el nombre y apellido de la persona %d.", n+2)
-		}
-		if !dniRe.MatchString(a.DNI) {
-			return fmt.Sprintf("Revisá el DNI de %s.", a.Nombre)
-		}
-	}
 	return ""
+}
+
+// personas: el titular primero y después quienes vienen con él.
+func (in *RespuestaHuesped) personas() []*Acompanante {
+	titular := &Acompanante{Nombre: in.Nombre, DNI: in.DNI, Nacionalidad: in.Nacionalidad, TipoDoc: in.TipoDoc}
+	ps := []*Acompanante{titular}
+	for n := range in.Acompanantes {
+		ps = append(ps, &in.Acompanantes[n])
+	}
+	return ps
+}
+
+func quienEnElLink(n int) string {
+	if n == 0 {
+		return "la persona 1 (vos)"
+	}
+	return fmt.Sprintf("la persona %d", n+1)
 }
 
 // invitacionPublica atiende /api/invitacion/{token}: GET para ver, POST para completar.
@@ -684,9 +698,17 @@ func (s *Server) invitacionPublica(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiError{msg})
 		return
 	}
+	// El nombre de cada argentino sale del padrón de ARCA
+	ps := in.personas()
+	if msg := s.completarPersonas(ctx, cfg, db, ps, quienEnElLink); msg != "" {
+		writeJSON(w, http.StatusBadRequest, apiError{msg})
+		return
+	}
+	titular := ps[0]
 
 	now := s.now()
-	h := Huesped{Nombre: in.Nombre, Email: in.Email, Telefono: in.Telefono, DNI: in.DNI, Patente: in.Patente}
+	h := Huesped{Nombre: titular.Nombre, Email: in.Email, Telefono: in.Telefono, DNI: titular.DNI, Patente: in.Patente,
+		Nacionalidad: titular.Nacionalidad, TipoDoc: titular.TipoDoc, Verificado: titular.Verificado}
 	if res.Huesped != nil {
 		h.ID = res.HuespedID
 		h.Notas = res.Huesped.Notas
@@ -901,7 +923,9 @@ func (s *Server) responderVista(w http.ResponseWriter, ctx context.Context, db D
 	}
 	if h := res.Huesped; h != nil {
 		v.Nombre, v.Email, v.Telefono, v.DNI, v.Patente = h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente
+		v.Nacionalidad, v.TipoDoc, v.Verificado = h.Nacionalidad, h.TipoDoc, h.Verificado != ""
 	}
+	v.Padron = s.Config().PadronActivo()
 	if inv.Tiene(SeccionPago) {
 		v.Pago = &DatosPago{Alias: a.PagoAlias, CBU: a.PagoCBU, Titular: a.PagoTitular, Banco: a.PagoBanco}
 	}
@@ -963,9 +987,9 @@ func extension(tipo string) string {
 // pasosInvitacion dice qué tiene que hacer el huésped, según lo que pide el link.
 func pasosInvitacion(inv Invitacion, a Ajustes) []string {
 	var pasos []string
-	datos := "Completá tus datos: nombre, DNI, teléfono y mail"
+	datos := "Poné tu DNI, teléfono y mail"
 	if inv.Tiene(SeccionAcompanantes) {
-		datos += ", y el nombre y DNI de cada persona que viene con vos"
+		datos = "Poné tu DNI y el de cada persona que viene con vos (el nombre lo completamos solos), tu teléfono y tu mail"
 	}
 	pasos = append(pasos, datos+".")
 	if inv.Tiene(SeccionPago) {
@@ -1081,7 +1105,7 @@ func bloquesDatos(r Reserva, inv Invitacion, acomp []Acompanante) []BloqueMail {
 	if r.Huesped != nil {
 		h = *r.Huesped
 	}
-	datos := []string{"Nombre: " + h.Nombre, "DNI o pasaporte: " + h.DNI, "Teléfono: " + h.Telefono, "Mail: " + h.Email}
+	datos := []string{"Nombre: " + h.Nombre, "Documento: " + documentoTexto(h.Nacionalidad, h.TipoDoc, h.DNI), "Teléfono: " + h.Telefono, "Mail: " + h.Email}
 	if h.Patente != "" {
 		datos = append(datos, "Patente: "+h.Patente)
 	}
@@ -1092,7 +1116,7 @@ func bloquesDatos(r Reserva, inv Invitacion, acomp []Acompanante) []BloqueMail {
 	if len(acomp) > 0 {
 		l := make([]string, len(acomp))
 		for n, a := range acomp {
-			l[n] = fmt.Sprintf("%s, DNI %s", a.Nombre, a.DNI)
+			l[n] = a.texto()
 		}
 		bloques = append(bloques, BloqueMail{Titulo: "Quiénes vienen con vos", Lineas: l})
 	}
@@ -1161,7 +1185,7 @@ func mailDatosAlDueno(r Reserva, inv Invitacion, acomp []Acompanante, primera, c
 	}
 	m.Filas = []FilaMail{
 		{Etiqueta: "Estadía", Valor: fmt.Sprintf("%s al %s", fechaCorta(r.Llegada), fechaCorta(r.Salida))},
-		{Etiqueta: "DNI", Valor: h.DNI},
+		{Etiqueta: "Documento", Valor: documentoTexto(h.Nacionalidad, h.TipoDoc, h.DNI)},
 		{Etiqueta: "Teléfono", Valor: h.Telefono},
 		{Etiqueta: "Mail", Valor: h.Email},
 	}
@@ -1174,7 +1198,7 @@ func mailDatosAlDueno(r Reserva, inv Invitacion, acomp []Acompanante, primera, c
 	if len(acomp) > 0 {
 		l := make([]string, len(acomp))
 		for n, a := range acomp {
-			l[n] = fmt.Sprintf("%s, DNI %s", a.Nombre, a.DNI)
+			l[n] = a.texto()
 		}
 		m.Bloques = append(m.Bloques, BloqueMail{Titulo: "Acompañantes", Lineas: l})
 	}

@@ -12,3 +12,8 @@ EXPORT_TOKEN=token-local-de-prueba-123456
 AIRBNB_ICAL_URL=
 # En local, los links de los mails apuntan acá
 SITE_URL=http://localhost:8787
+# Padrón de ARCA para el nombre por DNI (opcional en local; ver README)
+ARCA_CUIT=
+ARCA_CERT=
+ARCA_KEY=
+# ARCA_ENTORNO=homologacion para usar los servidores de prueba de ARCA

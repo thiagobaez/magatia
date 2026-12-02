@@ -177,6 +177,8 @@ func (s *Server) crearReserva(w http.ResponseWriter, r *http.Request, cfg Config
 	if !s.sinChoques(w, ctx, cfg, db, res, in.Forzar) {
 		return
 	}
+	// Con DNI argentino, el nombre es el del padrón de ARCA
+	s.padronAlHuesped(ctx, cfg, db, res.Huesped, nil)
 
 	now := s.now()
 	if err := db.CrearReserva(ctx, &res, now); err != nil {
@@ -233,6 +235,11 @@ func (s *Server) editarReserva(w http.ResponseWriter, r *http.Request, cfg Confi
 	// (por ejemplo, para corregir el nombre); sin ID se crea una nueva.
 	if !s.sinChoques(w, ctx, cfg, db, res, in.Forzar) {
 		return
+	}
+	if res.Huesped != nil && antes.Huesped != nil && res.Huesped.ID == antes.Huesped.ID {
+		s.padronAlHuesped(ctx, cfg, db, res.Huesped, antes.Huesped)
+	} else {
+		s.padronAlHuesped(ctx, cfg, db, res.Huesped, nil)
 	}
 	if err := db.ActualizarReserva(ctx, &res, s.now()); err != nil {
 		errorDB(w, "editar reserva", err)
@@ -509,7 +516,7 @@ func (s *Server) verHuesped(w http.ResponseWriter, r *http.Request, _ Config, db
 	writeJSON(w, http.StatusOK, map[string]any{"reservas": res})
 }
 
-func (s *Server) editarHuesped(w http.ResponseWriter, r *http.Request, _ Config, db DB) {
+func (s *Server) editarHuesped(w http.ResponseWriter, r *http.Request, cfg Config, db DB) {
 	id, ok := idDe(w, r)
 	if !ok {
 		return
@@ -523,6 +530,7 @@ func (s *Server) editarHuesped(w http.ResponseWriter, r *http.Request, _ Config,
 		writeJSON(w, http.StatusBadRequest, apiError{msg})
 		return
 	}
+	s.padronAlHuesped(r.Context(), cfg, db, &h, nil)
 	if err := db.GuardarHuesped(r.Context(), &h, s.now()); err != nil {
 		errorDB(w, "editar huésped", err)
 		return

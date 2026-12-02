@@ -260,6 +260,11 @@
         </div>
       </details>
 
+      <details class="card ajuste ajuste--card" data-card-arca>
+        <summary>Nombres desde el DNI (AFIP)</summary>
+        <p class="muted small" data-arca-estado>Cargando…</p>
+      </details>
+
       <details class="card ajuste ajuste--card">
         <summary>Usar como app en el celular</summary>
         <p class="muted small">En el celular, abrí este panel y elegí "Agregar a la pantalla de inicio" (en iPhone, desde el botón Compartir de Safari). Queda con el ícono de Magatia.</p>
@@ -337,7 +342,8 @@
               <div class="fila fila--2" style="margin-top:12px">
                 <div class="campo">
                   <label for="r-dni">DNI</label>
-                  <input id="r-dni" name="dni" type="text" maxlength="20" autocomplete="off">
+                  <input id="r-dni" name="dni" type="text" maxlength="20" autocomplete="off" data-dni-padron="r">
+                  <p class="ayuda" data-dni-ayuda="r" hidden></p>
                 </div>
                 <div class="campo">
                   <label for="r-patente">Patente <span class="opcional">(cochera)</span></label>
@@ -543,6 +549,26 @@
     </form>
   </dialog>
 
+  <!-- Quiénes vienen: el documento de cada persona (el nombre de los argentinos sale de AFIP) -->
+  <dialog class="hoja hoja--chica" data-dialogo-personas aria-labelledby="dpe-titulo">
+    <form method="dialog" data-form-personas novalidate>
+      <div class="hoja__head">
+        <h2 id="dpe-titulo">Quiénes vienen</h2>
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <div class="hoja__body">
+        <p class="small muted" data-pe-ayuda></p>
+        <div data-pe-lista></div>
+        <button class="btn-texto" type="button" data-pe-agregar>Agregar otra persona</button>
+        <p class="aviso aviso--error" role="alert" data-pe-error hidden></p>
+      </div>
+      <div class="hoja__foot">
+        <button class="btn btn--line" type="button" data-cerrar>Volver</button>
+        <button class="btn btn--gold" type="submit" data-pe-guardar>Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Reserva de Airbnb -->
   <dialog class="hoja" data-dialogo-airbnb aria-labelledby="da-titulo">
     <form method="dialog" data-form-airbnb>
@@ -598,7 +624,7 @@
         <div class="fila fila--2">
           <div class="campo"><label for="h-email">Mail</label><input id="h-email" name="email" type="email" maxlength="120"></div>
           <div class="campo"><label for="h-tel">Teléfono</label><input id="h-tel" name="telefono" type="tel" maxlength="40"></div>
-          <div class="campo"><label for="h-dni">DNI</label><input id="h-dni" name="dni" type="text" maxlength="20"></div>
+          <div class="campo"><label for="h-dni">DNI</label><input id="h-dni" name="dni" type="text" maxlength="20" data-dni-padron="h"><p class="ayuda" data-dni-ayuda="h" hidden></p></div>
           <div class="campo"><label for="h-patente">Patente</label><input id="h-patente" name="patente" type="text" maxlength="20" style="text-transform:uppercase"></div>
         </div>
         <div class="campo"><label for="h-notas">Notas</label><textarea id="h-notas" name="notas" maxlength="1000" rows="3"></textarea></div>

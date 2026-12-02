@@ -3,6 +3,7 @@ module github.com/thiagobaez/magatia/worker
 go 1.27.4
 
 require (
+	github.com/smallstep/pkcs7 v0.2.3
 	github.com/syumai/workers-go v0.36.0
 	modernc.org/sqlite v1.64.0
 )

@@ -84,7 +84,8 @@ El mismo Worker junta las reservas de **Airbnb** con las **directas** (las que l
   - **Pagos:** cada pago con su forma (efectivo, transferencia, Mercado Pago) y su comprobante, el que subió el huésped o una foto que se carga desde el panel. Al registrar la seña se puede confirmar la reserva en el mismo paso.
   - Reservas de Airbnb con botón **Ver en Airbnb** y el final del teléfono. Airbnb no comparte el nombre del huésped: se le puede cargar nombre, personas, teléfono y una nota, que se ven en el calendario y en el resumen del día.
   - Los teléfonos se cargan con país (banderita y código, Argentina por defecto).
-  - **Link para el huésped:** desde cada reserva se arma un link (`reserva.html#código`) para que el huésped complete sus datos y DNI, los de sus acompañantes, vea cómo pagar la seña, suba el comprobante y acepte las normas. Se elige qué pide cada link, si al completarlo la reserva se confirma sola y si se manda por mail o WhatsApp. Los comprobantes quedan en R2 (bucket `magatia-archivos`).
+  - **Quiénes vienen:** desde la reserva se cargan el DNI y la nacionalidad de todas las personas. Con un DNI argentino el nombre se completa solo con el del padrón de ARCA (también en la reserva y en la ficha), y queda marcado "según AFIP". Si ARCA no lo encuentra o no responde, el nombre se escribe a mano.
+  - **Link para el huésped:** desde cada reserva se arma un link (`reserva.html#código`). El huésped pone el DNI y la nacionalidad de cada persona; para los argentinos el nombre se busca en el padrón de ARCA y lo confirma antes de seguir (los de otro país ponen pasaporte o documento y el nombre). Después completa teléfono y mail, ve cómo pagar la seña, sube el comprobante y acepta las normas. Se elige qué pide cada link, si al completarlo la reserva se confirma sola y si se manda por mail o WhatsApp. Los comprobantes quedan en R2 (bucket `magatia-archivos`).
   - Las consultas del formulario quedan guardadas: con **Confirmar reserva** se agendan con los datos ya cargados. El mail de cada consulta trae un link directo.
   - Botones de WhatsApp con el mensaje armado (confirmación, recordatorio, saldo).
   - Números por mes (ocupación, noches, ingresos, cobrado), exportar a Excel e historial de cambios.
@@ -109,6 +110,29 @@ npx wrangler deploy
 ```
 
 Después, en el panel: completá los horarios en **Ajustes** y copiá el link para Airbnb (Calendario, Disponibilidad, Conectar calendarios, Importar calendario).
+
+**Nombres desde el DNI (padrón de ARCA)**
+
+El Worker consulta el servicio *Consulta a Padrón Alcance 13* (`ws_sr_padron_a13`) con un certificado digital de una CUIT. Hasta que esté configurado, los nombres se escriben a mano. Se hace una sola vez, con la clave fiscal nivel 3 de esa CUIT:
+
+1. En tu compu, creá la clave y el pedido de certificado (cambiá `XXXXXXXXXXX` por la CUIT, sin guiones):
+   ```bash
+   openssl genrsa -out arca.key 2048
+   openssl req -new -key arca.key -subj "/C=AR/O=Magatia/CN=magatia-panel/serialNumber=CUIT XXXXXXXXXXX" -out arca.csr
+   ```
+2. En [arca.gob.ar](https://www.arca.gob.ar) con clave fiscal: **Administración de Certificados Digitales** (si no aparece, adherilo en *Administrador de Relaciones de Clave Fiscal*, *Adherir servicio*). Agregá un alias (`magatia-panel`), subí `arca.csr` y descargá el certificado: guardalo como `arca.crt`.
+3. En **Administrador de Relaciones de Clave Fiscal**, *Nueva relación*: buscá el servicio *Consulta a Padrón Alcance 13* (`ws_sr_padron_a13`) y como representante elegí el alias `magatia-panel`.
+4. Cargá los secretos (la CUIT también es un secreto: el repositorio es público):
+   ```bash
+   cd worker
+   npx wrangler secret put ARCA_CUIT              # la CUIT, sin guiones
+   npx wrangler secret put ARCA_CERT < arca.crt
+   npx wrangler secret put ARCA_KEY < arca.key
+   ```
+5. Guardá `arca.key` en un lugar seguro, fuera del repositorio (no lo subas nunca), y borrá `arca.csr`.
+6. En el panel: **Más, Ajustes, Nombres desde el DNI (AFIP)** tiene que decir que funciona.
+
+El certificado vence a los 2 años: se renueva repitiendo los pasos 2 y 4 con el mismo `arca.key`.
 
 **Probar en tu computadora:** `npx wrangler d1 migrations apply magatia-reservas --local` una vez, y después `npm run dev`. El panel queda en http://localhost:8787/api/admin/ con la contraseña de `.dev.vars`.
 

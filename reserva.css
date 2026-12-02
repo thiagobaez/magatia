@@ -204,3 +204,48 @@
 @media (max-width: 480px) {
   .booking__dates { grid-template-columns: 1fr; }
 }
+
+/* Personas: el documento de cada una y la lista para confirmar */
+.booking [hidden] { display: none !important; }
+.booking__person .form__row + .form__row { margin-top: 12px; }
+.booking__people { margin: 0; padding: 0; list-style: none; counter-reset: persona; }
+.booking__people li {
+  counter-increment: persona;
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 14px 0 14px 44px;
+  border-top: 1px solid var(--linea);
+}
+.booking__people li:first-child { border-top: 0; padding-top: 2px; }
+.booking__people li::before {
+  content: counter(persona);
+  position: absolute;
+  left: 0;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--cal);
+  font-weight: 600;
+  font-size: .9rem;
+}
+.booking__people li:first-child::before { top: 0; }
+.booking__people strong { font-size: 1.1rem; }
+.booking__people span { color: var(--tinta-suave); font-size: .95rem; }
+.booking__people label { font-size: .95rem; color: var(--tinta-suave); }
+.booking__name {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7em 0.9em;
+  border: 1.5px solid var(--linea);
+  border-radius: var(--radius);
+  background: #fff;
+  font: inherit;
+}
+.booking__name:focus { outline: none; border-color: var(--carbon); box-shadow: 0 0 0 3px rgba(215, 173, 94, .45); }
+.booking__submit .btn--outline { width: 100%; }
+.booking__people--resumen li { padding-left: 0; }
+.booking__people--resumen li::before { content: none; }

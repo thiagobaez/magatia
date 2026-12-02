@@ -743,3 +743,16 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 @media (max-width: 700px) {
   body:has(.fab:not([hidden])) .pie { min-height: 88px; display: flex; align-items: center; padding-right: 200px; text-align: left; }
 }
+
+/* Quiénes vienen: una caja por persona */
+.persona { padding: 14px 0; border-top: 1px solid var(--linea); }
+.persona:first-child { border-top: 0; padding-top: 0; }
+.persona__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.persona__head b { font-size: 1.02rem; }
+.persona__quitar { margin: 0; }
+.persona__afip { margin: 0 0 4px; }
+.persona__afip .cargando { padding: 4px 0; }
+.persona .fila { margin-bottom: 0; }
+/* Marca de que el nombre salió del padrón de AFIP */
+.afip { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #e6f2ea; color: #1d5235; font-size: .74rem; font-weight: 700; vertical-align: 2px; }
+.persona__afip .afip { margin-left: 0; }

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=20261202a">
-  <link rel="stylesheet" href="reserva.css?v=20261202a">
+  <link rel="stylesheet" href="reserva.css?v=20261202b">
 </head>
 <body class="legal-page">
   <header class="site-header is-solid">
@@ -49,18 +49,44 @@
         <p class="booking__notice" role="status" data-aviso hidden></p>
 
         <form class="booking__form" data-form novalidate>
-          <section class="booking__step" data-paso="datos">
-            <h2><span class="booking__num" aria-hidden="true"></span>Tus datos</h2>
-            <div class="form__row">
-              <div class="field">
-                <label for="b-nombre">Nombre y apellido</label>
-                <input id="b-nombre" name="nombre" type="text" maxlength="80" autocomplete="name" required>
-              </div>
-              <div class="field">
-                <label for="b-dni">DNI o pasaporte</label>
-                <input id="b-dni" name="dni" type="text" maxlength="20" autocomplete="off" inputmode="text" required>
-              </div>
+          <!-- 1. El documento de cada persona -->
+          <div data-etapa="personas" hidden>
+            <section class="booking__step">
+              <h2>Quiénes vienen</h2>
+              <p class="booking__help" data-personas-ayuda></p>
+              <div data-personas></div>
+              <button class="booking__add" type="button" data-agregar-persona hidden>Agregar otra persona</button>
+            </section>
+            <div class="booking__submit">
+              <p class="booking__error" role="alert" data-error-personas hidden></p>
+              <button class="btn btn--gold" type="button" data-continuar>Continuar</button>
             </div>
+          </div>
+
+          <!-- 2. Confirmar los nombres -->
+          <div data-etapa="confirmar" hidden>
+            <section class="booking__step">
+              <h2>¿Están bien estos datos?</h2>
+              <p class="booking__help" data-confirmar-ayuda></p>
+              <ol class="booking__people" data-confirmar></ol>
+            </section>
+            <div class="booking__submit">
+              <p class="booking__error" role="alert" data-error-confirmar hidden></p>
+              <button class="btn btn--gold" type="button" data-correcto>Sí, están bien</button>
+              <button class="btn btn--outline" type="button" data-corregir>Corregir</button>
+            </div>
+          </div>
+
+          <!-- 3. Contacto, seña, comprobante y normas -->
+          <div data-etapa="resto" hidden>
+          <section class="booking__step">
+            <h2><span class="booking__num" aria-hidden="true"></span>Quiénes vienen</h2>
+            <ul class="booking__people booking__people--resumen" data-resumen-personas></ul>
+            <button class="booking__add" type="button" data-cambiar-personas>Corregir</button>
+          </section>
+
+          <section class="booking__step" data-paso="datos">
+            <h2><span class="booking__num" aria-hidden="true"></span>Tus datos de contacto</h2>
             <div class="form__row">
               <div class="field">
                 <label for="b-tel">Teléfono</label>
@@ -85,13 +111,6 @@
               <label for="b-comentarios">Comentarios <span class="field__optional">(opcional)</span></label>
               <textarea id="b-comentarios" name="comentarios" maxlength="1000" rows="3"></textarea>
             </div>
-          </section>
-
-          <section class="booking__step" data-paso="acompanantes" hidden>
-            <h2><span class="booking__num" aria-hidden="true"></span>Quiénes vienen con vos</h2>
-            <p class="booking__help" data-acomp-ayuda></p>
-            <div data-acompanantes></div>
-            <button class="booking__add" type="button" data-agregar-persona hidden>Agregar otra persona</button>
           </section>
 
           <section class="booking__step" data-paso="pago" hidden>
@@ -121,6 +140,7 @@
             <button class="btn btn--gold" type="submit" data-enviar>Enviar mis datos</button>
             <p class="booking__fine">Usamos tus datos solo para registrar tu estadía. Más info en la <a href="privacidad.html">política de privacidad</a>.</p>
           </div>
+          </div>
         </form>
       </div>
     </div>
@@ -129,6 +149,6 @@
   <footer class="site-footer site-footer--legal">
     <p class="copyright">© <span data-year>2026</span> MAGATIA. Desarrollado por <a href="https://baez.com.ar" target="_blank" rel="noopener">Thiago Baez</a>.</p>
   </footer>
-  <script src="reserva.js?v=20261202a"></script>
+  <script src="reserva.js?v=20261202b"></script>
 </body>
 </html>

@@ -40,6 +40,16 @@ type Config struct {
 	MailFromName   string   // MAIL_FROM_NAME
 	SiteURL        string   // SITE_URL: para los links de los mails
 	AdminHost      string   // ADMIN_HOST: dominio propio del panel (panel.magatia.com.ar)
+	// Padrón de ARCA para sacar el nombre del DNI (ver arca.go)
+	ArcaCUIT         string // ARCA_CUIT: CUIT dueña del certificado
+	ArcaCert         string // secreto ARCA_CERT: certificado (PEM)
+	ArcaKey          string // secreto ARCA_KEY: clave privada (PEM)
+	ArcaHomologacion bool   // ARCA_ENTORNO=homologacion: servidores de prueba de ARCA
+}
+
+// PadronActivo dice si está todo lo necesario para consultar el padrón.
+func (c Config) PadronActivo() bool {
+	return c.ArcaCUIT != "" && c.ArcaCert != "" && c.ArcaKey != ""
 }
 
 // PanelURL es la dirección del panel, para los links de los mails.
@@ -57,16 +67,20 @@ func ConfigFromEnv(getenv func(string) string) Config {
 		site = sitioPorDefecto
 	}
 	return Config{
-		AirbnbICalURL:  strings.TrimSpace(getenv("AIRBNB_ICAL_URL")),
-		AdminPassword:  getenv("ADMIN_PASSWORD"),
-		ExportToken:    strings.TrimSpace(getenv("EXPORT_TOKEN")),
-		ResendAPIKey:   strings.TrimSpace(getenv("RESEND_API_KEY")),
-		AllowedOrigins: lista(getenv("ALLOWED_ORIGINS")),
-		MailTo:         lista(getenv("MAIL_TO")),
-		MailFrom:       strings.TrimSpace(getenv("MAIL_FROM")),
-		MailFromName:   strings.TrimSpace(getenv("MAIL_FROM_NAME")),
-		SiteURL:        site,
-		AdminHost:      strings.ToLower(strings.TrimSpace(getenv("ADMIN_HOST"))),
+		AirbnbICalURL:    strings.TrimSpace(getenv("AIRBNB_ICAL_URL")),
+		AdminPassword:    getenv("ADMIN_PASSWORD"),
+		ExportToken:      strings.TrimSpace(getenv("EXPORT_TOKEN")),
+		ResendAPIKey:     strings.TrimSpace(getenv("RESEND_API_KEY")),
+		AllowedOrigins:   lista(getenv("ALLOWED_ORIGINS")),
+		MailTo:           lista(getenv("MAIL_TO")),
+		MailFrom:         strings.TrimSpace(getenv("MAIL_FROM")),
+		MailFromName:     strings.TrimSpace(getenv("MAIL_FROM_NAME")),
+		SiteURL:          site,
+		AdminHost:        strings.ToLower(strings.TrimSpace(getenv("ADMIN_HOST"))),
+		ArcaCUIT:         strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(getenv("ARCA_CUIT"))),
+		ArcaCert:         strings.TrimSpace(getenv("ARCA_CERT")),
+		ArcaKey:          strings.TrimSpace(getenv("ARCA_KEY")),
+		ArcaHomologacion: strings.EqualFold(strings.TrimSpace(getenv("ARCA_ENTORNO")), "homologacion"),
 	}
 }
 
@@ -78,6 +92,7 @@ type Server struct {
 	HTTP      *http.Client
 	Now       func() time.Time // opcional, para las pruebas
 	ResendURL string           // opcional, para las pruebas
+	ArcaURL   string           // opcional, para las pruebas (ARCA de mentira)
 	// Archivos guarda los comprobantes que suben los huéspedes (R2)
 	Archivos func() (Archivos, error)
 
@@ -93,6 +108,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	// Link de reserva: la página del huésped (reserva.html) usa estas rutas
 	mux.HandleFunc("/api/invitacion/{token}", s.invitacionPublica)
 	mux.HandleFunc("/api/invitacion/{token}/comprobante", s.subirComprobante)
+	mux.HandleFunc("/api/invitacion/{token}/padron", s.padronPublico)
 
 	// Panel: la página y sus archivos
 	mux.HandleFunc("GET /api/admin", func(w http.ResponseWriter, r *http.Request) {
@@ -122,6 +138,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/reservas/{id}/invitacion", s.conSesion(s.crearInvitacion))
 	mux.HandleFunc("DELETE /api/admin/invitaciones/{id}", s.conSesion(s.anularInvitacion))
 	mux.HandleFunc("GET /api/admin/invitaciones/{id}/comprobante", s.conSesion(s.verComprobante))
+	mux.HandleFunc("PUT /api/admin/reservas/{id}/personas", s.conSesion(s.guardarPersonas))
+	mux.HandleFunc("POST /api/admin/padron", s.conSesion(s.padronPanel))
+	mux.HandleFunc("GET /api/admin/arca", s.conSesion(s.estadoARCA))
 	mux.HandleFunc("GET /api/admin/huespedes", s.conSesion(s.listarHuespedes))
 	mux.HandleFunc("GET /api/admin/huespedes/{id}", s.conSesion(s.verHuesped))
 	mux.HandleFunc("PUT /api/admin/huespedes/{id}", s.conSesion(s.editarHuesped))

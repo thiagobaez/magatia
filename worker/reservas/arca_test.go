@@ -1,0 +1,279 @@
+package reservas
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/pem"
+	"encoding/xml"
+	"html"
+	"io"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/smallstep/pkcs7"
+)
+
+// arcaFalso imita el WSAA y el padrón A13 de ARCA.
+type arcaFalso struct {
+	tickets   atomic.Int32
+	consultas atomic.Int32
+	caido     atomic.Bool
+}
+
+// Personas del padrón falso: DNI → claves → nombre
+var padronFalso = map[string][][3]string{
+	"30123456": {{"20301234569", "JUAN CARLOS", "PEREZ"}},
+	"28999111": {{"27289991114", "MARIA DE LOS ANGELES", "RUIZ"}},
+}
+
+func (a *arcaFalso) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	cuerpo, _ := io.ReadAll(r.Body)
+	w.Header().Set("Content-Type", "text/xml")
+	falla := func(texto string) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><soap:Fault>`+
+			`<faultcode>soap:Server</faultcode><faultstring>`+texto+`</faultstring></soap:Fault></soap:Body></soap:Envelope>`)
+	}
+	if a.caido.Load() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	switch r.URL.Path {
+	case "/wsaa":
+		var env struct {
+			CMS string `xml:"Body>loginCms>in0"`
+		}
+		if xml.Unmarshal(cuerpo, &env) != nil {
+			falla("pedido ilegible")
+			return
+		}
+		der, _ := base64.StdEncoding.DecodeString(env.CMS)
+		p7, err := pkcs7.Parse(der)
+		if err != nil || p7.Verify() != nil || !strings.Contains(string(p7.Content), "<service>ws_sr_padron_a13</service>") {
+			falla("cms.bad")
+			return
+		}
+		a.tickets.Add(1)
+		ta := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><loginTicketResponse version="1.0"><header>` +
+			`<expirationTime>2027-01-05T21:00:00.000-03:00</expirationTime></header>` +
+			`<credentials><token>TOKEN-FALSO</token><sign>SIGN-FALSO</sign></credentials></loginTicketResponse>`
+		_, _ = io.WriteString(w, `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body>`+
+			`<loginCmsResponse xmlns="http://wsaa.view.ua.seg.afip.gov"><loginCmsReturn>`+html.EscapeString(ta)+
+			`</loginCmsReturn></loginCmsResponse></soapenv:Body></soapenv:Envelope>`)
+	case "/padron":
+		a.consultas.Add(1)
+		var env struct {
+			Lista struct {
+				Token, Sign, CUIT string
+				Documento         string `xml:"documento"`
+			} `xml:"Body>getIdPersonaListByDocumento"`
+			Persona struct {
+				ID string `xml:"idPersona"`
+			} `xml:"Body>getPersona"`
+		}
+		_ = xml.Unmarshal(cuerpo, &env)
+		if !strings.Contains(string(cuerpo), "<token>TOKEN-FALSO</token>") || !strings.Contains(string(cuerpo), "<cuitRepresentada>27111111119</cuitRepresentada>") {
+			falla("token o cuit inválidos")
+			return
+		}
+		if d := env.Lista.Documento; d != "" {
+			claves, ok := padronFalso[d]
+			if !ok {
+				falla("No existe persona con ese Documento")
+				return
+			}
+			ids := ""
+			for _, c := range claves {
+				ids += "<idPersona>" + c[0] + "</idPersona>"
+			}
+			_, _ = io.WriteString(w, `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>`+
+				`<ns2:getIdPersonaListByDocumentoResponse xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><idPersonaListReturn>`+ids+
+				`<metadata><fechaHora>2027-01-05T09:00:00-03:00</fechaHora></metadata></idPersonaListReturn>`+
+				`</ns2:getIdPersonaListByDocumentoResponse></soap:Body></soap:Envelope>`)
+			return
+		}
+		for _, claves := range padronFalso {
+			for _, c := range claves {
+				if c[0] == env.Persona.ID {
+					_, _ = io.WriteString(w, `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>`+
+						`<ns2:getPersonaResponse xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><personaReturn><persona>`+
+						`<apellido>`+c[2]+`</apellido><estadoClave>ACTIVO</estadoClave><idPersona>`+c[0]+`</idPersona>`+
+						`<nombre>`+c[1]+`</nombre><tipoClave>CUIL</tipoClave></persona></personaReturn>`+
+						`</ns2:getPersonaResponse></soap:Body></soap:Envelope>`)
+					return
+				}
+			}
+		}
+		falla("No existe persona con ese Id")
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// conARCA configura el entorno con un certificado de prueba y el ARCA falso.
+func conARCA(t *testing.T, e *entorno) *arcaFalso {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "magatia", SerialNumber: "CUIT 27111111119"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &arcaFalso{}
+	srv := httptest.NewServer(a)
+	t.Cleanup(srv.Close)
+	e.srv.ArcaURL = srv.URL
+	e.env = map[string]string{
+		"ARCA_CUIT": "27-11111111-9",
+		"ARCA_CERT": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
+		"ARCA_KEY":  string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})),
+	}
+	return a
+}
+
+func TestNombrePropio(t *testing.T) {
+	for in, want := range map[string]string{
+		"MARIA DE LOS ANGELES RUIZ": "Maria de los Angeles Ruiz",
+		"JUAN  O'BRIEN":             "Juan O'Brien",
+		"ANA-LIA PEÑA":              "Ana-Lia Peña",
+	} {
+		if got := nombrePropio(in); got != want {
+			t.Errorf("nombrePropio(%q) = %q, quería %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{"30.123.456": "30123456", "7 654 321": "7654321", "AB123456": "", "123": "", "0030123456": "30123456"} {
+		if got := dniArgentino(in); got != want {
+			t.Errorf("dniArgentino(%q) = %q, quería %q", in, got, want)
+		}
+	}
+}
+
+func TestPadronEnElLink(t *testing.T) {
+	e := nuevoEntorno(t)
+	arca := conARCA(t, e)
+	e.ingresar()
+	var g respuestaGuardado
+	r := reservaDe("Juancito", "juan@example.com", "2027-02-27", "2027-03-02", "pendiente")
+	r["personas"] = 3
+	e.pedir("POST", "/api/admin/reservas", r, &g)
+	id := itoa(g.Reserva.ID)
+	var creada respuestaInvitacion
+	e.pedir("POST", "/api/admin/reservas/"+id+"/invitacion", map[string]any{"secciones": []string{"acompanantes"}, "alCompletar": "pendiente", "enviarPor": "link"}, &creada)
+	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
+
+	var v VistaInvitacion
+	e.pedir("GET", "/api/invitacion/"+token, nil, &v)
+	if !v.Padron {
+		t.Fatal("la página tiene que saber que se puede buscar por DNI")
+	}
+
+	// La página busca los nombres antes de mostrarlos
+	var p respuestaPadron
+	if code := e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"30.123.456", "99999999", "PAS123"}}, &p); code != 200 {
+		t.Fatalf("padrón: %d", code)
+	}
+	if !p.Disponible || len(p.Resultados) != 3 || p.Resultados[0].Nombre != "Juan Carlos Perez" || !p.Resultados[0].Encontrado ||
+		p.Resultados[1].Encontrado || p.Resultados[2].DNI != "" {
+		t.Fatalf("resultados: %+v", p)
+	}
+	if code := e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"1", "2", "3", "4"}}, nil); code != http.StatusBadRequest {
+		t.Fatalf("más DNI que personas: %d", code)
+	}
+
+	datos := map[string]any{"dni": "30123456", "nacionalidad": "AR", "telefono": "+54 343 4123456", "email": "juan@example.com",
+		"acompanantes": []map[string]string{{"dni": "99999999", "nacionalidad": "AR"}, {"dni": "c1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva"}}}
+	var err apiError
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "persona 2") {
+		t.Fatalf("DNI que no está en el padrón y sin nombre: %d %q", code, err.Error)
+	}
+	datos["acompanantes"].([]map[string]string)[0]["nombre"] = "Leo Pérez"
+	datos["nombre"] = "Cualquier cosa" // el padrón manda
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, &v); code != 200 {
+		t.Fatalf("completar: %d", code)
+	}
+	var d detalleReserva
+	e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
+	h := d.Reserva.Huesped
+	if h.Nombre != "Juan Carlos Perez" || h.Verificado == "" || h.DNI != "30123456" || h.Nacionalidad != "AR" {
+		t.Fatalf("titular: %+v", h)
+	}
+	a := d.Acompanantes
+	if len(a) != 2 || a[0].Nombre != "Leo Pérez" || a[0].Verificado != "" || a[1].DNI != "C1234567" || a[1].TipoDoc != "pasaporte" || a[1].Nacionalidad != "UY" {
+		t.Fatalf("acompañantes: %+v", a)
+	}
+
+	// Desde el panel: cargar todas las personas
+	personas := map[string]any{
+		"titular":      map[string]string{"dni": "30123456", "nacionalidad": "AR"},
+		"acompanantes": []map[string]string{{"dni": "28.999.111"}, {"dni": "AB998877", "nacionalidad": "BR", "tipoDoc": "cedula", "nombre": "João Souza"}},
+	}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
+		t.Fatalf("personas desde el panel: %d", code)
+	}
+	e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
+	if d.Acompanantes[0].Nombre != "Maria de los Angeles Ruiz" || d.Acompanantes[0].Verificado == "" || d.Acompanantes[1].Nombre != "João Souza" {
+		t.Fatalf("personas: %+v", d.Acompanantes)
+	}
+	personas["acompanantes"] = []map[string]string{{"dni": "30123456"}}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "repetido") {
+		t.Fatalf("DNI repetido: %d %q", code, err.Error)
+	}
+
+	// Al editar la reserva con un DNI nuevo, el nombre pasa a ser el del padrón
+	r2 := reservaDe("Otra", "", "2027-03-10", "2027-03-12", "pendiente")
+	r2["huesped"].(map[string]any)["dni"] = "28999111"
+	var g2 respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas", r2, &g2)
+	if g2.Reserva.Huesped.Nombre != "Maria de los Angeles Ruiz" || g2.Reserva.Huesped.Verificado == "" {
+		t.Fatalf("reserva con DNI desde el panel: %+v", g2.Reserva.Huesped)
+	}
+
+	// Un solo ticket para todo (se guarda 12 horas)
+	if n := arca.tickets.Load(); n != 1 {
+		t.Fatalf("tickets pedidos: %d", n)
+	}
+	// Lo consultado en el último día no se vuelve a preguntar
+	antes := arca.consultas.Load()
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"30123456"}}, &p)
+	if arca.consultas.Load() != antes || !p.Resultados[0].Encontrado {
+		t.Fatal("tenía que usar lo guardado")
+	}
+
+	// Si ARCA no responde, se sigue con el nombre escrito a mano
+	arca.caido.Store(true)
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"11222333"}}, &p)
+	if p.Disponible {
+		t.Fatal("con ARCA caído, disponible tiene que ser false")
+	}
+	personas = map[string]any{"titular": map[string]string{"dni": "11222333", "nombre": "Escrito A Mano"}}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
+		t.Fatalf("con ARCA caído: %d", code)
+	}
+}
+
+func TestPadronSinConfigurar(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	var p respuestaPadron
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"30123456"}}, &p)
+	if p.Disponible || p.Resultados[0].Encontrado {
+		t.Fatalf("sin ARCA: %+v", p)
+	}
+	var estado map[string]string
+	e.pedir("GET", "/api/admin/arca", nil, &estado)
+	if estado["estado"] != "sin_configurar" {
+		t.Fatalf("estado: %v", estado)
+	}
+}

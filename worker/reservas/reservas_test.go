@@ -44,6 +44,7 @@ type entorno struct {
 	mails    []resendEmail
 	cookie   *http.Cookie
 	archivos *archivosMemoria
+	env      map[string]string // variables extra (por ejemplo, las de ARCA)
 }
 
 // archivosMemoria reemplaza a R2 en las pruebas.
@@ -114,6 +115,9 @@ func nuevoEntorno(t *testing.T) *entorno {
 	e.srv = &Server{
 		Config: func() Config {
 			return ConfigFromEnv(func(k string) string {
+				if v, ok := e.env[k]; ok {
+					return v
+				}
 				return map[string]string{
 					"AIRBNB_ICAL_URL": e.airbnb.URL,
 					"ADMIN_PASSWORD":  testPassword,
@@ -775,7 +779,7 @@ func TestLinkDeReserva(t *testing.T) {
 	}
 	var d detalleReserva
 	e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
-	if d.Reserva.Estado != "confirmada" || d.Reserva.Huesped.DNI != "30.123.456" || d.Reserva.Huesped.Patente != "AB123CD" ||
+	if d.Reserva.Estado != "confirmada" || d.Reserva.Huesped.DNI != "30123456" || d.Reserva.Huesped.Patente != "AB123CD" ||
 		len(d.Acompanantes) != 2 || d.Invitaciones[0].HoraLlegada != "16:30" || d.Invitaciones[0].NormasAceptadas == "" {
 		t.Fatalf("reserva completada: %+v", d)
 	}
@@ -785,8 +789,8 @@ func TestLinkDeReserva(t *testing.T) {
 		asuntos = append(asuntos, m.To[0]+": "+m.Subject)
 	}
 	if len(mails) != 2 || !strings.Contains(asuntos[0], "juan@example.com: Tu reserva en Magatia está confirmada") ||
-		!strings.Contains(asuntos[1], "consultas@magatia.com.ar: Juan Pérez completó sus datos") || !strings.Contains(mails[1].HTML, "Leo Pérez, DNI 50222333") ||
-		!strings.Contains(mails[0].HTML, "DNI o pasaporte: 30.123.456") || !strings.Contains(mails[0].HTML, "Leo Pérez, DNI 50222333") {
+		!strings.Contains(asuntos[1], "consultas@magatia.com.ar: Juan Pérez completó sus datos") || !strings.Contains(mails[1].HTML, "Leo Pérez, DNI 50.222.333") ||
+		!strings.Contains(mails[0].HTML, "Documento: DNI 30.123.456") || !strings.Contains(mails[0].HTML, "Leo Pérez, DNI 50.222.333") {
 		t.Fatalf("mails al completar: %v", asuntos)
 	}
 
@@ -893,7 +897,7 @@ func TestLinkQueQuedaPendiente(t *testing.T) {
 	}
 	mails := e.ultimosMails()
 	if len(mails) != 2 || mails[0].To[0] != "marta@example.com" || !strings.Contains(mails[0].Subject, "Recibimos tus datos") ||
-		!strings.Contains(mails[0].HTML, "28999111") || !strings.Contains(v.Aviso, "copia de tus datos a marta@example.com") {
+		!strings.Contains(mails[0].HTML, "28.999.111") || !strings.Contains(v.Aviso, "copia de tus datos a marta@example.com") {
 		t.Fatalf("mails: %+v", mails)
 	}
 	if code := e.pedir("POST", "/api/invitacion/"+token+"/comprobante", nil, nil); code != http.StatusBadRequest {

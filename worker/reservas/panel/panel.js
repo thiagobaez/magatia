@@ -812,7 +812,9 @@
     form.reset();
     estado.forzar = false;
     estado.huespedId = 0;
+    estado.huespedDoc = {};
     estado.consultaId = 0;
+    $$('[data-dni-ayuda]').forEach((x) => { x.hidden = true; });
     $('[data-choques]').hidden = true;
     $('[data-error-reserva]').hidden = true;
     $('[data-sugerencias]').hidden = true;
@@ -828,6 +830,7 @@
     campo('patente').value = h.patente || '';
     campo('notasHuesped').value = h.notas || '';
     estado.huespedId = h.id || 0;
+    estado.huespedDoc = { nacionalidad: h.nacionalidad || '', tipoDoc: h.tipoDoc || '' };
     const ayuda = $('[data-ficha-ayuda]');
     if (h.id) {
       ayuda.replaceChildren(
@@ -975,6 +978,8 @@
         dni: campo('dni').value,
         patente: campo('patente').value,
         notas: campo('notasHuesped').value,
+        nacionalidad: (estado.huespedDoc || {}).nacionalidad || '',
+        tipoDoc: (estado.huespedDoc || {}).tipoDoc || '',
       };
     }
     return body;
@@ -1372,14 +1377,14 @@
     const cont = $('[data-panel="huesped"]');
     const fila = (k, ...v) => el('div', {}, el('dt', { text: k }), el('dd', {}, ...v));
     const filas = [];
-    filas.push(fila('Nombre', h.nombre || nombreDe(r)));
+    filas.push(fila('Nombre', h.nombre || nombreDe(r), h.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : ''));
     if (h.telefono) {
       const wa = linkWhatsApp(h.telefono);
       filas.push(fila('Teléfono', el('a', { href: `tel:${h.telefono.replace(/[^\d+]/g, '')}`, text: h.telefono }),
         wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
     }
     if (h.email) filas.push(fila('Mail', el('a', { href: `mailto:${h.email}`, text: h.email })));
-    if (h.dni) filas.push(fila('DNI', h.dni));
+    if (h.dni) filas.push(fila('Documento', documentoTexto(h)));
     if (h.patente) filas.push(fila('Patente', h.patente));
     if (info.conDatos && info.conDatos.horaLlegada) filas.push(fila('Llega a las', info.conDatos.horaLlegada));
     if (info.conDatos && info.conDatos.normasAceptadas) filas.push(fila('Normas', `Las aceptó el ${cuando(info.conDatos.normasAceptadas)}`));
@@ -1394,8 +1399,17 @@
 
     const acomp = d.acompanantes || [];
     if (acomp.length) {
-      partes.push(el('h3', { class: 'sub', text: 'Acompañantes' }),
-        el('ol', { class: 'personas' }, acomp.map((x) => el('li', {}, el('b', { text: x.nombre }), x.dni ? `, DNI ${x.dni}` : ''))));
+      partes.push(el('h3', { class: 'sub', text: 'Vienen con ' + (primerNombre(h.nombre || nombreDe(r)) || 'el huésped') }),
+        el('ol', { class: 'personas' }, acomp.map((x) => el('li', {}, el('b', { text: x.nombre }), `, ${documentoTexto(x)}`,
+          x.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : ''))));
+    }
+    if (r.estado !== 'cancelada') {
+      const total = Math.max(r.personas || 0, 1 + acomp.length);
+      const cargadas = (h.dni ? 1 : 0) + acomp.length;
+      partes.push(el('button', {
+        type: 'button', class: cargadas < total ? 'btn btn--gold btn--sm' : 'btn btn--line btn--sm', style: 'margin-top:14px',
+        text: cargadas < total ? 'Cargar los DNI de quienes vienen' : 'Cambiar quiénes vienen', onclick: abrirPersonas,
+      }));
     }
     if (info.conDatos && info.conDatos.comentarios) {
       partes.push(el('h3', { class: 'sub', text: 'Lo que te comentó' }), el('p', { class: 'cita', text: info.conDatos.comentarios }));
@@ -1441,6 +1455,202 @@
       })));
     return caja;
   }
+
+  // --- Quiénes vienen: el documento de cada persona. Para los argentinos
+  // alcanza con el DNI: el nombre se trae del padrón de AFIP.
+
+  const esAR = (p) => !p.nacionalidad || p.nacionalidad === 'AR';
+  const soloNumeros = (d) => String(d || '').replace(/[.\s-]/g, '');
+  const dniValido = (d) => /^\d{6,8}$/.test(soloNumeros(d).replace(/^0+/, ''));
+  const conPuntos = (d) => soloNumeros(d).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  function documentoTexto(p) {
+    if (!p.dni) return '';
+    if (esAR(p)) return dniValido(p.dni) ? `DNI ${conPuntos(p.dni)}` : p.dni;
+    return `${p.tipoDoc === 'cedula' ? 'Documento' : 'Pasaporte'} ${p.dni} (${paisISO(p.nacionalidad).nombre})`;
+  }
+
+  // Busca el nombre de un DNI. Devuelve { nombre } si AFIP lo conoce,
+  // { noEsta: true } si no, o null si AFIP no está disponible.
+  const nombresBuscados = new Map();
+  async function nombreDeAFIP(dni) {
+    dni = soloNumeros(dni).replace(/^0+/, '');
+    if (nombresBuscados.has(dni)) return nombresBuscados.get(dni);
+    const promesa = api('POST', '/padron', { dnis: [dni] }).then((r) => {
+      if (!r.disponible) return null;
+      const x = r.resultados[0];
+      return x.encontrado ? { nombre: x.nombre } : { noEsta: true };
+    }).catch(() => null);
+    nombresBuscados.set(dni, promesa);
+    const res = await promesa;
+    if (res === null) nombresBuscados.delete(dni); // se vuelve a probar la próxima
+    return res;
+  }
+
+  // En los formularios de la reserva y de la ficha: al poner un DNI, el nombre del padrón
+  $$('[data-dni-padron]').forEach((input) => input.addEventListener('change', async () => {
+    const cual = input.dataset.dniPadron;
+    const f = input.form;
+    const doc = cual === 'r' ? (estado.huespedDoc || {}) : (huespedActual || {});
+    const ayuda = $(`[data-dni-ayuda="${cual}"]`);
+    ayuda.hidden = true;
+    if (!esAR(doc) || !dniValido(input.value)) return;
+    ayuda.textContent = 'Buscando en AFIP…';
+    ayuda.hidden = false;
+    const r = await nombreDeAFIP(input.value);
+    if (r && r.nombre) {
+      f.elements.nombre.value = r.nombre;
+      ayuda.textContent = `✓ Según AFIP es ${r.nombre}. Ya lo pusimos en el nombre.`;
+    } else if (r && r.noEsta) {
+      ayuda.textContent = 'Ese DNI no está en AFIP. Revisalo, o dejá el nombre como está.';
+    } else {
+      ayuda.hidden = true;
+    }
+  }));
+
+  const dlgPe = $('[data-dialogo-personas]');
+  const formPe = $('[data-form-personas]');
+  let pe = []; // personas en la ventana
+
+  function abrirPersonas() {
+    const { r, d } = ficha;
+    const h = r.huesped || {};
+    pe = [{ nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', verificado: !!h.verificado }];
+    for (const a of d.acompanantes || []) pe.push({ ...a, nacionalidad: a.nacionalidad || 'AR', verificado: !!a.verificado });
+    while (pe.length < Math.min(r.personas || 1, 6)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
+    $('[data-pe-ayuda]').textContent = 'Poné el DNI de cada persona y el nombre se completa solo con el de AFIP. Si alguien es de otro país, elegí su nacionalidad.';
+    $('[data-pe-error]').hidden = true;
+    pintarPe();
+    dlgPe.showModal();
+  }
+
+  function opcionesPais() {
+    const ops = PAISES.map((p) => el('option', { value: p.iso, text: `${p.bandera} ${p.nombre}` }));
+    ops.splice(PRIMEROS, 0, el('option', { disabled: true, text: '──────────' }));
+    return ops;
+  }
+
+  function pintarPe() {
+    $('[data-pe-lista]').replaceChildren(...pe.map(filaPe));
+    $('[data-pe-agregar]').hidden = pe.length >= 6;
+  }
+
+  function filaPe(p, n) {
+    const id = (c) => `pe-${n}-${c}`;
+    const nac = el('select', { id: id('nac') }, opcionesPais());
+    nac.value = p.nacionalidad || 'AR';
+    const dni = el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30.123.456', value: esAR(p) ? p.dni : '' });
+    const tipo = el('select', { id: id('tipo') }, el('option', { value: 'pasaporte', text: 'Pasaporte' }), el('option', { value: 'cedula', text: 'Documento de su país' }));
+    tipo.value = p.tipoDoc === 'cedula' ? 'cedula' : 'pasaporte';
+    const doc = el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', value: esAR(p) ? '' : p.dni, style: 'text-transform:uppercase' });
+    const nombre = el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: p.nombre });
+    const nombreEtq = el('label', { for: id('nombre'), text: 'Nombre y apellido' });
+    const nombreCampo = el('div', { class: 'campo' }, nombreEtq, nombre);
+    const afip = el('p', { class: 'persona__afip' });
+    const quitar = n > 0 ? el('button', { type: 'button', class: 'btn-texto persona__quitar', text: 'Quitar', onclick: () => { leerPe(); pe.splice(n, 1); pintarPe(); } }) : null;
+    const filaAR = el('div', { class: 'campo' }, el('label', { for: id('dni'), text: 'DNI' }), dni);
+    const filaTipo = el('div', { class: 'campo' }, el('label', { for: id('tipo'), text: 'Documento' }), tipo);
+    const filaDoc = el('div', { class: 'campo' }, el('label', { for: id('doc'), text: 'Número' }), doc);
+    const caja = el('div', { class: 'persona' },
+      el('div', { class: 'persona__head' }, el('b', { text: n === 0 ? 'Quien reservó' : `Persona ${n + 1}` }), quitar),
+      el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo),
+      filaDoc, afip, nombreCampo);
+
+    // Qué se ve: argentino con nombre de AFIP, argentino sin encontrar, o de otro país
+    const ver = () => {
+      const ar = nac.value === 'AR';
+      filaAR.hidden = !ar;
+      filaTipo.hidden = ar;
+      filaDoc.hidden = ar;
+      if (!ar) { afip.hidden = true; nombreCampo.hidden = false; nombreEtq.textContent = 'Nombre y apellido'; return; }
+      if (p.verificado && p.nombre) {
+        afip.replaceChildren(el('span', { class: 'afip', text: 'según AFIP' }), ' ', el('b', { text: p.nombre }));
+        afip.hidden = false;
+        nombreCampo.hidden = true;
+      } else if (p.buscando) {
+        afip.replaceChildren(cargando('Buscando en AFIP…'));
+        afip.hidden = false;
+        nombreCampo.hidden = true;
+      } else {
+        afip.hidden = !p.noEsta;
+        afip.textContent = p.noEsta ? 'Ese DNI no está en AFIP. Revisalo, o escribí el nombre:' : '';
+        nombreCampo.hidden = !p.noEsta && !p.sinAFIP && !(p.nombre && !p.verificado && p.dni);
+        nombreEtq.textContent = 'Nombre y apellido';
+      }
+    };
+    nac.addEventListener('change', () => { p.nacionalidad = nac.value; p.verificado = false; ver(); });
+    dni.addEventListener('change', async () => {
+      p.dni = soloNumeros(dni.value);
+      p.verificado = false;
+      p.noEsta = false;
+      p.sinAFIP = false;
+      if (!dniValido(p.dni)) { ver(); return; }
+      p.buscando = true;
+      ver();
+      const r = await nombreDeAFIP(p.dni);
+      p.buscando = false;
+      if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; nombre.value = r.nombre; } else if (r) p.noEsta = true; else p.sinAFIP = true;
+      ver();
+    });
+    nombre.addEventListener('input', () => { p.nombre = nombre.value; });
+    ver();
+    return caja;
+  }
+
+  function leerPe() {
+    $$('[data-pe-lista] .persona').forEach((caja, n) => {
+      const p = pe[n];
+      const [nac, , ] = $$('select', caja);
+      p.nacionalidad = nac.value;
+      if (esAR(p)) {
+        p.dni = soloNumeros($(`#pe-${n}-dni`).value);
+        p.tipoDoc = 'dni';
+      } else {
+        p.dni = $(`#pe-${n}-doc`).value.trim().toUpperCase();
+        p.tipoDoc = $(`#pe-${n}-tipo`).value;
+        p.verificado = false;
+      }
+      if (!(esAR(p) && p.verificado)) p.nombre = $(`#pe-${n}-nombre`).value.trim();
+    });
+  }
+
+  $('[data-pe-agregar]').addEventListener('click', () => {
+    leerPe();
+    pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
+    pintarPe();
+    $(`#pe-${pe.length - 1}-dni`).focus();
+  });
+
+  formPe.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    leerPe();
+    const err = $('[data-pe-error]');
+    err.hidden = true;
+    const quien = (n) => (n === 0 ? 'quien reservó' : `la persona ${n + 1}`);
+    const mal = (msg) => { err.textContent = msg; err.hidden = false; };
+    // Las filas vacías de acompañantes no se guardan
+    const lista = pe.filter((p, n) => n === 0 || p.dni || p.nombre);
+    for (const [n, p] of lista.entries()) {
+      if (esAR(p) && !dniValido(p.dni)) return mal(p.dni ? `Revisá el DNI de ${quien(n)}.` : `Falta el DNI de ${quien(n)}.`);
+      if (!esAR(p) && p.dni.length < 6) return mal(`Revisá el número de documento de ${quien(n)}.`);
+      if (!p.nombre && !(esAR(p) && p.verificado)) {
+        // Puede que todavía no se haya buscado: se busca ahora
+        const r = esAR(p) ? await nombreDeAFIP(p.dni) : null;
+        if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; } else return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
+      }
+    }
+    const limpia = (p) => ({ nombre: p.nombre, dni: p.dni, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc });
+    const listo = ocupado($('[data-pe-guardar]'), 'Guardando…');
+    try {
+      await api('PUT', `/reservas/${ficha.r.id}/personas`, { titular: limpia(lista[0]), acompanantes: lista.slice(1).map(limpia) });
+      dlgPe.close();
+      toast('Listo, guardamos quiénes vienen.');
+      refrescar('huesped');
+    } catch (e2) {
+      mal(e2.message);
+    } finally {
+      listo();
+    }
+  });
 
   // --- Pestaña Pagos
 
@@ -1988,6 +2198,7 @@
     huespedActual = h;
     for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) formH.elements[k].value = h[k] || '';
     $('[data-error-huesped]').hidden = true;
+    $('[data-dni-ayuda="h"]').hidden = true;
     const wa = linkWhatsApp(h.telefono);
     $('[data-wa-huesped]').replaceChildren(...(wa ? [el('a', { class: 'btn btn--wa btn--sm', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' })] : []));
     const ul = $('[data-estadias]');
@@ -2006,6 +2217,8 @@
     e.preventDefault();
     const body = {};
     for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) body[k] = formH.elements[k].value;
+    body.nacionalidad = huespedActual.nacionalidad || '';
+    body.tipoDoc = huespedActual.tipoDoc || '';
     const listo = ocupado(e.submitter || formH.querySelector('[type=submit]'), 'Guardando…');
     try {
       await api('PUT', `/huespedes/${huespedActual.id}`, body);
@@ -2127,6 +2340,22 @@
         el('button', { type: 'button', class: 'btn btn--danger btn--icon', 'aria-label': 'Quitar temporada', text: '×', onclick: () => fila.remove() })));
     return fila;
   }
+
+  async function estadoAFIP() {
+    const p = $('[data-arca-estado]');
+    p.textContent = 'Cargando…';
+    try {
+      const r = await api('GET', '/arca');
+      p.textContent = {
+        ok: 'Funciona: al poner un DNI argentino, el nombre se completa solo con el del padrón de AFIP.',
+        sin_configurar: 'Todavía no está conectado: mientras tanto, los nombres se escriben a mano. Para conectarlo hace falta el certificado de AFIP (la guía está en el README del proyecto).',
+        error: 'AFIP no está respondiendo. Mientras tanto, los nombres se escriben a mano.',
+      }[r.estado] || '';
+    } catch (err) {
+      p.textContent = err.message;
+    }
+  }
+  $('[data-card-arca]').addEventListener('toggle', (e) => { if (e.target.open) estadoAFIP(); });
 
   function renderAjustes() {
     const a = estado.ajustes;

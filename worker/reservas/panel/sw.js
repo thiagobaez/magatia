@@ -4,7 +4,7 @@
    abrir rápido y mostrar un aviso si no hay conexión. */
 'use strict';
 
-const CACHE = 'magatia-panel-v8';
+const CACHE = 'magatia-panel-v9';
 // Relativo a donde está el panel ("/" en panel.magatia.com.ar, "/api/admin/" en la compu)
 const CASCARA = ['', 'panel.css', 'panel.js', 'icono-192.png', 'logo.png', 'figtree.woff2'].map((f) => new URL(f, self.registration.scope).pathname);
 

@@ -30,6 +30,9 @@ func (s *Server) Tareas(ctx context.Context) error {
 	if err := s.revisarAirbnb(ctx, cfg, db); err != nil {
 		errs = append(errs, fmt.Errorf("airbnb: %w", err))
 	}
+	if err := db.LimpiarRegistros(ctx, now); err != nil {
+		errs = append(errs, fmt.Errorf("limpiar registros: %w", err))
+	}
 	if now.In(argentina).Hour() == 8 {
 		if err := s.tareasDelDia(ctx, cfg, db); err != nil {
 			errs = append(errs, err)

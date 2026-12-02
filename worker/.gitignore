@@ -2,3 +2,8 @@ node_modules/
 .dev.vars
 .wrangler/
 build/
+# Certificado y clave de ARCA: nunca al repositorio
+*.key
+*.csr
+*.crt
+*.pem

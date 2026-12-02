@@ -1,0 +1,6 @@
+
+# Certificado y clave de ARCA: nunca al repositorio
+*.key
+*.csr
+*.crt
+*.pem
