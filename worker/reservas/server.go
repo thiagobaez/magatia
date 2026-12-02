@@ -99,7 +99,8 @@ func (s *Server) Register(mux *http.ServeMux) {
 		http.Redirect(w, r, "/api/admin/", http.StatusMovedPermanently)
 	})
 	mux.HandleFunc("GET /api/admin/{$}", s.archivoPanel("index.html"))
-	for _, f := range []string{"panel.js", "panel.css", "manifest.webmanifest", "sw.js", "icono-192.png", "icono-512.png"} {
+	for _, f := range []string{"panel.js", "panel.css", "manifest.webmanifest", "sw.js", "icono-192.png", "icono-512.png",
+		"logo.png", "figtree.woff2"} {
 		mux.HandleFunc("GET /api/admin/"+f, s.archivoPanel(f))
 	}
 
@@ -116,6 +117,8 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/admin/reservas/{id}", s.conSesion(s.borrarReserva))
 	mux.HandleFunc("POST /api/admin/reservas/{id}/pagos", s.conSesion(s.agregarPago))
 	mux.HandleFunc("DELETE /api/admin/pagos/{id}", s.conSesion(s.borrarPago))
+	mux.HandleFunc("POST /api/admin/pagos/{id}/comprobante", s.conSesion(s.subirComprobantePago))
+	mux.HandleFunc("GET /api/admin/pagos/{id}/comprobante", s.conSesion(s.verComprobantePago))
 	mux.HandleFunc("POST /api/admin/reservas/{id}/invitacion", s.conSesion(s.crearInvitacion))
 	mux.HandleFunc("DELETE /api/admin/invitaciones/{id}", s.conSesion(s.anularInvitacion))
 	mux.HandleFunc("GET /api/admin/invitaciones/{id}/comprobante", s.conSesion(s.verComprobante))
@@ -298,6 +301,7 @@ var tiposPanel = map[string]string{
 	".css":         "text/css; charset=utf-8",
 	".webmanifest": "application/manifest+json",
 	".png":         "image/png",
+	".woff2":       "font/woff2",
 }
 
 func panelHeaders(w http.ResponseWriter) {
@@ -307,8 +311,11 @@ func panelHeaders(w http.ResponseWriter) {
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
+	// Siempre por HTTPS, y sin cámara, micrófono ni ubicación (el panel no los usa)
+	h.Set("Strict-Transport-Security", "max-age=31536000")
+	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
 	h.Set("Content-Security-Policy",
-		"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.magatia.com.ar; "+
+		"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.magatia.com.ar; font-src 'self'; "+
 			"connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; "+
 			"frame-ancestors 'none'; base-uri 'none'")
 }
@@ -322,6 +329,10 @@ func (s *Server) archivoPanel(nombre string) http.HandlerFunc {
 		}
 		panelHeaders(w)
 		w.Header().Set("Content-Type", tiposPanel[path.Ext(nombre)])
+		// Tipografías e imágenes no cambian: el navegador las guarda una semana
+		if ext := path.Ext(nombre); ext == ".woff2" || ext == ".png" {
+			w.Header().Set("Cache-Control", "public, max-age=604800")
+		}
 		_, _ = w.Write(data)
 	}
 }

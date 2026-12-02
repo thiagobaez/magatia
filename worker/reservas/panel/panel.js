@@ -25,6 +25,36 @@
     return e;
   }
 
+  // "Cargando…" con la ruedita, para poner donde todavía no llegaron los datos
+  const cargando = (texto = 'Cargando…') => el('p', { class: 'cargando', role: 'status' }, el('span', { class: 'girando', 'aria-hidden': 'true' }), texto);
+
+  // Pone un botón en "Guardando…" mientras trabaja. Devuelve con qué volverlo a la normalidad.
+  function ocupado(btn, texto) {
+    if (!btn || !(btn instanceof HTMLElement)) return () => {};
+    const antes = btn.textContent;
+    btn.disabled = true;
+    btn.classList.add('is-ocupado');
+    btn.replaceChildren(el('span', { class: 'girando', 'aria-hidden': 'true' }), texto);
+    return () => {
+      btn.disabled = false;
+      btn.classList.remove('is-ocupado');
+      btn.textContent = antes;
+    };
+  }
+  // La pantalla del logo con "Cargando…": aparece al abrir el panel y al
+  // ingresar, y se va con un fundido cuando ya está todo listo
+  function mostrarArranque() {
+    const a = $('[data-arranque]');
+    a.classList.remove('is-saliendo');
+    a.hidden = false;
+  }
+  function terminarArranque() {
+    const a = $('[data-arranque]');
+    if (a.hidden) return;
+    a.classList.add('is-saliendo');
+    setTimeout(() => { a.hidden = true; a.classList.remove('is-saliendo'); }, 350);
+  }
+
   const DIRECCION = 'Ituzaingó 836, La Paz, Entre Ríos';
   const MAPA = 'https://maps.app.goo.gl/3a1MSE8tu7v3yhep8';
 
@@ -46,6 +76,7 @@
     huespedId: 0,
     consultaId: 0,
     forzar: false,
+    volverAFicha: 0,      // reserva cuya ficha se abre al cerrar el formulario
   };
 
   // ---------------------------------------------------------------------------
@@ -245,9 +276,29 @@
     if (link) t.append(el('a', { href: link.href, target: '_blank', rel: 'noopener', text: link.texto }));
     t.classList.toggle('is-error', error);
     t.hidden = false;
+    subirToast();
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, link ? ms * 1.6 : ms);
+    toastTimer = setTimeout(() => {
+      t.hidden = true;
+      if (t.hidePopover) try { t.hidePopover(); } catch { /* ya estaba cerrado */ }
+    }, link ? ms * 1.6 : ms);
   }
+
+  // El aviso va en la capa de arriba de todo (popover), así se ve aunque haya
+  // una ventana abierta. Cada ventana que se abre después lo vuelve a subir.
+  function subirToast() {
+    const t = $('[data-toast]');
+    if (t.hidden || !t.showPopover) return;
+    try {
+      if (t.matches(':popover-open')) t.hidePopover();
+      t.showPopover();
+    } catch { /* navegador sin popover: queda como antes */ }
+  }
+  const abrirModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    abrirModal.call(this);
+    subirToast();
+  };
 
   // ---------------------------------------------------------------------------
   // Sesión y navegación
@@ -259,6 +310,8 @@
     $('[data-nueva]').hidden = true;
     $('[data-estado-airbnb]').hidden = true;
     $$('dialog[open]').forEach((d) => d.close());
+    document.body.classList.add('es-ingreso');
+    terminarArranque();
     setTimeout(() => $('#password').focus(), 50);
   }
 
@@ -267,15 +320,23 @@
     const msg = $('[data-login-msg]');
     const btn = e.target.querySelector('button');
     msg.textContent = '';
-    btn.disabled = true;
+    const listo = ocupado(btn, 'Ingresando…');
     try {
       await api('POST', '/ingresar', { password: $('#password').value });
-      $('#password').value = '';
-      await iniciar();
     } catch (err) {
       msg.textContent = err.message;
+      listo();
+      return;
+    }
+    $('#password').value = '';
+    mostrarArranque();
+    try {
+      await iniciar();
+    } catch (err) {
+      mostrarLogin();
+      msg.textContent = err.message;
     } finally {
-      btn.disabled = false;
+      listo();
     }
   });
 
@@ -293,7 +354,9 @@
     estado.mes = `${h.getUTCFullYear()}-${String(h.getUTCMonth() + 1).padStart(2, '0')}-01`;
     estado.anio = h.getUTCFullYear();
     await Promise.all([cargarReservas(), cargarAjustes()]);
+    document.body.classList.remove('es-ingreso');
     ruta();
+    terminarArranque();
   }
 
   async function cargarResumen() {
@@ -337,7 +400,8 @@
     estado.ajustes = await api('GET', '/ajustes');
   }
 
-  const VISTAS = ['calendario', 'reservas', 'consultas', 'huespedes', 'numeros', 'ajustes'];
+  const VISTAS = ['calendario', 'reservas', 'consultas', 'mas', 'huespedes', 'numeros', 'ajustes'];
+  const EN_MAS = ['mas', 'huespedes', 'numeros', 'ajustes'];
 
   function ruta() {
     if (!estado.resumen) return;
@@ -356,11 +420,13 @@
     }
     if (!VISTAS.includes(h)) h = 'calendario';
     $$('[data-vista]').forEach((v) => { v.hidden = v.dataset.vista !== h; });
+    // "Nueva reserva" solo donde se ven las reservas
+    $('[data-nueva]').hidden = !['calendario', 'reservas'].includes(h);
     $$('[data-tab]').forEach((a) => {
-      if (a.dataset.tab === h) a.setAttribute('aria-current', 'page');
+      if (a.dataset.tab === h || (a.dataset.tab === 'mas' && EN_MAS.includes(h))) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
-    const render = { calendario: renderCalendario, reservas: renderReservas, consultas: verConsultas, huespedes: verHuespedes, numeros: verNumeros, ajustes: renderAjustes }[h];
+    const render = { calendario: renderCalendario, reservas: renderReservas, consultas: verConsultas, mas: () => {}, huespedes: verHuespedes, numeros: verNumeros, ajustes: renderAjustes }[h];
     Promise.resolve(render()).catch((err) => toast(err.message, { error: true }));
   }
   window.addEventListener('hashchange', ruta);
@@ -436,7 +502,10 @@
 
   async function renderCalendario() {
     const inicio = estado.mes;
-    if (inicio < estado.cargadoDesde) await cargarReservas(sumarDias(inicio, -1));
+    if (inicio < estado.cargadoDesde) {
+      $('[data-cal-titulo]').textContent = 'Cargando…';
+      await cargarReservas(sumarDias(inicio, -1));
+    }
 
     const d0 = aFecha(inicio);
     $('[data-cal-titulo]').textContent = `${MESES[d0.getUTCMonth()]} ${d0.getUTCFullYear()}`;
@@ -506,13 +575,13 @@
     }
     const tags = [];
     if (r.tipo === 'bloqueo') tags.push(el('span', { class: 'tag tag--bloqueo', text: 'Bloqueo' }));
-    else tags.push(el('span', { class: 'tag tag--manual', text: 'Directa' }));
     if (r.estado === 'pendiente') tags.push(el('span', { class: 'tag tag--pendiente', text: 'Pendiente' }));
     if (r.estado === 'cancelada') tags.push(el('span', { class: 'tag tag--cancelada', text: 'Cancelada' }));
     const sub = [`${fechaCorta(r.llegada)} → ${fechaCorta(r.salida)}`, plural(noches(r.llegada, r.salida), 'noche', 'noches')];
     if (r.personas) sub.push(plural(r.personas, 'persona', 'personas'));
     const lado = [];
-    if (r.tipo === 'reserva' && r.estado !== 'cancelada' && saldo(r) > 0) lado.push(el('span', { class: 'tag tag--saldo', text: `Saldo ${pesos(saldo(r))}` }));
+    if (r.tipo === 'reserva' && r.estado === 'pendiente' && !r.cobrado) lado.push(el('span', { class: 'tag tag--pendiente', text: 'Sin seña' }));
+    else if (r.tipo === 'reserva' && r.estado !== 'cancelada' && saldo(r) > 0) lado.push(el('span', { class: 'tag tag--saldo', text: `Falta ${pesos(saldo(r))}` }));
     return el('li', {}, el('button', { type: 'button', class: 'item', onclick: () => abrirReserva(r.id) },
       el('div', {},
         el('div', { class: 'item__titulo' }, nombreDe(r), ' ', tags),
@@ -532,7 +601,10 @@
   // Lista de reservas
 
   async function renderReservas() {
-    if (estado.filtroReservas !== 'proximas' && estado.cargadoDesde > '2000-01-01') await cargarReservas('2000-01-01');
+    if (estado.filtroReservas !== 'proximas' && estado.cargadoDesde > '2000-01-01') {
+      $('[data-lista-reservas]').replaceChildren(el('li', {}, cargando()));
+      await cargarReservas('2000-01-01');
+    }
     const h = hoy();
     let lista = estadias();
     if (estado.filtroReservas === 'proximas') lista = lista.filter(({ r, hasta }) => hasta >= h && (!r || ocupa(r)));
@@ -555,6 +627,7 @@
   // Consultas
 
   async function verConsultas() {
+    if (!estado.consultas.length) $('[data-lista-consultas]').replaceChildren(cargando());
     const data = await api('GET', '/consultas');
     estado.consultas = data.consultas;
     if (estado.destacarConsulta) {
@@ -673,14 +746,67 @@
     $$('[data-tipo]', dlg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tipo === tipo)));
     $$('[data-solo-reserva]', dlg).forEach((x) => { x.hidden = tipo !== 'reserva'; });
     $$('[data-solo-bloqueo]', dlg).forEach((x) => { x.hidden = tipo !== 'bloqueo'; });
-    campo('nombre').required = tipo === 'reserva';
+    campo('nombre').required = false;
     const ex = estado.editando;
     $('[data-dr-titulo]').textContent = ex
-      ? (tipo === 'bloqueo' ? 'Bloqueo de fechas' : nombreDe(ex))
+      ? (tipo === 'bloqueo' ? 'Bloqueo de fechas' : 'Editar reserva')
       : (tipo === 'bloqueo' ? 'Bloquear fechas' : 'Nueva reserva');
     actualizarAvisoMail();
+    irAPaso(Math.min(estado.paso || 1, totalPasos()));
   }
   $$('[data-tipo]', dlg).forEach((b) => b.addEventListener('click', () => setTipo(b.dataset.tipo)));
+
+  // Una reserva nueva se carga de a un paso: las fechas, quién viene y el
+  // precio. Al corregir una que ya existe se ve todo junto.
+  function totalPasos() {
+    return estado.editando || estado.tipo === 'bloqueo' ? 1 : 3;
+  }
+
+  function irAPaso(n) {
+    estado.paso = n;
+    const todo = !!estado.editando;
+    const total = totalPasos();
+    $$('[data-paso]', dlg).forEach((x) => { x.hidden = !todo && Number(x.dataset.paso) !== n; });
+    const pn = $('[data-paso-n]');
+    pn.hidden = total === 1;
+    pn.textContent = `Paso ${n} de ${total}`;
+    $('[data-atras]').hidden = todo || n === 1;
+    let txt = 'Siguiente';
+    if (todo) txt = 'Guardar cambios';
+    else if (n === total) txt = estado.tipo === 'bloqueo' ? 'Bloquear fechas' : 'Guardar reserva';
+    $('[data-guardar]').textContent = txt;
+    $('[data-error-reserva]').hidden = true;
+    $('[data-choques]').hidden = true;
+    actualizarAvisoMail();
+    dlg.scrollTop = 0;
+    $('.hoja__body', dlg).scrollTop = 0;
+  }
+
+  // Revisa lo que hace falta antes de pasar al siguiente paso (o de guardar)
+  function pasoCompleto(n) {
+    const err = $('[data-error-reserva]');
+    err.hidden = true;
+    const todo = !!estado.editando;
+    const mal = (txt, c) => {
+      err.textContent = txt;
+      err.hidden = false;
+      if (c) c.focus();
+      return false;
+    };
+    if (todo || n === 1) {
+      if (!campo('llegada').value || !campo('salida').value) return mal('Elegí el día que llega y el día que se va.', campo('llegada'));
+      if (campo('salida').value <= campo('llegada').value) return mal('El día que se va tiene que ser después del día que llega.', campo('salida'));
+    }
+    if ((todo || n === 2) && estado.tipo === 'reserva' && !campo('nombre').value.trim()) return mal('Escribí el nombre del huésped.', campo('nombre'));
+    return true;
+  }
+
+  $('[data-atras]').addEventListener('click', () => irAPaso(Math.max(1, estado.paso - 1)));
+  $('[data-cambiar-fechas]').addEventListener('click', () => {
+    $('[data-choques]').hidden = true;
+    irAPaso(1);
+    campo('llegada').focus();
+  });
 
   function limpiarEditor() {
     form.reset();
@@ -722,25 +848,21 @@
     campo('personas').value = String(pre.personas || 0);
     campo('nota').value = pre.nota || '';
     if (pre.huesped) llenarHuesped(pre.huesped);
-    $('[data-solo-existente]').hidden = true;
+    estado.volverAFicha = 0;
+    mostrarSoloNueva(true);
     $('[data-eliminar]').hidden = true;
-    $('[data-guardar]').textContent = 'Guardar';
+    estado.paso = 1;
     setTipo(pre.tipo || 'reserva');
     actualizarNoches();
     dlg.showModal();
-    if (!pre.huesped) setTimeout(() => (pre.llegada ? campo('nombre') : campo('nombre')).focus(), 50);
   }
 
-  async function abrirReserva(id) {
-    let data;
-    try {
-      data = await api('GET', `/reservas/${id}`);
-    } catch (err) {
-      return toast(err.message, { error: true });
-    }
-    const r = data.reserva;
+  // Formulario para corregir los datos de una reserva o un bloqueo. Al
+  // guardar o cerrar se vuelve a la ficha de la reserva.
+  function editarReserva(r, { volver = false } = {}) {
     estado.editando = r;
     limpiarEditor();
+    estado.volverAFicha = volver ? r.id : 0;
     campo('llegada').value = r.llegada;
     campo('salida').value = r.salida;
     campo('estado').value = r.estado;
@@ -750,18 +872,25 @@
     campo('titulo').value = r.titulo || '';
     if (r.huesped) llenarHuesped(r.huesped);
     $('[data-ficha-ayuda]').hidden = true;
-    $('[data-solo-existente]').hidden = false;
+    mostrarSoloNueva(false);
     $('[data-eliminar]').hidden = false;
-    $('[data-guardar]').textContent = 'Guardar cambios';
+    estado.paso = 1;
     setTipo(r.tipo);
     actualizarNoches();
-    renderCobros(r);
-    renderLink(r, data);
-    renderWhatsApp(r);
-    renderHistorial($('[data-historial-reserva]'), data.historial);
-    $('[data-p-fecha]').value = hoy();
     if (!dlg.open) dlg.showModal();
   }
+
+  function mostrarSoloNueva(nueva) {
+    $$('[data-solo-nueva]', dlg).forEach((x) => { x.hidden = !nueva; });
+  }
+
+  // Al cerrar el formulario, si vino de una ficha (o se acaba de crear la
+  // reserva), se abre la ficha
+  dlg.addEventListener('close', () => {
+    const id = estado.volverAFicha;
+    estado.volverAFicha = 0;
+    if (id) abrirReserva(id);
+  });
 
   $$('[data-cerrar]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
   $('[data-nueva]').addEventListener('click', () => nuevaReserva());
@@ -791,22 +920,13 @@
   });
   campo('salida').addEventListener('change', actualizarNoches);
 
+  // Qué pasa si se guarda ya confirmada
   function actualizarAvisoMail() {
-    const p = $('[data-aviso-mail]');
-    if (estado.tipo !== 'reserva') { p.hidden = true; return; }
     const email = campo('email').value.trim();
-    const nuevo = campo('estado').value;
-    const antes = estado.editando ? estado.editando.estado : null;
-    let txt = '';
-    if (nuevo === 'pendiente') txt = 'Pendiente: las fechas quedan bloqueadas en la web y en Airbnb, pero al huésped no le llega nada todavía.';
-    else if (nuevo === 'confirmada' && antes !== 'confirmada') txt = email ? `Al guardar, le mandamos la confirmación a ${email}.` : 'No tiene mail: después de guardar, avisale por WhatsApp.';
-    else if (nuevo === 'confirmada') txt = email ? `Si cambiás fechas, personas o precio, le avisamos a ${email}.` : 'No tiene mail: si cambiás algo, avisale por WhatsApp.';
-    else if (nuevo === 'cancelada' && antes === 'confirmada') txt = email ? `Al guardar, le avisamos a ${email} que la reserva se canceló. Las fechas quedan libres.` : 'Las fechas quedan libres. No tiene mail: avisale por WhatsApp.';
-    else if (nuevo === 'cancelada') txt = 'Las fechas quedan libres.';
-    p.textContent = txt;
-    p.hidden = !txt;
+    $('[data-confirmada-texto]').textContent = email
+      ? `Le mandamos la confirmación a ${email}.`
+      : 'No tiene mail: después avisale por WhatsApp.';
   }
-  campo('estado').addEventListener('change', actualizarAvisoMail);
   campo('email').addEventListener('input', actualizarAvisoMail);
 
   // Sugerencias de fichas existentes al escribir el nombre
@@ -833,7 +953,8 @@
     const tipo = estado.tipo;
     const body = {
       tipo,
-      estado: tipo === 'bloqueo' ? 'confirmada' : campo('estado').value,
+      // El estado solo se elige al crearla; después se cambia desde la reserva
+      estado: tipo === 'bloqueo' ? 'confirmada' : (estado.editando ? estado.editando.estado : campo('estado').value),
       llegada: campo('llegada').value,
       salida: campo('salida').value,
       nota: campo('nota').value,
@@ -861,6 +982,22 @@
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!pasoCompleto(estado.paso)) return;
+    // Antes de seguir, avisa si esas fechas ya están ocupadas
+    if (!estado.editando && estado.paso === 1 && !estado.forzar) {
+      const ch = disponibilidadConsulta({ llegada: campo('llegada').value, salida: campo('salida').value }) || [];
+      if (ch.length) {
+        $('[data-choques-lista]').replaceChildren(...ch.map((x) => el('li', { text: x })));
+        $('[data-forzar]').textContent = 'Seguir igual';
+        $('[data-choques]').hidden = false;
+        return;
+      }
+    }
+    if (estado.paso < totalPasos()) {
+      irAPaso(estado.paso + 1);
+      if (estado.paso === 2 && !campo('nombre').value) setTimeout(() => campo('nombre').focus(), 50);
+      return;
+    }
     await guardarReserva();
   });
 
@@ -868,22 +1005,17 @@
     const err = $('[data-error-reserva]');
     err.hidden = true;
     $('[data-choques]').hidden = true;
-    if (!campo('llegada').value || !campo('salida').value) {
-      err.textContent = 'Completá la llegada y la salida.';
-      err.hidden = false;
-      return;
-    }
-    if (estado.tipo === 'reserva' && !campo('nombre').value.trim()) {
-      err.textContent = 'Poné el nombre del huésped.';
-      err.hidden = false;
-      campo('nombre').focus();
-      return;
+    if (!estado.editando) {
+      for (let n = 1; n <= totalPasos(); n++) {
+        if (!pasoCompleto(n)) { const msg = err.textContent; irAPaso(n); err.textContent = msg; err.hidden = false; return; }
+      }
     }
     const btn = $('[data-guardar]');
-    btn.disabled = true;
+    const listo = ocupado(btn, 'Guardando…');
     try {
       const ex = estado.editando;
       const res = ex ? await api('PUT', `/reservas/${ex.id}`, datosReserva()) : await api('POST', '/reservas', datosReserva());
+      estado.volverAFicha = res.reserva.tipo === 'reserva' ? res.reserva.id : 0;
       dlg.close();
       let base = ex ? 'Cambios guardados.' : (estado.tipo === 'bloqueo' ? 'Fechas bloqueadas.' : 'Reserva guardada.');
       const ahora = res.reserva.estado;
@@ -900,6 +1032,7 @@
       if (e2.status === 409 && e2.data && e2.data.choques) {
         $('[data-choques-lista]').replaceChildren(...e2.data.choques.map((c) =>
           el('li', { text: `${c.nombre} (${c.origen === 'airbnb' ? 'Airbnb' : 'directa'}), del ${fechaCorta(c.llegada)} al ${fechaCorta(c.salida)}` })));
+        $('[data-forzar]').textContent = 'Guardar igual';
         $('[data-choques]').hidden = false;
         $('[data-choques]').scrollIntoView({ block: 'nearest' });
       } else {
@@ -907,15 +1040,18 @@
         err.hidden = false;
       }
     } finally {
-      btn.disabled = false;
+      listo();
       estado.forzar = false;
     }
   }
 
   $('[data-forzar]').addEventListener('click', () => {
     estado.forzar = true;
-    guardarReserva();
+    if (!estado.editando && estado.paso < totalPasos()) irAPaso(estado.paso + 1);
+    else guardarReserva();
   });
+  // Si cambian las fechas, se vuelven a revisar
+  ['llegada', 'salida'].forEach((n) => campo(n).addEventListener('change', () => { estado.forzar = false; }));
 
   // Mensaje según lo que pasó con el mail al huésped
   function avisarResultado(res, base) {
@@ -939,6 +1075,7 @@
     if (!confirm(msg)) return;
     try {
       await api('DELETE', `/reservas/${r.id}`);
+      estado.volverAFicha = 0;
       dlg.close();
       toast('Eliminada.');
       await Promise.all([cargarReservas(estado.cargadoDesde), cargarResumen()]);
@@ -948,47 +1085,848 @@
     }
   });
 
-  // Cobros
-  function renderCobros(r) {
-    const sec = $('[data-seccion-pagos]');
-    sec.hidden = r.tipo !== 'reserva';
-    if (sec.hidden) return;
-    $('[data-cobro]').replaceChildren(
-      el('div', {}, el('span', { text: 'Total' }), el('b', { text: r.precio ? pesos(r.precio) : '—' })),
-      el('div', {}, el('span', { text: 'Pagado' }), el('b', { text: pesos(r.cobrado) })),
-      el('div', {}, el('span', { text: 'Saldo' }), el('b', { text: r.precio ? pesos(saldo(r)) : '—', style: saldo(r) > 0 ? 'color:var(--rojo)' : '' })));
-    const ul = $('[data-pagos]');
-    ul.replaceChildren(...(r.pagos || []).map((p) => el('li', {},
-      el('span', {}, el('b', { text: pesos(p.monto) }), ` ${fechaCorta(p.fecha)}${p.concepto ? `, ${p.concepto}` : ''}`),
-      el('button', { type: 'button', class: 'btn btn--danger btn--sm', 'aria-label': `Quitar pago de ${pesos(p.monto)}`, text: 'Quitar', onclick: () => quitarPago(p) }))));
+  // ---------------------------------------------------------------------------
+  // Ficha de la reserva: arriba qué hacer ahora y abajo todo separado en
+  // pestañas (huésped, pagos, mensajes, historial).
+
+  // "2 dic a las 13:17" (y el año si no es este)
+  function cuando(rfc) {
+    const d = new Date(rfc);
+    if (isNaN(d)) return '';
+    const anio = d.getFullYear() !== new Date().getFullYear() ? ` de ${d.getFullYear()}` : '';
+    const hora = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}${anio} a las ${hora}`;
   }
 
-  $('[data-agregar-pago]').addEventListener('click', async () => {
-    const r = estado.editando;
-    const monto = Math.round(Number($('[data-p-monto]').value));
-    if (!monto || monto <= 0) return toast('Poné el monto del pago.', { error: true });
-    try {
-      const res = await api('POST', `/reservas/${r.id}/pagos`, { monto, fecha: $('[data-p-fecha]').value || hoy(), concepto: $('[data-p-concepto]').value });
-      $('[data-p-monto]').value = '';
-      $('[data-p-concepto]').value = '';
-      avisarResultado(res, 'Pago registrado.');
-      await abrirReserva(r.id);
-      cargarReservas(estado.cargadoDesde).then(ruta).catch(() => {});
-    } catch (err) {
-      toast(err.message, { error: true });
+  const dlgF = $('[data-dialogo-ficha]');
+  let ficha = null;      // { r: reserva, d: lo que devuelve GET /reservas/{id} }
+  let solapa = 'huesped';
+
+  const METODOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', mercadopago: 'Mercado Pago', otro: 'Otro' };
+  const ESTADOS = { pendiente: 'Pendiente', confirmada: 'Confirmada', cancelada: 'Cancelada' };
+  const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const redondearMil = (n) => Math.round(n / 1000) * 1000;
+
+  function fechaMedia(s) {
+    const d = aFecha(s);
+    const anio = d.getUTCFullYear() !== aFecha(hoy()).getUTCFullYear() ? ` ${d.getUTCFullYear()}` : '';
+    return `${DIAS_CORTOS[d.getUTCDay()]} ${d.getUTCDate()} ${MESES_CORTOS[d.getUTCMonth()]}${anio}`;
+  }
+  function cuandoLlega(r) {
+    const dias = noches(hoy(), r.llegada);
+    if (r.llegada === hoy()) return 'hoy';
+    return dias === 1 ? 'mañana' : `en ${dias} días`;
+  }
+
+  // Abre una reserva: las directas en su ficha, los bloqueos en el formulario
+  async function abrirReserva(id, { ver } = {}) {
+    const recien = !dlgF.open;
+    if (recien) {
+      fichaCargando();
+      dlgF.showModal();
     }
+    let data;
+    try {
+      data = await api('GET', `/reservas/${id}`);
+    } catch (err) {
+      if (recien) dlgF.close();
+      return toast(err.message, { error: true });
+    }
+    const r = data.reserva;
+    if (r.tipo === 'bloqueo') {
+      if (recien) dlgF.close();
+      return editarReserva(r);
+    }
+    if (recien || (ficha && ficha.r.id !== r.id)) solapa = 'huesped';
+    if (ver) solapa = ver;
+    ficha = { r, d: data };
+    renderFicha();
+    if (!dlgF.open) dlgF.showModal();
+  }
+
+  // La ficha vacía con "Cargando…" mientras llegan los datos
+  function fichaCargando() {
+    $('[data-f-nombre]').textContent = 'Cargando…';
+    $('[data-f-estado]').className = 'estado';
+    $('[data-f-estado]').textContent = '';
+    $('[data-f-llega]').replaceChildren('—');
+    $('[data-f-sale]').replaceChildren('—');
+    $('[data-f-datos]').textContent = '';
+    $('[data-f-ahora]').className = 'ahora ahora--gris';
+    $('[data-f-ahora]').replaceChildren(cargando('Cargando la reserva…'));
+    $$('[data-panel]').forEach((x) => x.replaceChildren());
+    $('[data-f-historial]').replaceChildren();
+  }
+
+  // Vuelve a leer la reserva abierta y actualiza el calendario y las listas
+  async function refrescar(ver) {
+    if (ficha) await abrirReserva(ficha.r.id, { ver });
+    cargarReservas(estado.cargadoDesde).then(ruta).catch(() => {});
+  }
+
+  function infoFicha() {
+    const { r, d } = ficha;
+    const invs = d.invitaciones || [];
+    const usados = new Set((r.pagos || []).map((p) => p.invitacionId).filter(Boolean));
+    return {
+      inv: invs.find((i) => !i.anulada) || null,
+      conDatos: invs.find((i) => i.completada) || null,
+      sueltos: invs.filter((i) => i.comprobanteSubido && !usados.has(i.id)), // comprobantes sin pago registrado
+      sena: senaDe(r, invs),
+    };
+  }
+
+  // La seña: la que se pidió en el link o, si no, el porcentaje de Ajustes
+  function senaDe(r, invs) {
+    const conSena = invs.find((i) => i.sena > 0);
+    if (conSena) return conSena.sena;
+    const pct = (estado.ajustes && estado.ajustes.senaPorcentaje) || 0;
+    return r.precio && pct ? redondearMil((r.precio * pct) / 100) : 0;
+  }
+
+  function renderFicha() {
+    const { r, d } = ficha;
+    const info = infoFicha();
+    const a = estado.ajustes || {};
+    $('[data-f-nombre]').textContent = nombreDe(r);
+    const est = $('[data-f-estado]');
+    est.textContent = ESTADOS[r.estado] || r.estado;
+    est.className = `estado estado--${r.estado}`;
+    $('[data-f-llega]').replaceChildren(fechaMedia(r.llegada), a.horaEntrada ? el('small', { text: `desde las ${a.horaEntrada}` }) : '');
+    $('[data-f-sale]').replaceChildren(fechaMedia(r.salida), a.horaSalida ? el('small', { text: `hasta las ${a.horaSalida}` }) : '');
+    const datos = [plural(noches(r.llegada, r.salida), 'noche', 'noches')];
+    if (r.personas) datos.push(plural(r.personas, 'persona', 'personas'));
+    if (r.precio) datos.push(`total ${pesos(r.precio)}`);
+    $('[data-f-datos]').textContent = datos.join(', ');
+
+    renderAhora(r, d, info);
+    renderPanelHuesped(r, d, info);
+    renderPanelPagos(r, info);
+    renderPanelMensajes(r, d, info);
+    renderHistorial($('[data-f-historial]'), d.historial);
+    $('[data-solapa="pagos"]').textContent = r.pagos && r.pagos.length ? `Pagos (${r.pagos.length})` : 'Pagos';
+
+    const cancelar = $('[data-f-cancelar]');
+    cancelar.textContent = r.estado === 'cancelada' ? 'Volver a activarla' : 'Cancelar reserva';
+    cancelar.className = `btn btn--sm ${r.estado === 'cancelada' ? 'btn--line' : 'btn--danger'}`;
+    mostrarSolapa(solapa);
+  }
+
+  // "Ahora": lo próximo que hay que hacer con esta reserva, con su botón
+  function renderAhora(r, d, info) {
+    const paso = proximoPaso(r, d, info);
+    const caja = $('[data-f-ahora]');
+    caja.className = `ahora ahora--${paso.tono}`;
+    const botones = paso.botones.map((b) => (b.href
+      ? el('a', { class: `btn ${b.clase || 'btn--line'}`, href: b.href, target: '_blank', rel: 'noopener', text: b.texto })
+      : el('button', { type: 'button', class: `btn ${b.clase || 'btn--line'}`, text: b.texto, onclick: (e) => b.accion(e) })));
+    caja.replaceChildren(
+      el('p', { class: 'ahora__etq', text: 'Ahora' }),
+      el('h3', { text: paso.titulo }),
+      paso.texto ? el('p', { text: paso.texto }) : null,
+      botones.length ? el('div', { class: 'acciones' }, botones) : null);
+  }
+
+  function proximoPaso(r, d, info) {
+    const h = hoy();
+    const nombre = primerNombre(nombreDe(r)) || 'El huésped';
+    const email = r.huesped && r.huesped.email;
+    const tel = r.huesped && r.huesped.telefono;
+    const btn = (texto, accion, clase) => ({ texto, accion, clase });
+    const pagar = (que) => btn('Registrar pago', () => abrirPago(que), 'btn--gold');
+
+    if (r.estado === 'cancelada') {
+      return { tono: 'gris', titulo: 'Reserva cancelada', texto: 'Las fechas quedaron libres en la web y en Airbnb.', botones: [] };
+    }
+    if (r.salida <= h) {
+      if (r.precio && saldo(r) > 0) {
+        return { tono: 'alerta', titulo: `La estadía terminó y falta registrar ${pesos(saldo(r))}`, texto: 'Si ya te pagó, registralo para que las cuentas den bien.', botones: [pagar('Saldo')] };
+      }
+      return { tono: 'ok', titulo: 'Estadía terminada', texto: r.precio ? 'Quedó todo pagado.' : '', botones: [] };
+    }
+    if (r.llegada <= h) {
+      const falta = r.precio && saldo(r) > 0;
+      return {
+        tono: falta ? 'accion' : 'ok',
+        titulo: falta ? `Está en el departamento. Falta cobrar ${pesos(saldo(r))}` : `Está en el departamento hasta el ${fechaLarga(r.salida)}`,
+        texto: falta ? `Se va el ${fechaLarga(r.salida)}.` : '',
+        botones: falta ? [pagar('Saldo')] : [],
+      };
+    }
+
+    if (r.estado === 'pendiente') {
+      if (info.sueltos.length) {
+        const i = info.sueltos[0];
+        return {
+          tono: 'accion',
+          comprobante: true,
+          titulo: `${nombre} subió el comprobante`,
+          texto: 'Fijate que la plata haya entrado y registrá el pago. Ahí mismo podés confirmar la reserva.',
+          botones: [
+            { texto: 'Ver comprobante', href: `${BASE}/invitaciones/${i.id}/comprobante`, clase: 'btn--line' },
+            btn('Registrar el pago', () => abrirPago('Seña', { inv: i }), 'btn--gold'),
+          ],
+        };
+      }
+      if (r.cobrado > 0) {
+        return {
+          tono: 'accion',
+          titulo: `${nombre} ya pagó ${pesos(r.cobrado)}`,
+          texto: email ? `Confirmá la reserva y le mandamos la confirmación a ${email}, con la dirección y los horarios.` : 'Confirmá la reserva. No tiene mail: después avisale por WhatsApp.',
+          botones: [btn('Confirmar reserva', (e) => confirmarReserva(e), 'btn--gold')],
+        };
+      }
+      if (info.inv && !info.inv.completada) {
+        const por = { mail: 'mandaste por mail', whatsapp: 'armaste para WhatsApp' }[info.inv.enviadaPor] || 'armaste';
+        const wa = linkWhatsApp(tel, d.mensajeLink);
+        return {
+          tono: 'espera',
+          link: true,
+          titulo: 'Esperando que complete el link',
+          texto: `Se lo ${por} el ${cuando(info.inv.creada)}. Cuando lo complete te llega un mail.`,
+          botones: [
+            wa ? { texto: 'Mandárselo por WhatsApp', href: wa, clase: 'btn--wa' } : btn('Copiar el link', () => copiar(info.inv.link, 'Link copiado.')),
+            btn('Ya me pagó la seña', () => abrirPago('Seña')),
+          ],
+        };
+      }
+      if (info.conDatos) {
+        return {
+          tono: 'accion',
+          titulo: `${nombre} completó sus datos`,
+          texto: info.sena ? `Falta la seña de ${pesos(info.sena)}. Cuando te la pague, registrala.` : 'Cuando te pague la seña, registrala.',
+          botones: [btn('Registrar la seña', () => abrirPago('Seña'), 'btn--gold'), btn('Confirmar sin seña', (e) => confirmarReserva(e))],
+        };
+      }
+      return {
+        tono: 'accion',
+        link: true,
+        titulo: 'Pedile los datos y la seña',
+        texto: `Le mandás un link y ${nombre} completa todo desde el celular.`,
+        botones: [btn('Mandarle el link', abrirLink, 'btn--gold'), btn('Ya me pagó la seña', () => abrirPago('Seña'))],
+      };
+    }
+
+    // Confirmada y por llegar
+    const llega = cuandoLlega(r);
+    if (!r.precio) {
+      return { tono: 'ok', titulo: `Confirmada. Llega ${llega}`, texto: 'Cargá el precio total para llevar la cuenta de lo que pagó y lo que falta.', botones: [btn('Cargar el precio', editarDesdeFicha)] };
+    }
+    if (saldo(r) > 0) {
+      const wa = linkWhatsApp(tel, mensajeWhatsApp(r, 'saldo'));
+      return {
+        tono: 'accion',
+        titulo: `Confirmada. Falta cobrar ${pesos(saldo(r))}`,
+        texto: `Llega ${llega}. ${r.cobrado ? `Ya pagó ${pesos(r.cobrado)}.` : 'Todavía no registraste ningún pago.'}`,
+        botones: [pagar(r.cobrado ? 'Saldo' : 'Seña'), wa && r.cobrado ? { texto: 'Pedirle el saldo', href: wa, clase: 'btn--wa' } : null].filter(Boolean),
+      };
+    }
+    const a = estado.ajustes || {};
+    let texto = 'Está confirmada y pagada.';
+    if (a.mailRecordatorio && email && !r.recordatorioEnviado) {
+      const dia = sumarDias(r.llegada, -(a.diasRecordatorio || 2));
+      if (dia > hoy()) texto += ` El ${fechaLarga(dia)} le llega solo el recordatorio con la dirección.`;
+    }
+    return { tono: 'ok', titulo: `Todo listo. Llega ${llega}`, texto, botones: [] };
+  }
+
+  // Pestañas
+  function mostrarSolapa(nombre) {
+    if (!$(`[data-panel="${nombre}"]`)) nombre = 'huesped';
+    solapa = nombre;
+    $$('[data-solapa]').forEach((b) => {
+      const activa = b.dataset.solapa === nombre;
+      b.setAttribute('aria-selected', String(activa));
+      b.tabIndex = activa ? 0 : -1;
+    });
+    $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== nombre; });
+  }
+  $('[data-f-solapas]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-solapa]');
+    if (b) mostrarSolapa(b.dataset.solapa);
+  });
+  $('[data-f-solapas]').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const botones = $$('[data-solapa]');
+    const i = botones.findIndex((b) => b.dataset.solapa === solapa);
+    const sig = botones[(i + (e.key === 'ArrowRight' ? 1 : botones.length - 1)) % botones.length];
+    mostrarSolapa(sig.dataset.solapa);
+    sig.focus();
   });
 
+  async function copiar(texto, aviso) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      toast(aviso);
+      return true;
+    } catch {
+      prompt('Copiá el link:', texto);
+      return false;
+    }
+  }
+
+  // --- Pestaña Huésped
+
+  function renderPanelHuesped(r, d, info) {
+    const h = r.huesped || {};
+    const cont = $('[data-panel="huesped"]');
+    const fila = (k, ...v) => el('div', {}, el('dt', { text: k }), el('dd', {}, ...v));
+    const filas = [];
+    filas.push(fila('Nombre', h.nombre || nombreDe(r)));
+    if (h.telefono) {
+      const wa = linkWhatsApp(h.telefono);
+      filas.push(fila('Teléfono', el('a', { href: `tel:${h.telefono.replace(/[^\d+]/g, '')}`, text: h.telefono }),
+        wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
+    }
+    if (h.email) filas.push(fila('Mail', el('a', { href: `mailto:${h.email}`, text: h.email })));
+    if (h.dni) filas.push(fila('DNI', h.dni));
+    if (h.patente) filas.push(fila('Patente', h.patente));
+    if (info.conDatos && info.conDatos.horaLlegada) filas.push(fila('Llega a las', info.conDatos.horaLlegada));
+    if (info.conDatos && info.conDatos.normasAceptadas) filas.push(fila('Normas', `Las aceptó el ${cuando(info.conDatos.normasAceptadas)}`));
+
+    const partes = [];
+    partes.push(el('dl', { class: 'datos' }, filas));
+    const falta = [];
+    if (!h.telefono) falta.push('teléfono');
+    if (!h.email) falta.push('mail');
+    if (!h.dni) falta.push('DNI');
+    if (falta.length && r.estado !== 'cancelada') partes.push(el('p', { class: 'ayuda', text: `Falta: ${falta.join(', ')}.` }));
+
+    const acomp = d.acompanantes || [];
+    if (acomp.length) {
+      partes.push(el('h3', { class: 'sub', text: 'Acompañantes' }),
+        el('ol', { class: 'personas' }, acomp.map((x) => el('li', {}, el('b', { text: x.nombre }), x.dni ? `, DNI ${x.dni}` : ''))));
+    }
+    if (info.conDatos && info.conDatos.comentarios) {
+      partes.push(el('h3', { class: 'sub', text: 'Lo que te comentó' }), el('p', { class: 'cita', text: info.conDatos.comentarios }));
+    }
+    if (h.notas) partes.push(el('h3', { class: 'sub', text: 'Notas sobre el huésped' }), el('p', { class: 'cita', text: h.notas }));
+    if (r.nota) partes.push(el('h3', { class: 'sub', text: 'Nota de la reserva' }), el('p', { class: 'cita', text: r.nota }));
+
+    // Si la caja "Ahora" ya se ocupa del link, acá no se repiten sus botones
+    const bloque = bloqueLink(r, d, info, Boolean(proximoPaso(r, d, info).link));
+    if (bloque) partes.push(bloque);
+    if (h.id) partes.push(el('button', { type: 'button', class: 'btn-texto', text: 'Ver su ficha y otras estadías', onclick: () => abrirHuesped(h) }));
+    cont.replaceChildren(...partes);
+  }
+
+  // El link que completa el huésped: cómo está y qué se puede hacer
+  function bloqueLink(r, d, info, enAhora) {
+    const caja = el('section', { class: 'bloque' }, el('h3', { text: 'Link para completar sus datos' }));
+    const activa = r.estado !== 'cancelada' && r.llegada >= hoy();
+    const inv = info.inv;
+    if (!inv) {
+      if (!activa || enAhora) return null;
+      caja.append(el('p', { class: 'small', text: 'El huésped completa su DNI, los datos de quienes vienen, ve cómo pagar la seña y sube el comprobante. Vos lo ves todo acá.' }),
+        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Mandarle el link', onclick: abrirLink }));
+      return caja;
+    }
+    const pide = inv.secciones.map((x) => ({ acompanantes: 'acompañantes', pago: inv.sena ? `seña de ${pesos(inv.sena)}` : 'seña', comprobante: 'comprobante', normas: 'normas' }[x]));
+    const por = { mail: 'Mandado por mail', whatsapp: 'Armado para WhatsApp' }[inv.enviadaPor] || 'Armado';
+    caja.append(
+      el('p', { class: inv.completada ? 'link-ok' : 'link-espera', text: inv.completada ? `✓ Lo completó el ${cuando(inv.completada)}` : 'Todavía no lo completó' }),
+      el('p', { class: 'small muted', text: `${por} el ${cuando(inv.creada)}. Pide sus datos${pide.length ? `, ${pide.join(', ')}` : ''}. Al completarlo, la reserva ${inv.alCompletar === 'confirmar' ? 'se confirma sola' : 'queda pendiente'}.` }));
+    const tel = r.huesped && r.huesped.telefono;
+    const wa = linkWhatsApp(tel, d.mensajeLink) || `https://wa.me/?text=${encodeURIComponent(d.mensajeLink || inv.link)}`;
+    caja.append(el('div', { class: 'acciones' },
+      enAhora ? null : el('a', { class: 'btn btn--wa btn--sm', href: wa, target: '_blank', rel: 'noopener', text: 'Mandar por WhatsApp' }),
+      enAhora && !linkWhatsApp(tel, d.mensajeLink) ? null : el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Copiar link', onclick: () => copiar(inv.link, 'Link copiado.') }),
+      activa ? el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Mandar uno nuevo', onclick: abrirLink }) : null,
+      el('button', {
+        type: 'button', class: 'btn btn--danger btn--sm', text: 'Anular',
+        onclick: async () => {
+          if (!confirm('¿Anular el link? El huésped ya no va a poder usarlo.')) return;
+          try { await api('DELETE', `/invitaciones/${inv.id}`); toast('Link anulado.'); refrescar(); } catch (err) { toast(err.message, { error: true }); }
+        },
+      })));
+    return caja;
+  }
+
+  // --- Pestaña Pagos
+
+  function renderPanelPagos(r, info) {
+    const cont = $('[data-panel="pagos"]');
+    const partes = [];
+    const nombre = primerNombre(nombreDe(r)) || 'El huésped';
+    if (r.precio) {
+      const pct = Math.min(100, Math.round(((r.cobrado || 0) / r.precio) * 100));
+      const caja = (etq, valor, clase = '') => el('div', { class: clase }, el('span', { text: etq }), el('b', { text: valor }));
+      partes.push(el('div', { class: 'cuenta' },
+        caja('Total', pesos(r.precio)),
+        caja('Pagó', pesos(r.cobrado)),
+        caja('Falta', saldo(r) ? pesos(saldo(r)) : 'Nada', saldo(r) ? 'is-falta' : 'is-ok')));
+      partes.push(el('div', { class: 'progreso', role: 'img', 'aria-label': `Pagó el ${pct}% del total` }, el('i', { style: `width:${pct}%` })));
+      if (info.sena && r.estado !== 'cancelada') {
+        partes.push(el('p', { class: 'small', text: (r.cobrado || 0) >= info.sena
+          ? `✓ La seña de ${pesos(info.sena)} está paga.`
+          : `Seña: ${pesos(info.sena)}${r.cobrado ? `. Pagó ${pesos(r.cobrado)}, faltan ${pesos(info.sena - r.cobrado)}` : ''}.` }));
+      }
+    } else {
+      partes.push(el('div', { class: 'aviso aviso--info' },
+        el('p', { text: 'No cargaste el precio total, así que no podemos calcular cuánto falta.' }),
+        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Cargar el precio', onclick: editarDesdeFicha })));
+    }
+
+    // Si la caja "Ahora" ya muestra el comprobante, acá no se repite
+    const enAhora = Boolean(proximoPaso(r, ficha.d, info).comprobante);
+    for (const i of enAhora ? [] : info.sueltos) {
+      partes.push(el('div', { class: 'aviso aviso--info comprobante-suelto' },
+        el('p', { text: `${nombre} subió un comprobante el ${cuando(i.comprobanteSubido)}. Todavía no registraste ese pago.` }),
+        el('div', { class: 'acciones' },
+          el('a', { class: 'btn btn--line btn--sm', href: `${BASE}/invitaciones/${i.id}/comprobante`, target: '_blank', rel: 'noopener', text: 'Ver comprobante' }),
+          el('button', { type: 'button', class: 'btn btn--gold btn--sm', text: 'Registrar este pago', onclick: () => abrirPago(r.cobrado ? 'Saldo' : 'Seña', { inv: i }) }))));
+    }
+
+    const pagos = r.pagos || [];
+    partes.push(el('h3', { class: 'sub', text: 'Pagos registrados' }));
+    if (!pagos.length) partes.push(el('p', { class: 'muted', text: 'Todavía no registraste pagos.' }));
+    else {
+      partes.push(el('ul', { class: 'pagos-lista' }, pagos.map((p) => {
+        const detalle = [fechaMedia(p.fecha), METODOS[p.metodo] || 'Sin forma de pago'].join(', ');
+        const archivo = el('input', { type: 'file', accept: 'image/*,application/pdf', class: 'archivo__input', 'aria-label': `Agregar comprobante del pago de ${pesos(p.monto)}` });
+        archivo.addEventListener('change', async () => {
+          if (!archivo.files[0]) return;
+          archivo.parentElement.lastChild.textContent = 'Subiendo…';
+          try {
+            await subirComprobantePago(p.id, archivo.files[0]);
+            toast('Comprobante guardado.');
+            refrescar('pagos');
+          } catch (err) { toast(err.message, { error: true }); }
+        });
+        return el('li', {},
+          el('div', { class: 'pago__info' },
+            el('div', {}, el('b', { class: 'pago__monto', text: pesos(p.monto) }), p.concepto ? el('span', { class: 'pago__concepto', text: p.concepto }) : ''),
+            el('div', { class: 'small muted', text: detalle })),
+          el('div', { class: 'pago__acciones' },
+            p.comprobanteTipo
+              ? el('a', { class: 'enlace', href: `${BASE}/pagos/${p.id}/comprobante`, target: '_blank', rel: 'noopener', text: 'Comprobante' })
+              : el('label', { class: 'enlace archivo' }, archivo, 'Agregar comprobante'),
+            el('button', { type: 'button', class: 'enlace enlace--rojo', text: 'Quitar', onclick: () => quitarPago(p) })));
+      })));
+      const porMetodo = {};
+      for (const p of pagos) porMetodo[p.metodo || ''] = (porMetodo[p.metodo || ''] || 0) + p.monto;
+      const claves = Object.keys(porMetodo);
+      if (claves.length > 1) partes.push(el('p', { class: 'small muted', text: claves.map((k) => `${METODOS[k] || 'Sin dato'}: ${pesos(porMetodo[k])}`).join('. ') + '.' }));
+    }
+    if (r.estado !== 'cancelada') {
+      partes.push(el('button', { type: 'button', class: 'btn btn--line btn--ancho', text: 'Registrar un pago', onclick: () => abrirPago(r.cobrado ? 'Saldo' : 'Seña', { elegir: true }) }));
+      if (r.estado === 'confirmada' && r.huesped && r.huesped.email) partes.push(el('p', { class: 'ayuda', text: `Cada pago que registrás le llega a ${r.huesped.email} como recibo.` }));
+    }
+    cont.replaceChildren(...partes);
+  }
+
   async function quitarPago(p) {
-    if (!confirm(`¿Quitar el pago de ${pesos(p.monto)}?`)) return;
+    if (!confirm(`¿Quitar el pago de ${pesos(p.monto)} del ${fechaCorta(p.fecha)}?`)) return;
     try {
       const res = await api('DELETE', `/pagos/${p.id}`);
       avisarResultado(res, 'Pago quitado.');
-      await abrirReserva(estado.editando.id);
-      cargarReservas(estado.cargadoDesde).then(ruta).catch(() => {});
+      refrescar('pagos');
     } catch (err) {
       toast(err.message, { error: true });
     }
+  }
+
+  // Sube la foto o el PDF del comprobante. Las fotos grandes se achican antes.
+  async function subirComprobantePago(id, archivo) {
+    const datos = await achicarImagen(archivo);
+    let res;
+    try {
+      res = await fetch(`${BASE}/pagos/${id}/comprobante`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: datos });
+    } catch {
+      throw new ApiError('No hay conexión. Revisá internet y probá de nuevo.', 0, null);
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new ApiError((data && data.error) || 'No se pudo guardar el comprobante.', res.status, data);
+    }
+  }
+
+  async function achicarImagen(archivo) {
+    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type) || archivo.size < 1.5e6) return archivo;
+    try {
+      const img = await createImageBitmap(archivo);
+      const escala = Math.min(1, 2000 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * escala);
+      c.height = Math.round(img.height * escala);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+      return blob || archivo;
+    } catch {
+      return archivo;
+    }
+  }
+
+  // --- Pestaña Mensajes
+
+  function renderPanelMensajes(r, d, info) {
+    const cont = $('[data-panel="mensajes"]');
+    const h = r.huesped || {};
+    const partes = [];
+    if (!linkWhatsApp(h.telefono)) {
+      partes.push(el('p', { class: 'muted', text: 'Cargá su teléfono para escribirle por WhatsApp con los mensajes ya armados.' }),
+        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Cargar teléfono', onclick: editarDesdeFicha }));
+    } else {
+      const mensajes = [];
+      if (info.inv && !info.inv.completada && d.mensajeLink) mensajes.push(['El link para completar sus datos', d.mensajeLink]);
+      if (r.estado === 'cancelada') mensajes.push(['Avisar que se canceló', mensajeWhatsApp(r, 'cancelacion')]);
+      else {
+        if (r.estado === 'confirmada') mensajes.push(['Confirmación', mensajeWhatsApp(r, 'confirmacion')]);
+        if (r.estado === 'confirmada' && saldo(r) > 0) mensajes.push(['Pedir el saldo', mensajeWhatsApp(r, 'saldo')]);
+        mensajes.push(['Recordatorio de la llegada', mensajeWhatsApp(r, 'recordatorio')]);
+      }
+      partes.push(el('p', { class: 'small muted', text: 'Tocá uno y se abre WhatsApp con el mensaje escrito, para revisarlo y mandarlo.' }));
+      partes.push(el('ul', { class: 'mensajes' }, mensajes.map(([titulo, texto]) => el('li', {},
+        el('a', { href: linkWhatsApp(h.telefono, texto), target: '_blank', rel: 'noopener' },
+          el('b', { text: titulo }), el('span', { class: 'mensaje__texto', text: texto }))))));
+    }
+    const a = estado.ajustes || {};
+    partes.push(el('h3', { class: 'sub', text: 'Mails' }));
+    partes.push(el('p', { class: 'small', text: h.email
+      ? `Los mails le llegan solos a ${h.email}: la confirmación, cada pago${a.mailRecordatorio ? ', el recordatorio' : ''} y cualquier cambio.`
+      : 'No tiene mail cargado: los avisos se los tenés que mandar por WhatsApp.' }));
+    cont.replaceChildren(...partes);
+  }
+
+  // --- Acciones de la ficha
+
+  function editarDesdeFicha() {
+    const r = ficha.r;
+    dlgF.close();
+    editarReserva(r, { volver: true });
+  }
+  $('[data-f-editar]').addEventListener('click', editarDesdeFicha);
+
+  // Cambia el estado sin tocar el resto de los datos
+  function cambiarEstado(r, nuevo) {
+    const body = {
+      tipo: r.tipo, estado: nuevo, llegada: r.llegada, salida: r.salida, personas: r.personas || 0,
+      precio: r.precio || 0, nota: r.nota || '', titulo: r.titulo || '',
+      huesped: r.huesped ? { ...r.huesped } : undefined,
+    };
+    return api('PUT', `/reservas/${r.id}`, body);
+  }
+
+  function errorDeEstado(err) {
+    if (err.status === 409 && err.data && err.data.choques) {
+      return toast(`No se puede: esas fechas ya están ocupadas (${err.data.choques.map((c) => c.nombre).join(', ')}).`, { error: true });
+    }
+    toast(err.message, { error: true });
+  }
+
+  async function confirmarReserva(e) {
+    const r = ficha.r;
+    const email = r.huesped && r.huesped.email;
+    if (!confirm(`¿Confirmar la reserva de ${nombreDe(r)}?\n\n${email ? `Le mandamos la confirmación a ${email}.` : 'No tiene mail: después avisale por WhatsApp.'}`)) return;
+    const listo = ocupado(e && e.currentTarget, 'Confirmando…');
+    try {
+      avisarResultado(await cambiarEstado(r, 'confirmada'), 'Reserva confirmada.');
+      await refrescar();
+    } catch (err) { listo(); errorDeEstado(err); }
+  }
+
+  $('[data-f-cancelar]').addEventListener('click', async (e) => {
+    const r = ficha.r;
+    const boton = e.currentTarget;
+    if (r.estado === 'cancelada') {
+      if (!confirm('¿Volver a activar la reserva? Queda pendiente y las fechas se vuelven a ocupar.')) return;
+      const listo = ocupado(boton, 'Activando…');
+      try {
+        await cambiarEstado(r, 'pendiente');
+        toast('La reserva volvió a estar activa. Quedó pendiente.');
+        await refrescar();
+      } catch (err) { errorDeEstado(err); }
+      listo();
+      return;
+    }
+    const email = r.huesped && r.huesped.email;
+    const aviso = r.estado === 'confirmada' && email ? ` Le avisamos a ${email}.` : '';
+    if (!confirm(`¿Cancelar la reserva de ${nombreDe(r)}?\n\nLas fechas quedan libres.${aviso}`)) return;
+    const listo = ocupado(boton, 'Cancelando…');
+    try {
+      avisarResultado(await cambiarEstado(r, 'cancelada'), 'Reserva cancelada.');
+      await refrescar();
+    } catch (err) { errorDeEstado(err); }
+    listo();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Registrar un pago
+
+  const dlgP = $('[data-dialogo-pago]');
+  const formP = $('[data-form-pago]');
+  let pagoNuevo = { que: 'Seña', metodo: 'transferencia', inv: null, archivo: null };
+
+  function abrirPago(que = 'Seña', { inv = null, elegir = false } = {}) {
+    const { r } = ficha;
+    const info = infoFicha();
+    pagoNuevo = { que, metodo: 'transferencia', inv: inv || info.sueltos[0] || null, archivo: null };
+    formP.reset();
+    $('[data-p-fecha]').value = hoy();
+    $('[data-p-archivo-texto]').textContent = 'Adjuntar foto o PDF';
+    $('[data-p-error]').hidden = true;
+    const email = r.huesped && r.huesped.email;
+    const confirmar = $('[data-p-confirmar]');
+    confirmar.hidden = r.estado !== 'pendiente';
+    $('[data-p-confirmar-texto]').textContent = email ? `Confirmar la reserva y mandarle la confirmación a ${email}` : 'Confirmar la reserva';
+    $('[data-p-aviso]').textContent = r.estado === 'confirmada' && email ? `Le mandamos el recibo por mail a ${email}.` : '';
+    if (pagoNuevo.inv) {
+      $('[data-p-usar-texto]').textContent = `Usar el comprobante que subió ${primerNombre(nombreDe(r))} el ${cuando(pagoNuevo.inv.comprobanteSubido)}`;
+      $('[data-p-usar-check]').checked = true;
+    }
+    $('[data-p-que-campo]').hidden = !elegir;
+    $('#dp-titulo').textContent = elegir ? 'Registrar un pago' : (que === 'Saldo' ? 'Registrar el saldo' : 'Registrar la seña');
+    elegirQue(que);
+    elegirMetodo('transferencia');
+    dlgP.showModal();
+    setTimeout(() => $('[data-p-monto]').focus(), 50);
+  }
+
+  function elegirQue(que) {
+    const { r } = ficha;
+    const info = infoFicha();
+    pagoNuevo.que = que;
+    $$('[data-que]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.que === que)));
+    $('[data-p-concepto-campo]').hidden = que !== '';
+    let monto = 0;
+    let ayuda = '';
+    if (que === 'Seña') {
+      monto = Math.max(info.sena - (r.cobrado || 0), 0);
+      if (info.sena) ayuda = `La seña es de ${pesos(info.sena)}.`;
+    } else if (que === 'Saldo') {
+      monto = saldo(r);
+      if (r.precio) ayuda = `Falta pagar ${pesos(saldo(r))}.`;
+    }
+    $('[data-p-monto]').value = monto || '';
+    $('[data-p-sugerido]').textContent = ayuda;
+    $('[data-p-confirmar-check]').checked = que === 'Seña';
+  }
+  $('[data-p-que]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-que]');
+    if (b) elegirQue(b.dataset.que);
+  });
+
+  function elegirMetodo(m) {
+    pagoNuevo.metodo = m;
+    $$('[data-metodo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.metodo === m)));
+    // En efectivo no hay comprobante del huésped para usar
+    $('[data-p-usar]').hidden = !pagoNuevo.inv || m === 'efectivo';
+    actualizarAdjuntar();
+  }
+  $('[data-p-metodo]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-metodo]');
+    if (b) elegirMetodo(b.dataset.metodo);
+  });
+
+  const usaComprobanteDelHuesped = () => !$('[data-p-usar]').hidden && $('[data-p-usar-check]').checked;
+  function actualizarAdjuntar() {
+    $('[data-p-adjuntar]').hidden = usaComprobanteDelHuesped();
+  }
+  $('[data-p-usar-check]').addEventListener('change', actualizarAdjuntar);
+  $('[data-p-archivo]').addEventListener('change', (e) => {
+    pagoNuevo.archivo = e.target.files[0] || null;
+    $('[data-p-archivo-texto]').textContent = pagoNuevo.archivo ? `✓ ${pagoNuevo.archivo.name}` : 'Adjuntar foto o PDF';
+  });
+
+  formP.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = ficha.r;
+    const err = $('[data-p-error]');
+    err.hidden = true;
+    const monto = Math.round(Number($('[data-p-monto]').value));
+    if (!monto || monto <= 0) {
+      err.textContent = 'Poné el monto que pagó.';
+      err.hidden = false;
+      $('[data-p-monto]').focus();
+      return;
+    }
+    const usar = usaComprobanteDelHuesped();
+    const body = {
+      monto,
+      fecha: $('[data-p-fecha]').value || hoy(),
+      concepto: pagoNuevo.que || $('[data-p-concepto]').value.trim() || 'Otro',
+      metodo: pagoNuevo.metodo,
+      invitacionId: usar ? pagoNuevo.inv.id : undefined,
+    };
+    const confirmar = r.estado === 'pendiente' && $('[data-p-confirmar-check]').checked;
+    const listo = ocupado($('[data-p-guardar]'), pagoNuevo.archivo ? 'Subiendo…' : 'Registrando…');
+    try {
+      const res = await api('POST', `/reservas/${r.id}/pagos`, body);
+      let problema = '';
+      if (pagoNuevo.archivo && !usar) {
+        const nuevo = res.reserva.pagos.reduce((x, y) => (y.id > x.id ? y : x));
+        try { await subirComprobantePago(nuevo.id, pagoNuevo.archivo); } catch (e2) { problema = ` Pero el comprobante no se guardó: ${e2.message}`; }
+      }
+      dlgP.close();
+      if (confirmar) {
+        try {
+          avisarResultado(await cambiarEstado(res.reserva, 'confirmada'), `Pago de ${pesos(monto)} registrado y reserva confirmada.${problema}`);
+        } catch (e3) {
+          toast(`Pago registrado, pero no se pudo confirmar: ${e3.message}`, { error: true });
+        }
+      } else if (problema) {
+        toast(`Pago registrado.${problema}`, { error: true });
+      } else {
+        avisarResultado(res, `Pago de ${pesos(monto)} registrado.`);
+      }
+      refrescar('pagos');
+    } catch (e2) {
+      err.textContent = e2.message;
+      err.hidden = false;
+    } finally {
+      listo();
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Link para que el huésped complete sus datos
+
+  const dlgL = $('[data-dialogo-link]');
+  const formL = $('[data-form-link]');
+
+  function guardarPreferencia(clave, valor) {
+    try { localStorage.setItem(`magatia-link-${clave}`, JSON.stringify(valor)); } catch { /* sin almacenamiento */ }
+  }
+  function preferencia(clave, porDefecto) {
+    try { const v = localStorage.getItem(`magatia-link-${clave}`); return v === null ? porDefecto : JSON.parse(v); } catch { return porDefecto; }
+  }
+
+  function abrirLink() {
+    const { r, d } = ficha;
+    const a = estado.ajustes || {};
+    const nombre = primerNombre(nombreDe(r)) || 'el huésped';
+    $('[data-l-titulo]').textContent = `Link para ${nombre}`;
+    $('[data-l-intro]').textContent = `En el link, ${nombre} va a:`;
+    const elegidas = preferencia('secciones', ['acompanantes', 'pago', 'comprobante', 'normas']);
+    const sinBanco = !a.pagoAlias && !a.pagoCbu;
+    const sinNormas = !a.normas;
+    for (const c of $$('[data-l-sec]')) {
+      const sec = c.dataset.lSec;
+      const falta = (sec === 'pago' && sinBanco) || (sec === 'normas' && sinNormas);
+      c.disabled = falta;
+      c.checked = !falta && elegidas.includes(sec);
+      c.closest('.opcion').classList.toggle('is-off', falta);
+    }
+    const otros = (r.personas || 0) - 1;
+    $('[data-l-acomp-texto]').textContent = otros > 0 ? `Nombre y DNI de las otras ${plural(otros, 'persona', 'personas')}` : 'Nombre y DNI de cada acompañante';
+    $('[data-l-pago-texto]').textContent = sinBanco ? 'Primero cargá el alias o el CBU en Ajustes' : `Le mostramos ${a.pagoAlias ? `el alias ${a.pagoAlias}` : 'el CBU'} y el monto`;
+    const cantNormas = (a.normas || '').split('\n').filter((x) => x.trim()).length;
+    $('[data-l-normas-texto]').textContent = sinNormas ? 'Primero cargalas en Ajustes' : `${plural(cantNormas, 'norma', 'normas')} de Ajustes`;
+    $('[data-l-sena]').value = senaDe(r, d.invitaciones || []) || '';
+    const al = preferencia('al', 'pendiente');
+    formL.elements.alCompletar.value = al;
+    $('[data-l-mail-campo]').hidden = true;
+    $('[data-l-mail]').value = '';
+    $('[data-l-error]').hidden = true;
+    verOpcionesLink(false);
+    $('[data-l-armar]').hidden = false;
+    $('[data-l-listo]').hidden = true;
+    $('[data-l-botones]').hidden = false;
+    $('[data-l-fin]').hidden = true;
+    actualizarLink();
+    dlgL.showModal();
+  }
+
+  function actualizarLink() {
+    $('[data-l-sena-campo]').hidden = !$('[data-l-sec="pago"]').checked;
+    const r = ficha.r;
+    const otros = (r.personas || 0) - 1;
+    const sena = Number($('[data-l-sena]').value) || 0;
+    const tiene = (sec) => $(`[data-l-sec="${sec}"]`).checked;
+    const items = ['Completar su nombre, DNI, teléfono y mail'];
+    if (tiene('acompanantes')) items.push(otros > 0 ? `Poner el nombre y DNI de las otras ${plural(otros, 'persona', 'personas')}` : 'Poner el nombre y DNI de quienes vienen');
+    if (tiene('pago')) items.push(sena ? `Ver cómo pagar la seña de ${pesos(sena)}` : 'Ver cómo pagar la seña');
+    if (tiene('comprobante')) items.push('Subir el comprobante');
+    if (tiene('normas')) items.push('Aceptar las normas de la casa');
+    $('[data-l-lista]').replaceChildren(...items.map((t) => el('li', { text: t })));
+    $('[data-l-al-texto]').textContent = formL.elements.alCompletar.value === 'confirmar'
+      ? 'Cuando lo complete, la reserva se confirma sola.'
+      : 'Cuando lo complete, te avisamos y la confirmás vos.';
+  }
+
+  // Las opciones del link se ven solo si las quiere cambiar
+  function verOpcionesLink(ver) {
+    $('[data-l-resumen]').hidden = ver;
+    $('[data-l-opciones]').hidden = !ver;
+    $('[data-l-botones]').hidden = ver;
+    if (!ver) actualizarLink();
+  }
+  $('[data-l-cambiar]').addEventListener('click', () => verOpcionesLink(true));
+  $('[data-l-ok]').addEventListener('click', () => verOpcionesLink(false));
+  $('[data-l-sena]').addEventListener('input', actualizarLink);
+  $$('[data-l-sec]').forEach((c) => c.addEventListener('change', actualizarLink));
+  formL.addEventListener('submit', (e) => e.preventDefault());
+
+  $('[data-l-botones]').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-l-enviar]');
+    if (!b) return;
+    const por = b.dataset.lEnviar;
+    const r = ficha.r;
+    const err = $('[data-l-error]');
+    err.hidden = true;
+    const email = (r.huesped && r.huesped.email) || $('[data-l-mail]').value.trim();
+    if (por === 'mail' && !email) {
+      $('[data-l-mail-campo]').hidden = false;
+      err.textContent = 'No tiene mail cargado. Escribilo arriba y tocá de nuevo "Mandar por mail", o mandáselo por WhatsApp.';
+      err.hidden = false;
+      $('[data-l-mail]').focus();
+      return;
+    }
+    const secciones = $$('[data-l-sec]').filter((c) => c.checked).map((c) => c.dataset.lSec);
+    const body = {
+      secciones,
+      sena: secciones.includes('pago') ? Number($('[data-l-sena]').value) || 0 : 0,
+      alCompletar: formL.elements.alCompletar.value,
+      enviarPor: por,
+      email: por === 'mail' || !(r.huesped && r.huesped.email) ? email : '',
+    };
+    $$('[data-l-enviar]').forEach((x) => { x.disabled = true; });
+    const listo = ocupado(b, por === 'mail' ? 'Mandando…' : 'Armando el link…');
+    try {
+      const out = await api('POST', `/reservas/${r.id}/invitacion`, body);
+      guardarPreferencia('secciones', secciones);
+      guardarPreferencia('al', body.alCompletar);
+      await mostrarLinkListo(por, out, email);
+      refrescar();
+    } catch (e2) {
+      err.textContent = e2.message;
+      err.hidden = false;
+    } finally {
+      listo();
+      $$('[data-l-enviar]').forEach((x) => { x.disabled = false; });
+    }
+  });
+
+  async function mostrarLinkListo(por, out, email) {
+    const r = ficha.r;
+    const link = out.invitacion.link;
+    const caja = $('[data-l-listo]');
+    const partes = [];
+    const ok = (titulo, texto) => el('div', { class: 'listo' }, el('span', { class: 'listo__tick', 'aria-hidden': 'true', text: '✓' }), el('div', {}, el('h3', { text: titulo }), texto ? el('p', { text: texto }) : null));
+    if (por === 'whatsapp') {
+      const wa = linkWhatsApp(r.huesped && r.huesped.telefono, out.mensaje) || `https://wa.me/?text=${encodeURIComponent(out.mensaje)}`;
+      partes.push(ok('Link listo', 'Tocá el botón: se abre WhatsApp con el mensaje y las indicaciones ya escritas. Revisalo y mandalo.'),
+        el('a', { class: 'btn btn--wa btn--ancho', href: wa, target: '_blank', rel: 'noopener', text: 'Abrir WhatsApp' }));
+    } else if (por === 'mail') {
+      partes.push(out.mail === 'enviado'
+        ? ok(`Se lo mandamos a ${email}`, 'Le llega un mail con el link y las indicaciones. Cuando lo complete, te avisamos.')
+        : el('p', { class: 'aviso aviso--error', text: out.mailError || 'No se pudo mandar el mail. Copiá el link y mandalo por WhatsApp.' }));
+    } else {
+      let copiado = false;
+      try { await navigator.clipboard.writeText(link); copiado = true; } catch { /* sin permiso */ }
+      partes.push(ok(copiado ? 'Link copiado' : 'Link listo', copiado ? 'Pegalo en el chat con el huésped.' : 'Copialo con el botón de abajo.'));
+    }
+    partes.push(el('div', { class: 'campo link-copia' },
+      el('label', { for: 'l-link', text: 'El link' }),
+      el('div', { class: 'acciones acciones--fila' },
+        el('input', { id: 'l-link', type: 'text', readonly: true, value: link }),
+        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Copiar', onclick: () => copiar(link, 'Link copiado.') }))));
+    caja.replaceChildren(...partes);
+    $('[data-l-armar]').hidden = true;
+    caja.hidden = false;
+    $('[data-l-botones]').hidden = true;
+    $('[data-l-fin]').hidden = false;
+    toast(por === 'mail' && out.mail === 'enviado' ? `Link mandado por mail a ${email}.` : 'Link listo.', { error: por === 'mail' && out.mail !== 'enviado' });
   }
 
   // WhatsApp con el mensaje armado
@@ -1014,158 +1952,6 @@
     }
   }
 
-  function renderWhatsApp(r) {
-    const sec = $('[data-seccion-whatsapp]');
-    const tel = r.huesped && r.huesped.telefono;
-    sec.hidden = r.tipo !== 'reserva' || !linkWhatsApp(tel);
-    if (sec.hidden) return;
-    const botones = [];
-    const b = (texto, tipo) => el('a', { class: 'btn btn--wa btn--sm', href: linkWhatsApp(tel, mensajeWhatsApp(r, tipo)), target: '_blank', rel: 'noopener', text: texto });
-    if (r.estado === 'cancelada') botones.push(b('Avisar la cancelación', 'cancelacion'));
-    else {
-      botones.push(b('Confirmación', 'confirmacion'), b('Recordatorio', 'recordatorio'));
-      if (saldo(r) > 0) botones.push(b('Pedir el saldo', 'saldo'));
-    }
-    botones.push(el('a', { class: 'btn btn--line btn--sm', href: linkWhatsApp(tel), target: '_blank', rel: 'noopener', text: 'Chat vacío' }));
-    $('[data-botones-wa]').replaceChildren(...botones);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Link para el huésped
-
-  const SECCIONES_LINK = { acompanantes: 'acompañantes', pago: 'seña', comprobante: 'comprobante', normas: 'normas' };
-  let linkReserva = null;
-
-  function guardarPreferencia(clave, valor) {
-    try { localStorage.setItem(`magatia-link-${clave}`, JSON.stringify(valor)); } catch { /* sin almacenamiento */ }
-  }
-  function preferencia(clave, porDefecto) {
-    try { const v = localStorage.getItem(`magatia-link-${clave}`); return v === null ? porDefecto : JSON.parse(v); } catch { return porDefecto; }
-  }
-
-  function renderLink(r, data) {
-    linkReserva = r;
-    const sec = $('[data-seccion-link]');
-    const cont = $('[data-link-estado]');
-    $('[data-link-armar]').hidden = true;
-    const activa = r.tipo === 'reserva' && r.estado !== 'cancelada';
-    const invs = data.invitaciones || [];
-    const inv = invs.find((i) => !i.anulada);
-    const conDatos = invs.find((i) => i.completada);
-    const conComprobante = invs.find((i) => i.comprobanteSubido);
-    sec.hidden = !activa && !conDatos && !conComprobante;
-    if (sec.hidden) return;
-
-    const partes = [];
-    if (inv) {
-      const pide = inv.secciones.map((x) => (x === 'pago' && inv.sena ? `seña de ${pesos(inv.sena)}` : SECCIONES_LINK[x]));
-      const por = { mail: ', mandado por mail', whatsapp: ', para mandar por WhatsApp' }[inv.enviadaPor] || '';
-      partes.push(el('p', { class: 'small', text: `Creado el ${momento(inv.creada)}${por}. Pide sus datos${pide.length ? `, ${pide.join(', ')}` : ''}. Al completarlo, la reserva ${inv.alCompletar === 'confirmar' ? 'se confirma sola' : 'queda pendiente'}.` }));
-      partes.push(inv.completada
-        ? el('p', { class: 'link-ok', text: `Completado el ${momento(inv.completada)}` })
-        : el('p', { class: 'link-espera', text: 'Todavía no lo completó' }));
-    }
-
-    // Lo que mandó el huésped (de este link o de uno anterior)
-    const datos = [];
-    if (conDatos && conDatos.horaLlegada) datos.push(['Llega a las', conDatos.horaLlegada]);
-    if (conDatos && conDatos.normasAceptadas) datos.push(['Normas', `aceptadas el ${momento(conDatos.normasAceptadas)}`]);
-    for (const [n, a] of (data.acompanantes || []).entries()) datos.push([`Persona ${n + 2}`, `${a.nombre}, DNI ${a.dni}`]);
-    if (conDatos && conDatos.comentarios) datos.push(['Comentarios', conDatos.comentarios]);
-    if (datos.length) partes.push(el('ul', { class: 'link-datos' }, datos.map(([k, v]) => el('li', {}, el('b', { text: `${k}: ` }), v))));
-    if (conComprobante) {
-      partes.push(el('p', { class: 'small' }, `Subió el comprobante el ${momento(conComprobante.comprobanteSubido)} · `,
-        el('a', { href: `${BASE}/invitaciones/${conComprobante.id}/comprobante`, target: '_blank', rel: 'noopener', text: 'Ver comprobante' })));
-    }
-
-    const botones = [];
-    if (inv) {
-      botones.push(el('button', {
-        type: 'button', class: 'btn btn--line btn--sm', text: 'Copiar link',
-        onclick: async () => { try { await navigator.clipboard.writeText(inv.link); toast('Link copiado.'); } catch { prompt('Copiá el link:', inv.link); } },
-      }));
-      const tel = r.huesped && r.huesped.telefono;
-      botones.push(el('a', { class: 'btn btn--wa btn--sm', href: linkWhatsApp(tel, data.mensajeLink) || `https://wa.me/?text=${encodeURIComponent(data.mensajeLink || inv.link)}`, target: '_blank', rel: 'noopener', text: 'Mandar por WhatsApp' }));
-    }
-    if (activa && r.llegada >= hoy()) {
-      botones.push(el('button', { type: 'button', class: `btn ${inv ? 'btn--line' : 'btn--gold'} btn--sm`, text: inv ? 'Armar otro' : 'Armar link para el huésped', onclick: () => abrirArmarLink(r) }));
-    }
-    if (inv) {
-      botones.push(el('button', {
-        type: 'button', class: 'btn btn--danger btn--sm', text: 'Anular',
-        onclick: async () => {
-          if (!confirm('¿Anular el link? El huésped ya no va a poder usarlo.')) return;
-          try { await api('DELETE', `/invitaciones/${inv.id}`); toast('Link anulado.'); abrirReserva(r.id); } catch (err) { toast(err.message, { error: true }); }
-        },
-      }));
-    }
-    if (!inv && !activa) partes.push(el('p', { class: 'small muted', text: 'La reserva está cancelada: no se puede armar un link.' }));
-    else if (!inv && r.llegada < hoy()) partes.push(el('p', { class: 'small muted', text: 'La reserva ya empezó: no se puede armar un link.' }));
-    if (botones.length) partes.push(el('div', { class: 'acciones' }, botones));
-    cont.replaceChildren(...partes);
-  }
-
-  function abrirArmarLink(r) {
-    const caja = $('[data-link-armar]');
-    const secciones = preferencia('secciones', ['acompanantes', 'pago', 'comprobante', 'normas']);
-    $$('[data-lk-sec]').forEach((c) => { c.checked = secciones.includes(c.dataset.lkSec); });
-    const pct = (estado.ajustes && estado.ajustes.senaPorcentaje) || 0;
-    $('[data-lk-sena]').value = r.precio && pct ? Math.round((r.precio * pct) / 100 / 1000) * 1000 : '';
-    $('[data-lk-al]').value = preferencia('al', 'pendiente');
-    const mail = (r.huesped && r.huesped.email) || '';
-    $('[data-lk-mail]').value = mail;
-    $('[data-lk-por]').value = mail ? 'mail' : 'whatsapp';
-    $('[data-lk-error]').hidden = true;
-    actualizarArmar();
-    caja.hidden = false;
-    const acciones = $('[data-link-estado] .acciones');
-    if (acciones) acciones.hidden = true;
-    caja.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-
-  function actualizarArmar() {
-    $('[data-lk-sena-campo]').hidden = !$('[data-lk-sec="pago"]').checked;
-    $('[data-lk-mail-campo]').hidden = $('[data-lk-por]').value !== 'mail';
-  }
-  $$('[data-lk-sec]').forEach((c) => c.addEventListener('change', actualizarArmar));
-  $('[data-lk-por]').addEventListener('change', actualizarArmar);
-  $('[data-lk-cancelar]').addEventListener('click', () => {
-    $('[data-link-armar]').hidden = true;
-    const acciones = $('[data-link-estado] .acciones');
-    if (acciones) acciones.hidden = false;
-  });
-  // Enter en estos campos no guarda la reserva
-  $$('[data-link-armar] input').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }));
-
-  $('[data-lk-crear]').addEventListener('click', async () => {
-    const r = linkReserva;
-    const secciones = $$('[data-lk-sec]').filter((c) => c.checked).map((c) => c.dataset.lkSec);
-    const body = {
-      secciones,
-      sena: secciones.includes('pago') ? Number($('[data-lk-sena]').value) || 0 : 0,
-      alCompletar: $('[data-lk-al]').value,
-      enviarPor: $('[data-lk-por]').value,
-      email: $('[data-lk-mail]').value,
-    };
-    const boton = $('[data-lk-crear]');
-    boton.disabled = true;
-    try {
-      const out = await api('POST', `/reservas/${r.id}/invitacion`, body);
-      guardarPreferencia('secciones', secciones);
-      guardarPreferencia('al', body.alCompletar);
-      if (body.enviarPor === 'mail' && out.mail === 'enviado') toast(`Link mandado por mail a ${body.email}.`);
-      else if (out.mailError) toast(out.mailError, { error: true });
-      else if (body.enviarPor === 'whatsapp') toast('Link creado. Tocá "Mandar por WhatsApp" para enviarlo.');
-      else toast('Link creado. Copialo y mandáselo.');
-      await abrirReserva(r.id);
-    } catch (err) {
-      const p = $('[data-lk-error]');
-      p.textContent = err.message;
-      p.hidden = false;
-    }
-    boton.disabled = false;
-  });
-
   function renderHistorial(ul, eventos) {
     ul.replaceChildren(...eventos.map((ev) => el('li', {},
       el('time', { datetime: ev.momento, text: momento(ev.momento) }),
@@ -1179,8 +1965,9 @@
   let huespedTimer;
   async function verHuespedes() {
     const q = $('[data-buscar-huesped]').value.trim();
-    const { huespedes } = await api('GET', `/huespedes?q=${encodeURIComponent(q)}`);
     const ul = $('[data-lista-huespedes]');
+    ul.replaceChildren(el('li', {}, cargando(q ? 'Buscando…' : 'Cargando…')));
+    const { huespedes } = await api('GET', `/huespedes?q=${encodeURIComponent(q)}`);
     ul.replaceChildren(...huespedes.map((h) => el('li', {}, el('button', { type: 'button', class: 'item', onclick: () => abrirHuesped(h) },
       el('div', {},
         el('div', { class: 'item__titulo', text: h.nombre }),
@@ -1219,6 +2006,7 @@
     e.preventDefault();
     const body = {};
     for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) body[k] = formH.elements[k].value;
+    const listo = ocupado(e.submitter || formH.querySelector('[type=submit]'), 'Guardando…');
     try {
       await api('PUT', `/huespedes/${huespedActual.id}`, body);
       dlgH.close();
@@ -1229,6 +2017,7 @@
       p.textContent = err.message;
       p.hidden = false;
     }
+    listo();
   });
   // Al abrir una estadía desde la ficha, se cierra la ficha
   $('[data-estadias]').addEventListener('click', (e) => { if (e.target.closest('.item')) dlgH.close(); });
@@ -1265,6 +2054,7 @@
     e.preventDefault();
     const f = formA2.elements;
     const body = { nombre: f.nombre.value, personas: Number(f.personas.value) || 0, telefono: f.telefono.value, nota: f.nota.value };
+    const listo = ocupado(e.submitter || formA2.querySelector('[type=submit]'), 'Guardando…');
     try {
       await api('PUT', `/airbnb/${encodeURIComponent(airbnbActual.clave)}`, body);
       dlgA.close();
@@ -1276,6 +2066,7 @@
       p.textContent = err.message;
       p.hidden = false;
     }
+    listo();
   });
 
   // ---------------------------------------------------------------------------
@@ -1283,6 +2074,10 @@
 
   async function verNumeros() {
     $('[data-anio]').textContent = estado.anio;
+    $('[data-kpis]').replaceChildren(cargando());
+    $('[data-tabla-meses]').replaceChildren();
+    $('[data-tabla-total]').replaceChildren();
+    $('[data-por-metodo]').hidden = true;
     const [st, hist] = await Promise.all([api('GET', `/estadisticas?anio=${estado.anio}`), api('GET', '/historial')]);
     const pct = (x) => `${Math.round(x * 100)}%`;
     const t = st.total;
@@ -1297,6 +2092,11 @@
       el(tag, {}, el('span', { class: 'barra' }, el('i', { style: `width:${Math.round(m.ocupacion * 100)}%` })), pct(m.ocupacion)),
       el(tag, { text: m.directas }), el(tag, { text: m.airbnb }), el(tag, { text: m.bloqueadas }),
       el(tag, { text: m.ingresos ? pesos(m.ingresos) : '—' }), el(tag, { text: m.cobrado ? pesos(m.cobrado) : '—' }));
+    const pm = st.porMetodo || {};
+    const nombresMetodo = { transferencia: 'transferencia', efectivo: 'efectivo', mercadopago: 'Mercado Pago', otro: 'otras formas', '': 'sin forma de pago cargada' };
+    const partesMetodo = Object.keys(nombresMetodo).filter((k) => pm[k]).map((k) => `${pesos(pm[k])} por ${nombresMetodo[k]}`);
+    $('[data-por-metodo]').textContent = partesMetodo.length ? `Cobrado en ${estado.anio}: ${partesMetodo.join(', ')}.` : '';
+    $('[data-por-metodo]').hidden = !partesMetodo.length;
     $('[data-tabla-meses]').replaceChildren(...st.meses.map((m) => fila(m)));
     $('[data-tabla-total]').replaceChildren(fila(t));
     $('[data-nota-numeros]').textContent = 'Directas, Airbnb y bloqueadas son noches. Los ingresos son solo de reservas directas confirmadas (Airbnb no comparte precios en su calendario) y se reparten por noche. '
@@ -1312,6 +2112,11 @@
   // Ajustes
 
   const formA = $('[data-ajustes]');
+  // Si falta algo en una parte cerrada, se abre para que se vea
+  formA.addEventListener('invalid', (e) => {
+    const d = e.target.closest('details');
+    if (d) d.open = true;
+  }, true);
 
   function filaRegla(r = {}) {
     const fila = el('div', { class: 'fila fila--3', style: 'align-items:end' },
@@ -1377,15 +2182,16 @@
         noches: Number($('[data-r="noches"]', fila).value) || 1,
       })),
     };
-    msg.textContent = 'Guardando…';
+    msg.textContent = '';
+    const listo = ocupado(e.submitter || formA.querySelector('[type=submit]'), 'Guardando…');
     try {
       estado.ajustes = await api('PUT', '/ajustes', body);
-      msg.textContent = '';
       toast('Ajustes guardados.');
       await cargarResumen();
     } catch (err) {
       msg.textContent = err.message;
     }
+    listo();
   });
 
   $('[data-copiar]').addEventListener('click', async () => {

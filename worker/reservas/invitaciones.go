@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,6 +43,62 @@ const (
 )
 
 const maxComprobante = 10 << 20
+
+// Límites de las páginas públicas
+const (
+	maxLinksMalos          = 20 // links inválidos por conexión en una hora
+	maxEnviosPorLink       = 10 // veces que se manda el formulario de un link en una hora
+	maxEnviosPorIP         = 30
+	maxComprobantesPorHora = 6
+	maxComprobantesPorDia  = 20
+	maxComprobantesPorIP   = 20
+)
+
+// limite: como mucho max usos de clave en la ventana.
+type limite struct {
+	clave   string
+	max     int
+	ventana time.Duration
+}
+
+// dentroDelLimite revisa (sin anotar) que la clave no haya pasado su límite.
+// Si lo pasó, responde 429 y devuelve false.
+func (s *Server) dentroDelLimite(w http.ResponseWriter, ctx context.Context, db DB, l limite) bool {
+	n, err := db.UsosRecientes(ctx, l.clave, s.now().Add(-l.ventana))
+	if err != nil {
+		log.Printf("límites: %v", err) // si la base falla, no se frena a nadie por esto
+		return true
+	}
+	if n >= l.max {
+		w.Header().Set("Retry-After", strconv.Itoa(int(l.ventana.Seconds())))
+		writeJSON(w, http.StatusTooManyRequests, apiError{"Hubo demasiados intentos seguidos. Esperá un rato y probá de nuevo, o escribinos por WhatsApp al " + whatsappDueno + "."})
+		return false
+	}
+	return true
+}
+
+// usarLimites revisa todos los límites y, si ninguno se pasó, anota el uso en cada uno.
+func (s *Server) usarLimites(w http.ResponseWriter, ctx context.Context, db DB, ls ...limite) bool {
+	for _, l := range ls {
+		if !s.dentroDelLimite(w, ctx, db, l) {
+			return false
+		}
+	}
+	for _, l := range ls {
+		if err := db.AnotarUso(ctx, l.clave, s.now()); err != nil {
+			log.Printf("límites: %v", err)
+		}
+	}
+	return true
+}
+
+// ipDe es la IP de quien pide (Cloudflare la pone en CF-Connecting-IP).
+func ipDe(r *http.Request) string {
+	if ip := r.Header.Get("CF-Connecting-IP"); ip != "" {
+		return ip
+	}
+	return "local"
+}
 
 // Invitacion es un link de reserva y lo que respondió el huésped.
 type Invitacion struct {
@@ -408,12 +465,17 @@ func (s *Server) verComprobante(w http.ResponseWriter, r *http.Request, _ Config
 		errorDB(w, "ver comprobante", err)
 		return
 	}
+	s.mostrarArchivo(w, r, inv.Comprobante, fmt.Sprintf("comprobante-reserva-%d", inv.ReservaID))
+}
+
+// mostrarArchivo responde con un comprobante guardado (solo con sesión).
+func (s *Server) mostrarArchivo(w http.ResponseWriter, r *http.Request, clave, nombre string) {
 	archivos, err := s.archivos()
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, apiError{"No se pueden leer los archivos ahora."})
 		return
 	}
-	datos, tipo, err := archivos.Leer(r.Context(), inv.Comprobante)
+	datos, tipo, err := archivos.Leer(r.Context(), clave)
 	if err != nil {
 		log.Printf("leer comprobante: %v", err)
 		writeJSON(w, http.StatusNotFound, apiError{"No se encontró el archivo."})
@@ -421,11 +483,40 @@ func (s *Server) verComprobante(w http.ResponseWriter, r *http.Request, _ Config
 	}
 	h := w.Header()
 	h.Set("Content-Type", tipo)
-	h.Set("Content-Disposition", fmt.Sprintf(`inline; filename="comprobante-reserva-%d%s"`, inv.ReservaID, extension(tipo)))
+	h.Set("Content-Disposition", fmt.Sprintf(`inline; filename="%s%s"`, nombre, extension(tipo)))
 	h.Set("Cache-Control", "private, no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Robots-Tag", "noindex, nofollow")
 	_, _ = w.Write(datos)
+}
+
+// guardarComprobante lee el archivo del cuerpo (foto o PDF), revisa qué es y
+// lo guarda en la carpeta de la reserva. Si algo falla, ya respondió.
+func (s *Server) guardarComprobante(w http.ResponseWriter, r *http.Request, reservaID int64) (string, string, bool) {
+	archivos, err := s.archivos()
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, apiError{"Ahora no se pueden subir archivos. Mandanos el comprobante por WhatsApp."})
+		return "", "", false
+	}
+	datos, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxComprobante))
+	if err != nil {
+		writeJSON(w, http.StatusRequestEntityTooLarge, apiError{"El archivo es muy grande (máximo 10 MB). Probá con una captura de pantalla."})
+		return "", "", false
+	}
+	tipo := tipoComprobante(datos)
+	if tipo == "" {
+		writeJSON(w, http.StatusUnsupportedMediaType, apiError{"Subí una foto (JPG o PNG) o un PDF."})
+		return "", "", false
+	}
+	sufijo := make([]byte, 4)
+	_, _ = rand.Read(sufijo)
+	clave := fmt.Sprintf("comprobantes/reserva-%d/%s-%s%s", reservaID, s.now().UTC().Format("20060102-150405"), hex.EncodeToString(sufijo), extension(tipo))
+	if err := archivos.Guardar(r.Context(), clave, tipo, datos); err != nil {
+		log.Printf("guardar comprobante: %v", err)
+		writeJSON(w, http.StatusServiceUnavailable, apiError{"No pudimos guardar el archivo. Probá de nuevo o mandalo por WhatsApp."})
+		return "", "", false
+	}
+	return clave, tipo, true
 }
 
 func (s *Server) archivos() (Archivos, error) {
@@ -560,7 +651,7 @@ func (s *Server) invitacionPublica(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	inv, res, ok := s.cargarInvitacion(w, ctx, db, r.PathValue("token"))
+	inv, res, ok := s.cargarInvitacion(w, r, db)
 	if !ok {
 		return
 	}
@@ -576,6 +667,12 @@ func (s *Server) invitacionPublica(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, apiError{"Método no permitido."})
+		return
+	}
+	// Cada envío manda mails: se frena si se repite demasiado
+	if !s.usarLimites(w, ctx, db,
+		limite{fmt.Sprintf("envio:%d", inv.ID), maxEnviosPorLink, time.Hour},
+		limite{"envio-ip:" + ipDe(r), maxEnviosPorIP, time.Hour}) {
 		return
 	}
 
@@ -696,7 +793,7 @@ func (s *Server) subirComprobante(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	inv, res, ok := s.cargarInvitacion(w, ctx, db, r.PathValue("token"))
+	inv, res, ok := s.cargarInvitacion(w, r, db)
 	if !ok {
 		return
 	}
@@ -704,30 +801,17 @@ func (s *Server) subirComprobante(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiError{"Este link no pide comprobante."})
 		return
 	}
-	archivos, err := s.archivos()
-	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, apiError{"Ahora no se pueden subir archivos. Mandanos el comprobante por WhatsApp."})
+	if !s.usarLimites(w, ctx, db,
+		limite{fmt.Sprintf("comprobante:%d", inv.ID), maxComprobantesPorHora, time.Hour},
+		limite{fmt.Sprintf("comprobante-dia:%d", inv.ID), maxComprobantesPorDia, 24 * time.Hour},
+		limite{"comprobante-ip:" + ipDe(r), maxComprobantesPorIP, time.Hour}) {
 		return
 	}
-	datos, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxComprobante))
-	if err != nil {
-		writeJSON(w, http.StatusRequestEntityTooLarge, apiError{"El archivo es muy grande (máximo 10 MB). Probá con una captura de pantalla."})
-		return
-	}
-	tipo := tipoComprobante(datos)
-	if tipo == "" {
-		writeJSON(w, http.StatusUnsupportedMediaType, apiError{"Subí una foto (JPG o PNG) o un PDF."})
+	clave, tipo, ok := s.guardarComprobante(w, r, res.ID)
+	if !ok {
 		return
 	}
 	now := s.now()
-	sufijo := make([]byte, 4)
-	_, _ = rand.Read(sufijo)
-	clave := fmt.Sprintf("comprobantes/reserva-%d/%s-%s%s", res.ID, now.UTC().Format("20060102-150405"), hex.EncodeToString(sufijo), extension(tipo))
-	if err := archivos.Guardar(ctx, clave, tipo, datos); err != nil {
-		log.Printf("guardar comprobante: %v", err)
-		writeJSON(w, http.StatusServiceUnavailable, apiError{"No pudimos guardar el archivo. Probá de nuevo o mandalo por WhatsApp."})
-		return
-	}
 	if err := db.GuardarComprobante(ctx, inv.ID, clave, tipo, now); err != nil {
 		errorDB(w, "comprobante", err)
 		return
@@ -763,15 +847,28 @@ func (s *Server) cabecerasPublicas(w http.ResponseWriter, r *http.Request, cfg C
 }
 
 // cargarInvitacion busca el link y revisa que siga activo. Si no, responde.
-func (s *Server) cargarInvitacion(w http.ResponseWriter, ctx context.Context, db DB, token string) (Invitacion, Reserva, bool) {
+func (s *Server) cargarInvitacion(w http.ResponseWriter, r *http.Request, db DB) (Invitacion, Reserva, bool) {
 	const pedirOtro = " Escribinos por WhatsApp al " + whatsappDueno + " y te mandamos uno nuevo."
-	if !tokenRe.MatchString(token) {
+	ctx := r.Context()
+	token := r.PathValue("token")
+	// Quien prueba links al azar queda frenado una hora
+	malos := "link-malo:" + ipDe(r)
+	if !s.dentroDelLimite(w, ctx, db, limite{malos, maxLinksMalos, time.Hour}) {
+		return Invitacion{}, Reserva{}, false
+	}
+	invalido := func() {
+		if err := db.AnotarUso(ctx, malos, s.now()); err != nil {
+			log.Printf("límites: %v", err)
+		}
 		writeJSON(w, http.StatusNotFound, apiError{"Este link no es válido. Revisá que esté completo." + pedirOtro})
+	}
+	if !tokenRe.MatchString(token) {
+		invalido()
 		return Invitacion{}, Reserva{}, false
 	}
 	inv, err := db.InvitacionPorToken(ctx, token)
 	if errors.Is(err, errNoExiste) {
-		writeJSON(w, http.StatusNotFound, apiError{"Este link no es válido. Revisá que esté completo." + pedirOtro})
+		invalido()
 		return inv, Reserva{}, false
 	}
 	if err != nil {

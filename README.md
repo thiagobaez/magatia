@@ -78,7 +78,10 @@ El mismo Worker junta las reservas de **Airbnb** con las **directas** (las que l
 
 - **Calendario en la web** (sección de contacto): consulta `/api/disponibilidad` en cada visita. El Worker lee en ese momento el calendario de Airbnb y le suma las reservas directas. Solo muestra días libres u ocupados, nunca nombres. Si Airbnb no responde, usa la última copia que pudo leer.
 - **Panel** en [panel.magatia.com.ar](https://panel.magatia.com.ar/), con contraseña. Desde ahí:
-  - Calendario con todo junto, reservas directas (pendientes o confirmadas), bloqueos de fechas, cobros y señas, fichas de huéspedes.
+  - Calendario con todo junto, reservas directas (pendientes o confirmadas), bloqueos de fechas y fichas de huéspedes.
+  - **Ficha de cada reserva:** arriba, qué hay que hacer ahora con su botón; abajo, en pestañas, el huésped, los pagos y los mensajes de WhatsApp. El historial queda plegado al pie.
+  - **Nueva reserva de a un paso:** fechas (avisa si están ocupadas), quién viene y precio. Ajustes y las secciones que se usan poco (Huéspedes, Números) están en "Más".
+  - **Pagos:** cada pago con su forma (efectivo, transferencia, Mercado Pago) y su comprobante, el que subió el huésped o una foto que se carga desde el panel. Al registrar la seña se puede confirmar la reserva en el mismo paso.
   - Reservas de Airbnb con botón **Ver en Airbnb** y el final del teléfono. Airbnb no comparte el nombre del huésped: se le puede cargar nombre, personas, teléfono y una nota, que se ven en el calendario y en el resumen del día.
   - Los teléfonos se cargan con país (banderita y código, Argentina por defecto).
   - **Link para el huésped:** desde cada reserva se arma un link (`reserva.html#código`) para que el huésped complete sus datos y DNI, los de sus acompañantes, vea cómo pagar la seña, suba el comprobante y acepte las normas. Se elige qué pide cada link, si al completarlo la reserva se confirma sola y si se manda por mail o WhatsApp. Los comprobantes quedan en R2 (bucket `magatia-archivos`).

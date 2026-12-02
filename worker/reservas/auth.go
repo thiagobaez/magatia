@@ -17,6 +17,7 @@ const (
 	cookieSesion     = "__Host-magatia_admin"
 	duracionSesion   = 30 * 24 * time.Hour
 	maxFallos        = 5
+	maxFallosPorDia  = 20
 	ventanaFallos    = 15 * time.Minute
 	minLargoPassword = 12
 )
@@ -68,7 +69,9 @@ func (s *Server) conSesion(next handlerConSesion) http.HandlerFunc {
 			writeJSON(w, http.StatusUnauthorized, apiError{"Tu sesión venció. Ingresá de nuevo."})
 			return
 		}
-		if r.Method == http.MethodPost && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		// JSON o un archivo: otro sitio no puede mandar ninguno de los dos sin permiso del navegador
+		if ct := r.Header.Get("Content-Type"); r.Method == http.MethodPost &&
+			!strings.HasPrefix(ct, "application/json") && ct != "application/octet-stream" {
 			writeJSON(w, http.StatusUnsupportedMediaType, apiError{"Formato no válido."})
 			return
 		}
@@ -113,6 +116,11 @@ func (s *Server) ingresar(w http.ResponseWriter, r *http.Request) {
 	}
 	if fallos >= maxFallos {
 		writeJSON(w, http.StatusTooManyRequests, apiError{"Demasiados intentos. Esperá 15 minutos y probá de nuevo."})
+		return
+	}
+	// Además, un tope por día: frena a quien prueba de a poco para no llegar a los 5
+	if delDia, err := db.IntentosFallidos(r.Context(), ip, now.Add(-24*time.Hour)); err == nil && delDia >= maxFallosPorDia {
+		writeJSON(w, http.StatusTooManyRequests, apiError{"Demasiados intentos por hoy. Probá de nuevo mañana."})
 		return
 	}
 

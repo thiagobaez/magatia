@@ -91,12 +91,40 @@ func (r Reserva) Email() string {
 
 // Pago es un cobro de una reserva (seña, saldo, extras).
 type Pago struct {
-	ID        int64  `json:"id,omitempty"`
-	ReservaID int64  `json:"reservaId,omitempty"`
-	Fecha     string `json:"fecha"`
-	Monto     int64  `json:"monto"`
-	Concepto  string `json:"concepto,omitempty"`
-	Creado    string `json:"creado,omitempty"`
+	ID              int64  `json:"id,omitempty"`
+	ReservaID       int64  `json:"reservaId,omitempty"`
+	Fecha           string `json:"fecha"`
+	Monto           int64  `json:"monto"`
+	Concepto        string `json:"concepto,omitempty"`
+	Metodo          string `json:"metodo,omitempty"` // efectivo | transferencia | mercadopago | otro
+	Comprobante     string `json:"-"`                // clave del archivo
+	ComprobanteTipo string `json:"comprobanteTipo,omitempty"`
+	// InvitacionID: el comprobante es el que subió el huésped por ese link
+	InvitacionID int64  `json:"invitacionId,omitempty"`
+	Creado       string `json:"creado,omitempty"`
+}
+
+// Formas de pago
+const (
+	MetodoEfectivo      = "efectivo"
+	MetodoTransferencia = "transferencia"
+	MetodoMercadoPago   = "mercadopago"
+	MetodoOtro          = "otro"
+)
+
+// NombreMetodo es la forma de pago para mostrar.
+func NombreMetodo(m string) string {
+	switch m {
+	case MetodoEfectivo:
+		return "Efectivo"
+	case MetodoTransferencia:
+		return "Transferencia"
+	case MetodoMercadoPago:
+		return "Mercado Pago"
+	case MetodoOtro:
+		return "Otro"
+	}
+	return ""
 }
 
 // Consulta es lo que llega por el formulario de la web.
@@ -342,6 +370,9 @@ func limpiarPago(p *Pago) string {
 	}
 	if utf8.RuneCountInString(p.Concepto) > 80 {
 		return "El concepto es demasiado largo."
+	}
+	if p.Metodo != "" && NombreMetodo(p.Metodo) == "" {
+		return "Elegí cómo pagó: efectivo, transferencia, Mercado Pago u otro."
 	}
 	return ""
 }

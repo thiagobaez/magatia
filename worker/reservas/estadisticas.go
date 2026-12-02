@@ -30,6 +30,8 @@ type estadisticas struct {
 	SaldoPendiente int64  `json:"saldoPendiente"` // de las reservas confirmadas que vienen
 	ConSaldo       int    `json:"conSaldo"`
 	DesdeAirbnb    string `json:"desdeAirbnb,omitempty"` // primera estadía de Airbnb registrada
+	// Lo cobrado en el año según la forma de pago ("" son los pagos sin ese dato)
+	PorMetodo map[string]int64 `json:"porMetodo"`
 }
 
 func (s *Server) verEstadisticas(w http.ResponseWriter, r *http.Request, cfg Config, db DB) {
@@ -125,9 +127,11 @@ func (s *Server) verEstadisticas(w http.ResponseWriter, r *http.Request, cfg Con
 			m.Bloqueadas++
 		}
 	}
+	out.PorMetodo = map[string]int64{}
 	for _, p := range pagos {
 		if mes, err := strconv.Atoi(p.Fecha[5:7]); err == nil && mes >= 1 && mes <= 12 {
 			out.Meses[mes-1].Cobrado += p.Monto
+			out.PorMetodo[p.Metodo] += p.Monto
 		}
 	}
 

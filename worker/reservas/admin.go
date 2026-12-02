@@ -360,15 +360,21 @@ func (s *Server) agregarPago(w http.ResponseWriter, r *http.Request, cfg Config,
 		return
 	}
 	p.ReservaID = id
+	p.Comprobante, p.ComprobanteTipo = "", ""
+	// El comprobante que subió el huésped por su link queda con este pago
+	if p.InvitacionID != 0 {
+		inv, err := db.Invitacion(ctx, p.InvitacionID)
+		if err != nil || inv.ReservaID != id || inv.Comprobante == "" {
+			writeJSON(w, http.StatusBadRequest, apiError{"No encontramos el comprobante que subió el huésped."})
+			return
+		}
+		p.Comprobante, p.ComprobanteTipo = inv.Comprobante, inv.ComprobanteTipo
+	}
 	if err := db.AgregarPago(ctx, &p, s.now()); err != nil {
 		errorDB(w, "agregar pago", err)
 		return
 	}
-	detalle := pesos(p.Monto) + " del " + fechaCorta(p.Fecha)
-	if p.Concepto != "" {
-		detalle += " (" + p.Concepto + ")"
-	}
-	s.registrar(ctx, db, id, "Pago registrado", detalle)
+	s.registrar(ctx, db, id, "Pago registrado", detallePago(p))
 
 	final, err := db.Reserva(ctx, id)
 	if err != nil {
@@ -396,7 +402,7 @@ func (s *Server) borrarPago(w http.ResponseWriter, r *http.Request, cfg Config, 
 		errorDB(w, "borrar pago", err)
 		return
 	}
-	s.registrar(ctx, db, p.ReservaID, "Pago eliminado", pesos(p.Monto)+" del "+fechaCorta(p.Fecha))
+	s.registrar(ctx, db, p.ReservaID, "Pago eliminado", detallePago(p))
 	final, err := db.Reserva(ctx, p.ReservaID)
 	if err != nil {
 		errorDB(w, "borrar pago", err)
@@ -407,6 +413,69 @@ func (s *Server) borrarPago(w http.ResponseWriter, r *http.Request, cfg Config, 
 		out.Mail, out.MailError = s.avisarHuesped(ctx, cfg, db, final, mailPagoBorrado(final, p, cfg))
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// detallePago resume un pago para el historial: "$ 50.000 del 3 dic (Seña, transferencia)".
+func detallePago(p Pago) string {
+	d := pesos(p.Monto) + " del " + fechaCorta(p.Fecha)
+	var extra []string
+	if p.Concepto != "" {
+		extra = append(extra, p.Concepto)
+	}
+	if m := NombreMetodo(p.Metodo); m != "" {
+		extra = append(extra, strings.ToLower(m[:1])+m[1:])
+	}
+	if len(extra) > 0 {
+		d += " (" + strings.Join(extra, ", ") + ")"
+	}
+	return d
+}
+
+// subirComprobantePago guarda la foto o el PDF del comprobante de un pago que
+// carga el dueño (por ejemplo, la captura que le mandaron por WhatsApp).
+func (s *Server) subirComprobantePago(w http.ResponseWriter, r *http.Request, _ Config, db DB) {
+	id, ok := idDe(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	p, err := db.Pago(ctx, id)
+	if errors.Is(err, errNoExiste) {
+		writeJSON(w, http.StatusNotFound, apiError{"Ese pago ya no existe."})
+		return
+	}
+	if err != nil {
+		errorDB(w, "comprobante del pago", err)
+		return
+	}
+	clave, tipo, ok := s.guardarComprobante(w, r, p.ReservaID)
+	if !ok {
+		return
+	}
+	if err := db.GuardarComprobantePago(ctx, id, clave, tipo); err != nil {
+		errorDB(w, "comprobante del pago", err)
+		return
+	}
+	s.registrar(ctx, db, p.ReservaID, "Comprobante cargado", detallePago(p))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// verComprobantePago muestra el comprobante de un pago.
+func (s *Server) verComprobantePago(w http.ResponseWriter, r *http.Request, _ Config, db DB) {
+	id, ok := idDe(w, r)
+	if !ok {
+		return
+	}
+	p, err := db.Pago(r.Context(), id)
+	if errors.Is(err, errNoExiste) || (err == nil && p.Comprobante == "") {
+		writeJSON(w, http.StatusNotFound, apiError{"Ese pago no tiene comprobante."})
+		return
+	}
+	if err != nil {
+		errorDB(w, "ver comprobante", err)
+		return
+	}
+	s.mostrarArchivo(w, r, p.Comprobante, fmt.Sprintf("comprobante-reserva-%d", p.ReservaID))
 }
 
 // ---------------------------------------------------------------------------

@@ -295,6 +295,9 @@ func mailPago(r Reserva, p Pago, cfg Config) Mensaje {
 	if p.Concepto != "" {
 		m.Filas = append(m.Filas, FilaMail{Etiqueta: "Concepto", Valor: p.Concepto})
 	}
+	if f := NombreMetodo(p.Metodo); f != "" && p.Metodo != MetodoOtro {
+		m.Filas = append(m.Filas, FilaMail{Etiqueta: "Forma de pago", Valor: f})
+	}
 	m.Filas = append(m.Filas, filasCobro(r)...)
 	m.Cierre = []string{"¡Gracias!"}
 	return m

@@ -13,12 +13,19 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icono-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icono-192.png">
+  <link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
+  <!-- Mientras arranca: el logo y "Cargando…", como la web -->
+  <div class="arranque" data-arranque role="status">
+    <img src="logo.png" alt="Magatia Alojamiento" width="520" height="149">
+    <p><span class="girando" aria-hidden="true"></span>Cargando…</p>
+  </div>
+
   <header class="top">
     <div class="top__bar">
-      <h1><span>Magatia</span> reservas</h1>
+      <h1 class="marca"><a href="#calendario"><img src="logo.png" alt="Magatia Alojamiento" width="520" height="149"></a><span class="marca__panel">Reservas</span></h1>
       <div class="acciones">
         <span class="top__estado" data-estado-airbnb hidden></span>
         <button class="btn btn--ghost" type="button" data-salir hidden>Salir</button>
@@ -28,23 +35,24 @@
       <a href="#calendario" data-tab="calendario">Calendario</a>
       <a href="#reservas" data-tab="reservas">Reservas</a>
       <a href="#consultas" data-tab="consultas">Consultas <span class="badge" data-badge-consultas hidden></span></a>
-      <a href="#huespedes" data-tab="huespedes">Huéspedes</a>
-      <a href="#numeros" data-tab="numeros">Números</a>
-      <a href="#ajustes" data-tab="ajustes">Ajustes</a>
+      <a href="#mas" data-tab="mas">Más</a>
     </nav>
   </header>
 
   <main>
     <!-- Ingreso -->
-    <section class="vista" data-vista="login" hidden>
-      <form class="card login" data-login>
-        <h2 style="margin-bottom:14px">Ingresá al panel</h2>
+    <section class="vista ingreso" data-vista="login" hidden>
+      <img class="ingreso__logo" src="logo.png" alt="Magatia Alojamiento" width="520" height="149">
+      <form class="ingreso__caja" data-login>
+        <h2>Panel de reservas</h2>
+        <p class="ingreso__bajada">El calendario, las reservas y los pagos del departamento.</p>
+        <input type="text" name="usuario" autocomplete="username" value="magatia" hidden>
         <div class="campo">
           <label for="password">Contraseña</label>
           <input id="password" name="password" type="password" autocomplete="current-password" required>
         </div>
-        <button class="btn btn--gold" type="submit" style="width:100%">Ingresar</button>
-        <p class="ayuda" role="status" aria-live="polite" data-login-msg></p>
+        <button class="btn btn--gold btn--ancho" type="submit">Ingresar</button>
+        <p class="ingreso__msg" role="alert" aria-live="polite" data-login-msg></p>
       </form>
     </section>
 
@@ -101,6 +109,15 @@
       </div>
     </section>
 
+    <!-- Más: lo que se usa poco -->
+    <section class="vista" data-vista="mas" hidden>
+      <nav class="mas" aria-label="Más secciones">
+        <a class="mas__item card" href="#huespedes"><b>Huéspedes</b><span>Buscar a alguien y ver sus estadías</span></a>
+        <a class="mas__item card" href="#numeros"><b>Números</b><span>Ocupación, lo cobrado y lo que falta cobrar</span></a>
+        <a class="mas__item card" href="#ajustes"><b>Ajustes</b><span>Horarios, datos para la seña, normas y mails</span></a>
+      </nav>
+    </section>
+
     <!-- Huéspedes -->
     <section class="vista" data-vista="huespedes" hidden>
       <div class="card">
@@ -124,6 +141,7 @@
           </div>
         </div>
         <div class="kpis" data-kpis></div>
+        <p class="por-metodo" data-por-metodo hidden></p>
         <div class="tabla-wrap" style="margin-top:16px">
           <table class="tabla">
             <thead>
@@ -151,7 +169,10 @@
     <!-- Ajustes -->
     <section class="vista" data-vista="ajustes" hidden>
       <form class="card" data-ajustes>
-        <div class="card__head"><h2>Llegada y salida</h2></div>
+        <div class="card__head"><h2>Ajustes</h2></div>
+        <p class="small muted" style="margin-top:-6px">Tocá una parte para verla o cambiarla.</p>
+        <details class="ajuste">
+        <summary>Horarios y llegada</summary>
         <div class="fila fila--2">
           <div class="campo">
             <label for="a-entrada">Horario de entrada</label>
@@ -166,9 +187,10 @@
           <label for="a-indicaciones">Indicaciones para la llegada <span class="opcional">(van en la confirmación y el recordatorio)</span></label>
           <textarea id="a-indicaciones" name="indicaciones" maxlength="2000" rows="4" placeholder="Por ejemplo: dónde retirar la llave, cómo entrar a la cochera, la clave del wifi…"></textarea>
         </div>
+        </details>
 
-        <div class="seccion">
-          <h3>Mínimo de noches</h3>
+        <details class="ajuste">
+          <summary>Mínimo de noches</summary>
           <div class="campo" style="max-width:220px">
             <label for="a-minimo">Mínimo general</label>
             <input id="a-minimo" name="minimoNoches" type="number" min="1" max="30" required>
@@ -176,10 +198,10 @@
           <p class="ayuda">Para temporadas: la web no deja consultar estadías más cortas si la llegada cae entre estas fechas.</p>
           <div data-reglas></div>
           <button class="btn btn--line btn--sm" type="button" data-agregar-regla>Agregar temporada</button>
-        </div>
+        </details>
 
-        <div class="seccion">
-          <h3>Link de reserva</h3>
+        <details class="ajuste">
+          <summary>Datos para la seña y normas</summary>
           <p class="ayuda" style="margin-bottom:8px">Lo que ve el huésped en su link cuando le pedís la seña o que acepte las normas.</p>
           <div class="fila fila--2">
             <div class="campo"><label for="a-alias">Alias</label><input id="a-alias" name="pagoAlias" type="text" maxlength="40" autocomplete="off"></div>
@@ -195,10 +217,10 @@
             <label for="a-normas">Normas de la casa <span class="opcional">(una por renglón)</span></label>
             <textarea id="a-normas" name="normas" maxlength="3000" rows="5"></textarea>
           </div>
-        </div>
+        </details>
 
-        <div class="seccion">
-          <h3>Mails automáticos</h3>
+        <details class="ajuste">
+          <summary>Mails automáticos</summary>
           <p class="ayuda" style="margin-bottom:8px">La confirmación, los cambios, los pagos y las cancelaciones se mandan siempre que el huésped tenga mail.</p>
           <label class="check"><input type="checkbox" name="mailRecordatorio"> Recordatorio antes de llegar</label>
           <div class="campo" style="max-width:220px;margin-left:30px">
@@ -212,7 +234,7 @@
           </div>
           <label class="check"><input type="checkbox" name="mailResumen"> Resumen para mí a las 8, cuando hay llegadas, salidas o consultas</label>
           <label class="check"><input type="checkbox" name="mailAvisoAirbnb"> Avisarme si el calendario de Airbnb deja de responder</label>
-        </div>
+        </details>
 
         <div class="hoja__foot" style="position:static;padding:16px 0 0;border:0;background:none">
           <span class="ayuda" role="status" aria-live="polite" data-ajustes-msg></span>
@@ -220,8 +242,8 @@
         </div>
       </form>
 
-      <div class="card" data-card-airbnb>
-        <div class="card__head"><h2>Conexión con Airbnb</h2></div>
+      <details class="card ajuste ajuste--card" data-card-airbnb>
+        <summary>Conexión con Airbnb</summary>
         <p class="muted small" data-airbnb-detalle></p>
         <div data-link-export hidden>
           <label for="link-export">Link para que Airbnb bloquee tus reservas directas</label>
@@ -236,13 +258,13 @@
           </ol>
           <p class="ayuda">No compartas este link.</p>
         </div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card__head"><h2>Usar como app</h2></div>
+      <details class="card ajuste ajuste--card">
+        <summary>Usar como app en el celular</summary>
         <p class="muted small">En el celular, abrí este panel y elegí "Agregar a la pantalla de inicio" (en iPhone, desde el botón Compartir de Safari). Queda con el ícono de Magatia.</p>
         <button class="btn btn--line btn--sm" type="button" data-instalar hidden>Instalar en este dispositivo</button>
-      </div>
+      </details>
     </section>
   </main>
 
@@ -260,188 +282,263 @@
         <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
       </div>
       <div class="hoja__body">
-        <div class="segmento" role="group" aria-label="Tipo">
-          <button type="button" data-tipo="reserva" aria-pressed="true">Reserva</button>
-          <button type="button" data-tipo="bloqueo" aria-pressed="false">Bloquear fechas</button>
-        </div>
+        <p class="paso-n" data-paso-n hidden></p>
 
-        <div data-solo-reserva>
-          <div class="campo" style="position:relative">
-            <label for="r-nombre">Nombre del huésped</label>
-            <input id="r-nombre" name="nombre" type="text" maxlength="80" autocomplete="off" required>
-            <ul class="sugerencias" data-sugerencias hidden></ul>
-            <p class="ayuda" data-ficha-ayuda hidden></p>
+        <!-- Paso 1: las fechas -->
+        <div data-paso="1">
+          <h3 class="paso__preg">¿Qué fechas?</h3>
+          <div class="segmento" role="group" aria-label="Tipo" data-solo-nueva>
+            <button type="button" data-tipo="reserva" aria-pressed="true">Reserva</button>
+            <button type="button" data-tipo="bloqueo" aria-pressed="false">Bloquear fechas</button>
           </div>
           <div class="fila fila--2">
             <div class="campo">
-              <label for="r-email">Mail <span class="opcional">(para mandarle los avisos)</span></label>
-              <input id="r-email" name="email" type="email" maxlength="120" autocomplete="off">
+              <label for="r-llegada">Llega</label>
+              <input id="r-llegada" name="llegada" type="date" required>
+            </div>
+            <div class="campo">
+              <label for="r-salida">Se va</label>
+              <input id="r-salida" name="salida" type="date" required>
+            </div>
+          </div>
+          <p class="ayuda" data-noches style="margin:-4px 0 12px"></p>
+          <div class="campo" data-solo-bloqueo hidden>
+            <label for="r-titulo">Motivo <span class="opcional">(solo lo ves vos)</span></label>
+            <input id="r-titulo" name="titulo" type="text" maxlength="80" placeholder="Arreglos, uso propio…">
+          </div>
+        </div>
+
+        <!-- Paso 2: quién viene -->
+        <div data-paso="2">
+          <div data-solo-reserva>
+            <h3 class="paso__preg">¿Quién viene?</h3>
+            <div class="campo" style="position:relative">
+              <label for="r-nombre">Nombre</label>
+              <input id="r-nombre" name="nombre" type="text" maxlength="80" autocomplete="off" required>
+              <ul class="sugerencias" data-sugerencias hidden></ul>
+              <p class="ayuda" data-ficha-ayuda hidden></p>
             </div>
             <div class="campo">
               <label for="r-tel">Teléfono</label>
               <input id="r-tel" name="telefono" type="tel" maxlength="40" autocomplete="off">
             </div>
-          </div>
-        </div>
-        <div class="campo" data-solo-bloqueo hidden>
-          <label for="r-titulo">Motivo <span class="opcional">(solo lo ves vos)</span></label>
-          <input id="r-titulo" name="titulo" type="text" maxlength="80" placeholder="Arreglos, uso propio…">
-        </div>
-
-        <div class="fila fila--2">
-          <div class="campo">
-            <label for="r-llegada">Llegada</label>
-            <input id="r-llegada" name="llegada" type="date" required>
-          </div>
-          <div class="campo">
-            <label for="r-salida">Salida</label>
-            <input id="r-salida" name="salida" type="date" required>
-          </div>
-        </div>
-        <p class="ayuda" data-noches style="margin:-4px 0 12px"></p>
-
-        <div data-solo-reserva>
-          <div class="fila fila--3">
             <div class="campo">
-              <label for="r-personas">Personas</label>
+              <label for="r-email">Mail <span class="opcional">(si tiene, le llegan los avisos)</span></label>
+              <input id="r-email" name="email" type="email" maxlength="120" autocomplete="off">
+            </div>
+            <div class="campo" style="max-width:220px">
+              <label for="r-personas">¿Cuántas personas?</label>
               <select id="r-personas" name="personas">
                 <option value="0">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
               </select>
             </div>
-            <div class="campo">
-              <label for="r-precio">Precio total ($)</label>
-              <input id="r-precio" name="precio" type="number" min="0" step="1" inputmode="numeric">
-            </div>
-            <div class="campo">
-              <label for="r-estado">Estado</label>
-              <select id="r-estado" name="estado">
-                <option value="pendiente">Pendiente</option>
-                <option value="confirmada">Confirmada</option>
-                <option value="cancelada">Cancelada</option>
-              </select>
-            </div>
+            <details class="seccion" data-ficha-extra>
+              <summary>DNI, patente y notas</summary>
+              <div class="fila fila--2" style="margin-top:12px">
+                <div class="campo">
+                  <label for="r-dni">DNI</label>
+                  <input id="r-dni" name="dni" type="text" maxlength="20" autocomplete="off">
+                </div>
+                <div class="campo">
+                  <label for="r-patente">Patente <span class="opcional">(cochera)</span></label>
+                  <input id="r-patente" name="patente" type="text" maxlength="20" autocomplete="off" style="text-transform:uppercase">
+                </div>
+              </div>
+              <div class="campo">
+                <label for="r-notas-huesped">Notas sobre el huésped</label>
+                <textarea id="r-notas-huesped" name="notasHuesped" maxlength="1000" rows="2"></textarea>
+              </div>
+            </details>
           </div>
-          <p class="aviso aviso--info small" data-aviso-mail hidden></p>
-
-          <details class="seccion" data-ficha-extra>
-            <summary>Más datos del huésped (DNI, patente, notas)</summary>
-            <div class="fila fila--2" style="margin-top:12px">
-              <div class="campo">
-                <label for="r-dni">DNI</label>
-                <input id="r-dni" name="dni" type="text" maxlength="20" autocomplete="off">
-              </div>
-              <div class="campo">
-                <label for="r-patente">Patente <span class="opcional">(cochera)</span></label>
-                <input id="r-patente" name="patente" type="text" maxlength="20" autocomplete="off" style="text-transform:uppercase">
-              </div>
-            </div>
-            <div class="campo">
-              <label for="r-notas-huesped">Notas sobre el huésped</label>
-              <textarea id="r-notas-huesped" name="notasHuesped" maxlength="1000" rows="2"></textarea>
-            </div>
-          </details>
         </div>
 
-        <div class="campo" style="margin-top:12px">
-          <label for="r-nota">Nota de la reserva <span class="opcional">(solo la ves vos)</span></label>
-          <textarea id="r-nota" name="nota" maxlength="1000" rows="2"></textarea>
+        <!-- Paso 3: el precio -->
+        <div data-paso="3">
+          <div data-solo-reserva>
+            <h3 class="paso__preg">¿Cuánto sale?</h3>
+            <div class="campo" style="max-width:260px">
+              <label for="r-precio">Precio total ($) <span class="opcional">(si todavía no sabés, dejalo vacío)</span></label>
+              <input id="r-precio" class="monto" name="precio" type="number" min="0" step="1" inputmode="numeric">
+            </div>
+            <fieldset class="opciones" data-solo-nueva>
+              <legend>¿Ya está confirmada?</legend>
+              <label class="radio"><input type="radio" name="estado" value="pendiente" checked> <span><b>Todavía no</b><small>Las fechas quedan apartadas. Después le pedís los datos y la seña.</small></span></label>
+              <label class="radio"><input type="radio" name="estado" value="confirmada"> <span><b>Sí, ya está confirmada</b><small data-confirmada-texto>Le mandamos la confirmación por mail.</small></span></label>
+            </fieldset>
+            <div class="campo">
+              <label for="r-nota">Nota <span class="opcional">(solo la ves vos)</span></label>
+              <textarea id="r-nota" name="nota" maxlength="1000" rows="2"></textarea>
+            </div>
+          </div>
         </div>
 
         <div class="aviso aviso--error" data-choques hidden>
-          <strong>Esas fechas se pisan con:</strong>
+          <strong>Esas fechas ya están ocupadas por:</strong>
           <ul data-choques-lista></ul>
           <div class="acciones">
+            <button class="btn btn--line btn--sm" type="button" data-cambiar-fechas>Cambiar las fechas</button>
             <button class="btn btn--danger btn--sm" type="button" data-forzar>Guardar igual</button>
           </div>
         </div>
         <p class="aviso aviso--error" role="alert" data-error-reserva hidden></p>
 
-        <!-- Solo al editar -->
-        <div data-solo-existente hidden>
-          <div class="seccion" data-seccion-link>
-            <h3>Link para el huésped</h3>
-            <div data-link-estado></div>
-            <div class="link-armar" data-link-armar hidden>
-              <p class="ayuda" style="margin-bottom:10px">El huésped completa sus datos desde el link. Elegí qué más le aparece:</p>
-              <label class="check"><input type="checkbox" data-lk-sec="acompanantes"> Nombre y DNI de los acompañantes</label>
-              <label class="check"><input type="checkbox" data-lk-sec="pago"> Datos para pagar la seña</label>
-              <div class="campo" style="max-width:220px;margin-left:30px" data-lk-sena-campo>
-                <label for="lk-sena">Seña ($)</label>
-                <input id="lk-sena" type="number" min="0" step="1" inputmode="numeric" data-lk-sena>
-              </div>
-              <label class="check"><input type="checkbox" data-lk-sec="comprobante"> Subir el comprobante de la transferencia</label>
-              <label class="check"><input type="checkbox" data-lk-sec="normas"> Aceptar las normas de la casa</label>
-              <div class="fila fila--2" style="margin-top:12px">
-                <div class="campo">
-                  <label for="lk-al">Cuando lo complete, la reserva</label>
-                  <select id="lk-al" data-lk-al>
-                    <option value="pendiente">Queda pendiente (la confirmás vos)</option>
-                    <option value="confirmar">Se confirma sola</option>
-                  </select>
-                </div>
-                <div class="campo">
-                  <label for="lk-por">Mandarlo por</label>
-                  <select id="lk-por" data-lk-por>
-                    <option value="mail">Mail (se manda solo)</option>
-                    <option value="whatsapp">WhatsApp (con el mensaje listo)</option>
-                    <option value="link">Solo copiar el link</option>
-                  </select>
-                </div>
-              </div>
-              <div class="campo" data-lk-mail-campo>
-                <label for="lk-mail">Mail del huésped</label>
-                <input id="lk-mail" type="email" maxlength="120" autocomplete="off" data-lk-mail>
-              </div>
-              <p class="aviso aviso--error" role="alert" data-lk-error hidden></p>
-              <div class="acciones">
-                <button class="btn btn--gold btn--sm" type="button" data-lk-crear>Crear link</button>
-                <button class="btn btn--line btn--sm" type="button" data-lk-cancelar>Cancelar</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="seccion" data-seccion-pagos>
-            <h3>Cobros</h3>
-            <div class="cobro" data-cobro></div>
-            <ul class="pagos" data-pagos></ul>
-            <details>
-              <summary>Registrar un pago</summary>
-              <div class="fila fila--3" style="margin-top:10px">
-                <div class="campo">
-                  <label for="p-monto">Monto ($)</label>
-                  <input id="p-monto" type="number" min="1" step="1" inputmode="numeric" data-p-monto>
-                </div>
-                <div class="campo">
-                  <label for="p-fecha">Fecha</label>
-                  <input id="p-fecha" type="date" data-p-fecha>
-                </div>
-                <div class="campo">
-                  <label for="p-concepto">Concepto</label>
-                  <input id="p-concepto" type="text" maxlength="80" list="conceptos" data-p-concepto placeholder="Seña">
-                  <datalist id="conceptos"><option value="Seña"><option value="Saldo"><option value="Extra"></datalist>
-                </div>
-              </div>
-              <button class="btn btn--dark btn--sm" type="button" data-agregar-pago>Registrar pago</button>
-              <p class="ayuda">Si la reserva está confirmada y tiene mail, al huésped le llega el comprobante.</p>
-            </details>
-          </div>
-
-          <div class="seccion" data-seccion-whatsapp>
-            <h3>WhatsApp</h3>
-            <p class="ayuda" style="margin-bottom:8px">Abre WhatsApp con el mensaje ya escrito, para revisarlo y mandarlo.</p>
-            <div class="acciones" data-botones-wa></div>
-          </div>
-
-          <details class="seccion">
-            <summary>Historial de esta reserva</summary>
-            <ul class="historial" style="margin-top:10px" data-historial-reserva></ul>
-          </details>
-        </div>
       </div>
       <div class="hoja__foot">
         <button class="btn btn--danger btn--sm" type="button" data-eliminar hidden>Eliminar sin avisar</button>
+        <button class="btn btn--line" type="button" data-atras hidden>Volver</button>
         <span></span>
         <button class="btn btn--gold" type="submit" data-guardar>Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ficha de una reserva: todo lo de la reserva, separado en pestañas -->
+  <dialog class="hoja hoja--ficha" data-dialogo-ficha aria-labelledby="f-nombre">
+    <div class="ficha__head">
+      <div class="ficha__titulo">
+        <h2 id="f-nombre" data-f-nombre></h2>
+        <span class="estado" data-f-estado></span>
+        <button class="cerrar cerrar--oscuro" type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <div class="ficha__fechas">
+        <div><span>Llega</span><strong data-f-llega></strong></div>
+        <div><span>Se va</span><strong data-f-sale></strong></div>
+      </div>
+      <p class="ficha__datos" data-f-datos></p>
+    </div>
+
+    <div class="ficha__cuerpo">
+      <section class="ahora" data-f-ahora aria-live="polite"></section>
+
+      <div class="solapas" role="tablist" aria-label="Partes de la reserva" data-f-solapas>
+        <button type="button" role="tab" id="sol-huesped" aria-controls="pan-huesped" data-solapa="huesped">Huésped</button>
+        <button type="button" role="tab" id="sol-pagos" aria-controls="pan-pagos" data-solapa="pagos">Pagos</button>
+        <button type="button" role="tab" id="sol-mensajes" aria-controls="pan-mensajes" data-solapa="mensajes">Mensajes</button>
+      </div>
+      <div class="panel-solapa" role="tabpanel" id="pan-huesped" aria-labelledby="sol-huesped" data-panel="huesped"></div>
+      <div class="panel-solapa" role="tabpanel" id="pan-pagos" aria-labelledby="sol-pagos" data-panel="pagos" hidden></div>
+      <div class="panel-solapa" role="tabpanel" id="pan-mensajes" aria-labelledby="sol-mensajes" data-panel="mensajes" hidden></div>
+      <details class="seccion historial-plegado">
+        <summary>Historial de cambios</summary>
+        <ul class="historial" data-f-historial></ul>
+      </details>
+    </div>
+
+    <div class="hoja__foot">
+      <button class="btn btn--danger btn--sm" type="button" data-f-cancelar>Cancelar reserva</button>
+      <button class="btn btn--dark" type="button" data-f-editar>Cambiar datos</button>
+    </div>
+  </dialog>
+
+  <!-- Registrar un pago -->
+  <dialog class="hoja hoja--chica" data-dialogo-pago aria-labelledby="dp-titulo">
+    <form method="dialog" data-form-pago novalidate>
+      <div class="hoja__head">
+        <h2 id="dp-titulo">Registrar un pago</h2>
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <div class="hoja__body">
+        <fieldset class="opciones" data-p-que-campo>
+          <legend>¿Qué está pagando?</legend>
+          <div class="segmento segmento--ancho" data-p-que>
+            <button type="button" data-que="Seña" aria-pressed="true">Seña</button>
+            <button type="button" data-que="Saldo" aria-pressed="false">Saldo</button>
+            <button type="button" data-que="" aria-pressed="false">Otra cosa</button>
+          </div>
+        </fieldset>
+        <div class="campo" data-p-concepto-campo hidden>
+          <label for="p-concepto">¿Qué es?</label>
+          <input id="p-concepto" type="text" maxlength="80" placeholder="Por ejemplo: noche extra, limpieza" data-p-concepto>
+        </div>
+        <div class="fila fila--2">
+          <div class="campo">
+            <label for="p-monto">Monto ($)</label>
+            <input id="p-monto" class="monto" type="number" min="1" step="1" inputmode="numeric" required data-p-monto>
+            <p class="ayuda" data-p-sugerido></p>
+          </div>
+          <div class="campo">
+            <label for="p-fecha">Fecha</label>
+            <input id="p-fecha" type="date" required data-p-fecha>
+          </div>
+        </div>
+        <fieldset class="opciones">
+          <legend>¿Cómo pagó?</legend>
+          <div class="metodos" data-p-metodo>
+            <button type="button" data-metodo="efectivo" aria-pressed="false">Efectivo</button>
+            <button type="button" data-metodo="transferencia" aria-pressed="true">Transferencia</button>
+            <button type="button" data-metodo="mercadopago" aria-pressed="false">Mercado Pago</button>
+            <button type="button" data-metodo="otro" aria-pressed="false">Otro</button>
+          </div>
+        </fieldset>
+        <div class="campo" data-p-comprobante-campo>
+          <span class="label">Comprobante <span class="opcional">(opcional)</span></span>
+          <label class="check" data-p-usar hidden><input type="checkbox" data-p-usar-check> <span data-p-usar-texto></span></label>
+          <label class="btn btn--line btn--sm archivo" data-p-adjuntar>
+            <input type="file" accept="image/*,application/pdf" data-p-archivo>
+            <span data-p-archivo-texto>Adjuntar foto o PDF</span>
+          </label>
+        </div>
+        <label class="check check--destacado" data-p-confirmar hidden><input type="checkbox" data-p-confirmar-check checked> <span data-p-confirmar-texto>Confirmar la reserva</span></label>
+        <p class="ayuda" data-p-aviso></p>
+        <p class="aviso aviso--error" role="alert" data-p-error hidden></p>
+      </div>
+      <div class="hoja__foot">
+        <button class="btn btn--line" type="button" data-cerrar>Volver</button>
+        <button class="btn btn--gold" type="submit" data-p-guardar>Registrar pago</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Link para que el huésped complete sus datos -->
+  <dialog class="hoja hoja--chica" data-dialogo-link aria-labelledby="dl-titulo">
+    <form method="dialog" data-form-link novalidate>
+      <div class="hoja__head">
+        <h2 id="dl-titulo" data-l-titulo>Pedirle los datos</h2>
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <div class="hoja__body" data-l-armar>
+        <!-- Primero, en una frase, lo que se le pide. Las opciones, solo si las quiere cambiar -->
+        <div data-l-resumen>
+          <p class="l-resumen__titulo" data-l-intro></p>
+          <ul class="tildes" data-l-lista></ul>
+          <p class="small muted" data-l-al-texto></p>
+          <button class="btn-texto" type="button" data-l-cambiar>Cambiar lo que le pido</button>
+          <div class="campo" data-l-mail-campo hidden>
+            <label for="l-mail">Su mail</label>
+            <input id="l-mail" type="email" maxlength="120" autocomplete="off" data-l-mail>
+          </div>
+        </div>
+        <div data-l-opciones hidden>
+        <p class="small">Tildá lo que le querés pedir. Su nombre, DNI, teléfono y mail se los pide siempre.</p>
+        <div class="opcion-lista">
+          <label class="opcion"><input type="checkbox" data-l-sec="acompanantes"><span><b>Quiénes vienen</b><small data-l-acomp-texto>Nombre y DNI de cada acompañante</small></span></label>
+          <label class="opcion"><input type="checkbox" data-l-sec="pago"><span><b>Cómo pagar la seña</b><small data-l-pago-texto>Alias, CBU y el monto</small></span></label>
+          <div class="campo opcion__extra" data-l-sena-campo>
+            <label for="l-sena">Seña ($)</label>
+            <input id="l-sena" class="monto" type="number" min="0" step="1" inputmode="numeric" data-l-sena>
+          </div>
+          <label class="opcion"><input type="checkbox" data-l-sec="comprobante"><span><b>Que suba el comprobante</b><small>Una foto o el PDF de la transferencia</small></span></label>
+          <label class="opcion"><input type="checkbox" data-l-sec="normas"><span><b>Que acepte las normas de la casa</b><small data-l-normas-texto>Las que cargaste en Ajustes</small></span></label>
+        </div>
+        <fieldset class="opciones">
+          <legend>Cuando lo complete</legend>
+          <label class="radio"><input type="radio" name="alCompletar" value="pendiente" checked> <span><b>La confirmo yo</b><small>Queda pendiente hasta que veas la seña</small></span></label>
+          <label class="radio"><input type="radio" name="alCompletar" value="confirmar"> <span><b>Se confirma sola</b><small>Le llega la confirmación apenas lo completa</small></span></label>
+        </fieldset>
+        <button class="btn btn--gold btn--ancho" type="button" data-l-ok>Listo</button>
+        </div>
+        <p class="aviso aviso--error" role="alert" data-l-error hidden></p>
+      </div>
+      <div class="hoja__body" data-l-listo hidden></div>
+      <div class="hoja__foot hoja__foot--envio" data-l-botones>
+        <p class="envio__preg">¿Cómo se lo mandás?</p>
+        <button class="btn btn--wa" type="button" data-l-enviar="whatsapp">Mandar por WhatsApp</button>
+        <button class="btn btn--dark" type="button" data-l-enviar="mail">Mandar por mail</button>
+        <button class="btn btn--line" type="button" data-l-enviar="link">Copiar el link</button>
+      </div>
+      <div class="hoja__foot" data-l-fin hidden>
+        <span></span>
+        <button class="btn btn--gold" type="button" data-cerrar>Listo</button>
       </div>
     </form>
   </dialog>
@@ -518,7 +615,7 @@
     </form>
   </dialog>
 
-  <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+  <div class="toast" role="status" aria-live="polite" popover="manual" data-toast hidden></div>
 
   <script src="panel.js"></script>
 </body>

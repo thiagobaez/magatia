@@ -815,6 +815,54 @@ func TestLinkDeReserva(t *testing.T) {
 		t.Fatalf("ver comprobante: %d %s", rec.Code, rec.Header().Get("Content-Type"))
 	}
 
+	// La seña con el comprobante que subió el huésped
+	var conComp respuestaGuardado
+	if code := e.pedir("POST", "/api/admin/reservas/"+id+"/pagos", map[string]any{"fecha": "2027-01-05", "monto": 90000, "concepto": "Seña",
+		"metodo": "transferencia", "invitacionId": creada.Invitacion.ID}, &conComp); code != http.StatusCreated {
+		t.Fatalf("pago con comprobante del huésped: %d", code)
+	}
+	pg := conComp.Reserva.Pagos[0]
+	if pg.Metodo != "transferencia" || pg.ComprobanteTipo != "application/pdf" || pg.InvitacionID != creada.Invitacion.ID {
+		t.Fatalf("pago: %+v", pg)
+	}
+	if m := e.ultimosMails(); len(m) != 1 || !strings.Contains(m[0].HTML, "Transferencia") {
+		t.Fatalf("el recibo dice la forma de pago: %v", m)
+	}
+	verPago := func(pid int64) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "https://www.magatia.com.ar/api/admin/pagos/"+itoa(pid)+"/comprobante", nil)
+		req.AddCookie(e.cookie)
+		rec := httptest.NewRecorder()
+		e.mux.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := verPago(pg.ID); rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), pdf) {
+		t.Fatalf("ver comprobante del pago: %d", rec.Code)
+	}
+	if code := e.pedir("POST", "/api/admin/reservas/"+id+"/pagos", map[string]any{"fecha": "2027-01-05", "monto": 1, "metodo": "cheque"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("forma de pago inválida: %d", code)
+	}
+	// Saldo en efectivo y después le cargo la foto del recibo
+	var efectivo respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas/"+id+"/pagos", map[string]any{"fecha": "2027-01-06", "monto": 10000, "metodo": "efectivo"}, &efectivo)
+	pid := efectivo.Reserva.Pagos[1].ID
+	if rec := verPago(pid); rec.Code != http.StatusNotFound {
+		t.Fatalf("sin comprobante: %d", rec.Code)
+	}
+	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 20)...)
+	req = httptest.NewRequest("POST", "https://www.magatia.com.ar/api/admin/pagos/"+itoa(pid)+"/comprobante", bytes.NewReader(png))
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("Origin", origen)
+	req.AddCookie(e.cookie)
+	rec = httptest.NewRecorder()
+	e.mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("subir comprobante del pago: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := verPago(pid); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("ver comprobante cargado: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	e.ultimosMails()
+
 	// Un link nuevo anula el anterior
 	var otro respuestaInvitacion
 	if code := e.pedir("POST", "/api/admin/reservas/"+id+"/invitacion", map[string]any{"secciones": []string{}, "alCompletar": "pendiente", "enviarPor": "whatsapp"}, &otro); code != http.StatusCreated {
@@ -851,4 +899,60 @@ func TestLinkQueQuedaPendiente(t *testing.T) {
 	if code := e.pedir("POST", "/api/invitacion/"+token+"/comprobante", nil, nil); code != http.StatusBadRequest {
 		t.Fatalf("este link no pide comprobante: %d", code)
 	}
+}
+
+func TestLimitesDelLinkYDelIngreso(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	var g respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Sofía Paz", "", "2027-03-10", "2027-03-12", "pendiente"), &g)
+	var creada respuestaInvitacion
+	e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/invitacion", map[string]any{"secciones": []string{}, "alCompletar": "pendiente", "enviarPor": "link"}, &creada)
+	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
+
+	// El mismo formulario muchas veces: a partir del límite se frena (y no salen más mails)
+	datos := map[string]any{"nombre": "Sofía Paz", "dni": "28999111", "telefono": "343 4123456", "email": "sofia@example.com"}
+	for i := 0; i < maxEnviosPorLink; i++ {
+		if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != 200 {
+			t.Fatalf("envío %d: %d", i+1, code)
+		}
+	}
+	e.ultimosMails()
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != http.StatusTooManyRequests {
+		t.Fatalf("envío de más: %d", code)
+	}
+	if len(e.ultimosMails()) != 0 {
+		t.Fatal("frenado no manda mails")
+	}
+	if code := e.pedir("GET", "/api/invitacion/"+token, nil, nil); code != 200 {
+		t.Fatalf("verlo sigue andando: %d", code)
+	}
+
+	// Links al azar: después de varios inválidos, esa conexión queda frenada (incluso con el bueno)
+	for i := 0; i < maxLinksMalos; i++ {
+		if code := e.pedir("GET", "/api/invitacion/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"+string(rune('A'+i%26)), nil, nil); code != http.StatusNotFound {
+			t.Fatalf("link inventado %d: %d", i, code)
+		}
+	}
+	if code := e.pedir("GET", "/api/invitacion/"+token, nil, nil); code != http.StatusTooManyRequests {
+		t.Fatalf("después de probar links al azar: %d", code)
+	}
+	e.now = e.now.Add(time.Hour + time.Minute)
+	if code := e.pedir("GET", "/api/invitacion/"+token, nil, nil); code != 200 {
+		t.Fatalf("pasada la hora: %d", code)
+	}
+
+	// Contraseña: tope por día aunque se espere entre tandas
+	e.cookie = nil
+	for tanda := 0; tanda < maxFallosPorDia/maxFallos; tanda++ {
+		for i := 0; i < maxFallos; i++ {
+			e.pedir("POST", "/api/admin/ingresar", map[string]string{"password": "mal"}, nil)
+		}
+		e.now = e.now.Add(ventanaFallos + time.Minute)
+	}
+	if code := e.pedir("POST", "/api/admin/ingresar", map[string]string{"password": testPassword}, nil); code != http.StatusTooManyRequests {
+		t.Fatalf("después de %d fallos en el día: %d", maxFallosPorDia, code)
+	}
+	e.now = e.now.Add(24 * time.Hour)
+	e.ingresar()
 }

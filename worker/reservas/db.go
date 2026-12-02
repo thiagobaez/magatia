@@ -235,7 +235,7 @@ func (d DB) ReservasDeHuesped(ctx context.Context, id int64) ([]Reserva, error) 
 // Pagos
 
 func (d DB) Pagos(ctx context.Context, reservaID int64) ([]Pago, error) {
-	rows, err := d.SQL.QueryContext(ctx, `SELECT id, reserva_id, fecha, monto, concepto, creado
+	rows, err := d.SQL.QueryContext(ctx, `SELECT id, reserva_id, fecha, monto, concepto, metodo, comprobante, comprobante_tipo, invitacion_id, creado
 		FROM pagos WHERE reserva_id = ? ORDER BY fecha, id`, reservaID)
 	if err != nil {
 		return nil, err
@@ -244,7 +244,7 @@ func (d DB) Pagos(ctx context.Context, reservaID int64) ([]Pago, error) {
 	var out []Pago
 	for rows.Next() {
 		var p Pago
-		if err := rows.Scan(&p.ID, &p.ReservaID, &p.Fecha, &p.Monto, &p.Concepto, &p.Creado); err != nil {
+		if err := rows.Scan(&p.ID, &p.ReservaID, &p.Fecha, &p.Monto, &p.Concepto, &p.Metodo, &p.Comprobante, &p.ComprobanteTipo, &p.InvitacionID, &p.Creado); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -254,8 +254,9 @@ func (d DB) Pagos(ctx context.Context, reservaID int64) ([]Pago, error) {
 
 func (d DB) AgregarPago(ctx context.Context, p *Pago, ahora time.Time) error {
 	p.Creado = ahora.UTC().Format(time.RFC3339)
-	res, err := d.SQL.ExecContext(ctx, `INSERT INTO pagos (reserva_id, fecha, monto, concepto, creado)
-		VALUES (?, ?, ?, ?, ?)`, p.ReservaID, p.Fecha, p.Monto, p.Concepto, p.Creado)
+	res, err := d.SQL.ExecContext(ctx, `INSERT INTO pagos (reserva_id, fecha, monto, concepto, metodo,
+		comprobante, comprobante_tipo, invitacion_id, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ReservaID, p.Fecha, p.Monto, p.Concepto, p.Metodo, p.Comprobante, p.ComprobanteTipo, p.InvitacionID, p.Creado)
 	if err != nil {
 		return err
 	}
@@ -263,14 +264,21 @@ func (d DB) AgregarPago(ctx context.Context, p *Pago, ahora time.Time) error {
 	return err
 }
 
-// BorrarPago elimina un pago y devuelve cuál era.
-func (d DB) BorrarPago(ctx context.Context, id int64) (Pago, error) {
+// Pago devuelve un pago.
+func (d DB) Pago(ctx context.Context, id int64) (Pago, error) {
 	var p Pago
-	err := d.SQL.QueryRowContext(ctx, `SELECT id, reserva_id, fecha, monto, concepto, creado FROM pagos WHERE id = ?`, id).
-		Scan(&p.ID, &p.ReservaID, &p.Fecha, &p.Monto, &p.Concepto, &p.Creado)
+	err := d.SQL.QueryRowContext(ctx, `SELECT id, reserva_id, fecha, monto, concepto, metodo, comprobante,
+		comprobante_tipo, invitacion_id, creado FROM pagos WHERE id = ?`, id).
+		Scan(&p.ID, &p.ReservaID, &p.Fecha, &p.Monto, &p.Concepto, &p.Metodo, &p.Comprobante, &p.ComprobanteTipo, &p.InvitacionID, &p.Creado)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, errNoExiste
 	}
+	return p, err
+}
+
+// BorrarPago elimina un pago y devuelve cuál era.
+func (d DB) BorrarPago(ctx context.Context, id int64) (Pago, error) {
+	p, err := d.Pago(ctx, id)
 	if err != nil {
 		return p, err
 	}
@@ -278,10 +286,17 @@ func (d DB) BorrarPago(ctx context.Context, id int64) (Pago, error) {
 	return p, err
 }
 
+// GuardarComprobantePago anota el archivo del comprobante de un pago.
+func (d DB) GuardarComprobantePago(ctx context.Context, id int64, clave, tipo string) error {
+	_, err := d.SQL.ExecContext(ctx, `UPDATE pagos SET comprobante = ?, comprobante_tipo = ?, invitacion_id = 0 WHERE id = ?`,
+		clave, tipo, id)
+	return err
+}
+
 // PagosEntre devuelve los pagos con fecha entre desde y hasta (inclusive).
 func (d DB) PagosEntre(ctx context.Context, desde, hasta string) ([]Pago, error) {
-	rows, err := d.SQL.QueryContext(ctx, `SELECT p.id, p.reserva_id, p.fecha, p.monto, p.concepto, p.creado
-		FROM pagos p JOIN reservas r ON r.id = p.reserva_id
+	rows, err := d.SQL.QueryContext(ctx, `SELECT p.id, p.reserva_id, p.fecha, p.monto, p.concepto, p.metodo, p.comprobante,
+		p.comprobante_tipo, p.invitacion_id, p.creado FROM pagos p JOIN reservas r ON r.id = p.reserva_id
 		WHERE p.fecha >= ? AND p.fecha <= ? ORDER BY p.fecha`, desde, hasta)
 	if err != nil {
 		return nil, err
@@ -290,7 +305,7 @@ func (d DB) PagosEntre(ctx context.Context, desde, hasta string) ([]Pago, error)
 	var out []Pago
 	for rows.Next() {
 		var p Pago
-		if err := rows.Scan(&p.ID, &p.ReservaID, &p.Fecha, &p.Monto, &p.Concepto, &p.Creado); err != nil {
+		if err := rows.Scan(&p.ID, &p.ReservaID, &p.Fecha, &p.Monto, &p.Concepto, &p.Metodo, &p.Comprobante, &p.ComprobanteTipo, &p.InvitacionID, &p.Creado); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -526,6 +541,22 @@ func (d DB) RegistrarFallo(ctx context.Context, ip string, cuando time.Time) err
 		return err
 	}
 	_, err := d.SQL.ExecContext(ctx, `INSERT INTO intentos_login (ip, momento) VALUES (?, ?)`, ip, cuando.Unix())
+	return err
+}
+
+// UsosRecientes cuenta los usos anotados de clave desde ese momento.
+func (d DB) UsosRecientes(ctx context.Context, clave string, desde time.Time) (int, error) {
+	var n int
+	err := d.SQL.QueryRowContext(ctx, `SELECT COUNT(*) FROM limites WHERE clave = ? AND momento >= ?`, clave, desde.Unix()).Scan(&n)
+	return n, err
+}
+
+// AnotarUso guarda un uso de clave (y borra los de hace más de dos días).
+func (d DB) AnotarUso(ctx context.Context, clave string, cuando time.Time) error {
+	if _, err := d.SQL.ExecContext(ctx, `DELETE FROM limites WHERE momento < ?`, cuando.Add(-48*time.Hour).Unix()); err != nil {
+		return err
+	}
+	_, err := d.SQL.ExecContext(ctx, `INSERT INTO limites (clave, momento) VALUES (?, ?)`, clave, cuando.Unix())
 	return err
 }
 
