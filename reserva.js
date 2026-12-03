@@ -564,11 +564,38 @@
 
   $('[data-year]').textContent = String(new Date().getFullYear());
 
+  // Pantalla de carga (la misma del inicio): la barra avanza mientras el
+  // servidor responde y se completa cuando llegan los datos de la reserva.
+  const carga = (() => {
+    const pantalla = $('.preloader');
+    const barra = pantalla && pantalla.querySelector('[data-preloader-progress]');
+    const inicio = performance.now();
+    let avance = 0.15;
+    const mover = () => { if (barra) barra.style.width = `${avance * 100}%`; };
+    mover();
+    // Se acerca al 90 % cada vez más despacio, sin llegar nunca solo al final
+    const reloj = setInterval(() => { avance += (0.9 - avance) * 0.12; mover(); }, 250);
+    return {
+      terminar() {
+        clearInterval(reloj);
+        avance = 1;
+        mover();
+        setTimeout(() => {
+          if (pantalla) pantalla.classList.add('is-done');
+          document.documentElement.classList.remove('is-loading');
+          if (pantalla) setTimeout(() => pantalla.remove(), 600);
+        }, Math.max(300, 900 - (performance.now() - inicio)));
+      },
+    };
+  })();
+
   if (!/^[A-Za-z0-9_-]{32}$/.test(token)) {
     problema('Este link no es válido. Revisá que esté completo o escribinos y te mandamos uno nuevo.');
+    carga.terminar();
   } else {
     pedir('GET', '')
       .then((v) => { vista = v; pintar({ inicial: true }); })
-      .catch((err) => problema(err.message));
+      .catch((err) => problema(err.message))
+      .finally(() => carga.terminar());
   }
 })();
