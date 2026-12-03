@@ -880,12 +880,13 @@ html.is-loading { overflow: hidden; }
   .contact__grid { grid-template-columns: 0.9fr 1.1fr; gap: 72px; }
 }
 
-/* En el celular: el título, enseguida el formulario y después el resto */
+/* En el celular: el título, "Contanos cuándo…", el formulario y después el resto */
 @media (max-width: 959px) {
   .contact__grid { gap: 0; }
   .contact__intro { display: contents; }
   .contact__grid > .form { order: 1; margin-bottom: 2.5rem; }
-  .contact__intro > :not(h2) { order: 2; }
+  .contact__intro > :not(h2):not(p:first-of-type) { order: 2; }
+  .contact__intro > p:first-of-type { margin-bottom: 1.5rem; }
 }
 .contact h2 { font-size: clamp(2.25rem, 5vw, 3.5rem); }
 .contact__intro p {
