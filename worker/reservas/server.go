@@ -105,7 +105,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/disponibilidad", s.disponibilidad)
 	mux.HandleFunc("GET /api/calendario/{archivo}", s.exportarICal)
 
-	// Link de reserva: la página del huésped (reserva.html) usa estas rutas
+	// Link de reserva: la página del huésped (magatia.com.ar/reserva) usa estas rutas
 	mux.HandleFunc("/api/invitacion/{token}", s.invitacionPublica)
 	mux.HandleFunc("/api/invitacion/{token}/comprobante", s.subirComprobante)
 	mux.HandleFunc("/api/invitacion/{token}/padron", s.padronPublico)

@@ -154,7 +154,7 @@ func nuevoToken() (string, error) {
 var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
 
 func linkInvitacion(cfg Config, token string) string {
-	return cfg.SiteURL + "/reserva.html#" + token
+	return cfg.SiteURL + "/reserva#" + token
 }
 
 // ---------------------------------------------------------------------------

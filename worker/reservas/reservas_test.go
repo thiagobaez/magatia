@@ -742,7 +742,7 @@ func TestLinkDeReserva(t *testing.T) {
 	}
 	link := creada.Invitacion.Link
 	token := link[strings.Index(link, "#")+1:]
-	if !strings.HasPrefix(link, "https://www.magatia.com.ar/reserva.html#") || !tokenRe.MatchString(token) {
+	if !strings.HasPrefix(link, "https://www.magatia.com.ar/reserva#") || !tokenRe.MatchString(token) {
 		t.Fatalf("link = %q", link)
 	}
 	mails := e.ultimosMails()
