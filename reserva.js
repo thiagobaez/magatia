@@ -300,16 +300,16 @@
     const fila = el('div', { class: 'booking__person' },
       el('div', { class: 'booking__person-head' }, n === 0 ? 'Persona 1 (vos)' : `Persona ${n + 1}`,
         quitable ? el('button', { type: 'button', class: 'booking__remove', text: 'Quitar', onclick: () => { leerPersonas(); personas.splice(n, 1); pintarPersonas(); } }) : null),
-      el('div', { class: 'field' }, el('span', { class: 'booking__field-label', id: id('sexo'), text: 'Sexo' }), sexo),
+      el('div', { class: 'field' }, el('span', { class: 'booking__field-label obligatorio', id: id('sexo'), text: 'Sexo' }), sexo),
       el('div', { class: 'form__row' },
-        el('div', { class: 'field' }, el('label', { for: id('nac'), text: 'Nacionalidad' }), nac),
-        el('div', { class: 'field', 'data-ar': '' }, el('label', { for: id('dni'), text: 'DNI' }),
+        el('div', { class: 'field' }, el('label', { class: 'obligatorio', for: id('nac'), text: 'Nacionalidad' }), nac),
+        el('div', { class: 'field', 'data-ar': '' }, el('label', { class: 'obligatorio', for: id('dni'), text: 'DNI' }),
           el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30.123.456', value: esAR(p) ? p.dni : '', 'data-p': 'dniAR' })),
-        el('div', { class: 'field', 'data-ext': '' }, el('label', { for: id('tipo'), text: 'Documento' }), tipo)),
+        el('div', { class: 'field', 'data-ext': '' }, el('label', { class: 'obligatorio', for: id('tipo'), text: 'Documento' }), tipo)),
       el('div', { class: 'form__row', 'data-ext': '' },
-        el('div', { class: 'field' }, el('label', { for: id('doc'), text: 'Número' }),
+        el('div', { class: 'field' }, el('label', { class: 'obligatorio', for: id('doc'), text: 'Número' }),
           el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', class: 'booking__upper', value: esAR(p) ? '' : p.dni, 'data-p': 'dniExt' })),
-        el('div', { class: 'field' }, el('label', { for: id('nombre'), text: 'Nombre y apellido' }),
+        el('div', { class: 'field' }, el('label', { class: 'obligatorio', for: id('nombre'), text: 'Nombre y apellido' }),
           el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: esAR(p) ? '' : p.nombre, 'data-p': 'nombre' }))));
     const ver = () => {
       const ar = nac.value === 'AR';
@@ -412,7 +412,7 @@
       if (vista.padron && disponible) aviso = `No encontramos el nombre del ${documento(p)}. Si el DNI está bien, escribí su nombre y apellido:`;
       if (p.noCoincide) aviso = `El ${documento(p)} no es de sexo ${p.sexo === 'F' ? 'femenino' : 'masculino'}. Tocá "Corregir" para revisar el DNI o el sexo, o escribí su nombre y apellido:`;
       return el('li', {},
-        el('label', { for: `b-c${n}`, text: aviso }),
+        el('label', { class: 'obligatorio', for: `b-c${n}`, text: aviso }),
         el('input', { id: `b-c${n}`, type: 'text', maxlength: 80, autocomplete: 'off', value: p.nombre, 'data-c': n, class: 'booking__name' }));
     }));
   }

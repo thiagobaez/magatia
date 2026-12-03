@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261203a">
+  <link rel="stylesheet" href="style.css?v=20261203b">
   <link rel="stylesheet" href="reserva.css?v=20261203c">
   <noscript><style>.preloader { display: none; } html.is-loading { overflow: auto; }</style></noscript>
 </head>
@@ -96,11 +96,11 @@
             <h2><span class="booking__num" aria-hidden="true"></span>Tus datos de contacto</h2>
             <div class="form__row">
               <div class="field">
-                <label for="b-tel">Teléfono</label>
+                <label for="b-tel" class="obligatorio">Teléfono</label>
                 <input id="b-tel" name="telefono" type="tel" maxlength="40" autocomplete="tel-national" required>
               </div>
               <div class="field">
-                <label for="b-email">Mail</label>
+                <label for="b-email" class="obligatorio">Mail</label>
                 <input id="b-email" name="email" type="email" maxlength="120" autocomplete="email" required>
               </div>
             </div>
@@ -139,7 +139,7 @@
           <section class="booking__step" data-paso="normas" hidden>
             <h2><span class="booking__num" aria-hidden="true"></span>Normas de la casa</h2>
             <ul class="booking__rules" data-normas></ul>
-            <label class="booking__check"><input type="checkbox" name="aceptaNormas"> Leí y acepto las normas de la casa</label>
+            <label class="booking__check"><input type="checkbox" name="aceptaNormas"> <span class="obligatorio">Leí y acepto las normas de la casa</span></label>
           </section>
 
           <div class="booking__submit">
@@ -163,6 +163,6 @@
       </nav>
     </div>
   </footer>
-  <script src="reserva.js?v=20261203d"></script>
+  <script src="reserva.js?v=20261203e"></script>
 </body>
 </html>

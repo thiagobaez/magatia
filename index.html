@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="preload" as="image" href="src/web/hero-1280.webp" imagesrcset="src/web/hero-1280.webp 1280w, src/web/hero-2560.webp 2560w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=20261203a">
+  <link rel="stylesheet" href="style.css?v=20261203b">
   <noscript><style>.preloader { display: none; } html.is-loading { overflow: auto; }</style></noscript>
 
   <script type="application/ld+json">
@@ -93,12 +93,10 @@
           <li><a href="#departamento">El departamento</a></li>
           <li><a href="#fotos">Fotos</a></li>
           <li><a href="#resenas">Reseñas</a></li>
-          <li><a href="#que-hacer">Qué hacer</a></li>
           <li><a href="#ubicacion">Ubicación</a></li>
+          <li><a href="#que-hacer">Qué hacer</a></li>
         </ul>
-        <a class="btn btn--gold btn--small" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Consultar
-        </a>
+        <a class="btn btn--gold btn--small" href="#contacto">Consultar</a>
       </nav>
     </div>
   </header>
@@ -115,9 +113,7 @@
         <h1 id="hero-title">Visitá La Paz,<br>viví el Paraná</h1>
         <p class="hero__lead">Playas, termas y atardeceres sobre el río. Te esperamos en un departamento para 2 a 6 personas, a una cuadra del balneario.</p>
       <div class="hero__actions">
-        <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Consultar disponibilidad
-        </a>
+        <a class="btn btn--gold" href="#contacto">Consultar disponibilidad</a>
         <a class="btn btn--ghost" href="#fotos">Ver fotos</a>
       </div>
       </div>
@@ -271,6 +267,119 @@
       </div>
     </section>
 
+    <section class="location" id="ubicacion" aria-labelledby="location-title">
+      <div class="container location__grid">
+        <div class="location__text">
+          <h2 id="location-title">Ubicación</h2>
+          <address>
+            Ituzaingó 836<br>
+            La Paz, Entre Ríos (3190)
+          </address>
+          <ul class="distances">
+            <li><span>Balneario y río Paraná</span><span>1 cuadra</span></li>
+            <li><span>Plaza 25 de Mayo</span><span>2 cuadras</span></li>
+            <li><span>Paraná, por Ruta Nacional 12</span><span>175 km</span></li>
+            <li><span>Buenos Aires, por Rutas 9 y 12</span><span>620 km</span></li>
+          </ul>
+          <div class="location__actions">
+            <a class="btn btn--dark" href="https://maps.app.goo.gl/3a1MSE8tu7v3yhep8" target="_blank" rel="noopener">
+              <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Cómo llegar
+            </a>
+          </div>
+        </div>
+        <div class="location__map">
+          <iframe title="Mapa de Magatia en La Paz, Entre Ríos" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3429.2321106065306!2d-59.647014999999996!3d-30.739981000000004!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95b34d8d16d063e1%3A0x1a8cd1448ae96cab!2sMagatia!5e0!3m2!1ses-419!2sar!4v1739575842830!5m2!1ses-419!2sar" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact" id="contacto" aria-labelledby="contact-title">
+      <div class="container contact__grid">
+        <div class="contact__intro">
+          <h2 id="contact-title">Consultá tarifas y fechas</h2>
+          <p>Contanos cuándo querés venir y cuántos son. Te respondemos por mail con el precio y la disponibilidad.</p>
+          <p class="contact__or">¿Preferís algo más rápido?</p>
+          <div class="contact__actions">
+            <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
+              <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
+            </a>
+          </div>
+          <ul class="contact__alt">
+            <li><a href="tel:+5493437449165"><i class="fa-solid fa-phone" aria-hidden="true"></i> +54 9 3437 44-9165</a></li>
+            <li><a href="mailto:consultas@magatia.com.ar"><i class="fa-solid fa-envelope" aria-hidden="true"></i> consultas@magatia.com.ar</a></li>
+          </ul>
+        </div>
+
+        <form class="form" action="/api/contacto" method="post" data-contact-form>
+          <div class="form__row">
+            <div class="field">
+              <label for="f-nombre" class="obligatorio">Nombre</label>
+              <input id="f-nombre" name="nombre" type="text" autocomplete="name" maxlength="80" required>
+            </div>
+            <div class="field">
+              <label for="f-email" class="obligatorio">Email</label>
+              <input id="f-email" name="email" type="email" autocomplete="email" maxlength="120" required>
+            </div>
+          </div>
+          <!-- Fechas: se eligen en el calendario, que muestra lo ya reservado
+               (script.js lo arma con /api/disponibilidad) -->
+          <div class="field availability" data-availability>
+            <span class="field__label" id="availability-title">Fechas</span>
+            <p class="availability__hint" data-availability-hint aria-live="polite">Tocá el día de llegada y después el de salida.</p>
+            <div class="availability__card">
+              <div class="availability__head">
+                <button class="availability__arrow" type="button" data-availability-prev aria-label="Mes anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                <p class="availability__month" data-availability-month aria-live="polite"></p>
+                <button class="availability__arrow" type="button" data-availability-next aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+              </div>
+              <div class="availability__grid" data-availability-grid role="group" aria-labelledby="availability-title"></div>
+            </div>
+            <div class="availability__foot">
+              <p class="availability__legend" data-availability-legend hidden><s>12</s> ya reservado</p>
+              <button class="availability__clear" type="button" data-availability-clear hidden>Borrar fechas</button>
+            </div>
+            <input type="hidden" name="llegada">
+            <input type="hidden" name="salida">
+          </div>
+          <div class="form__row">
+            <div class="field">
+              <label for="f-personas">Personas</label>
+              <select id="f-personas" name="personas">
+                <option value="">Elegí</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-telefono">Teléfono <span class="field__optional">(opcional)</span></label>
+              <input id="f-telefono" name="telefono" type="tel" autocomplete="tel" maxlength="40">
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-mensaje">Mensaje <span class="field__optional">(opcional)</span></label>
+            <textarea id="f-mensaje" name="mensaje" rows="4" maxlength="2000"></textarea>
+          </div>
+
+          <!-- Campo trampa para bots: las personas no lo ven -->
+          <div class="form__trap" aria-hidden="true">
+            <label for="f-sitio">No completar</label>
+            <input id="f-sitio" name="sitio_web" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <!-- Captcha de Cloudflare Turnstile (la clave secreta está en el Worker) -->
+          <div class="cf-turnstile" data-sitekey="0x4AAAAAAGbS90wH_Ztoe9bk" data-language="es" data-theme="light" data-size="flexible"></div>
+
+          <button class="btn btn--gold btn--large form__submit" type="submit">Enviar consulta</button>
+          <p class="form__legal">Al enviar la consulta aceptás que usemos tus datos solo para responderte, según nuestra <a href="privacidad.html">Política de privacidad</a>.</p>
+          <p class="form__status" role="status" aria-live="polite" data-form-status></p>
+        </form>
+      </div>
+    </section>
+
     <section class="activities" id="que-hacer" aria-labelledby="activities-title">
       <div class="container">
         <h2 id="activities-title">Qué hacer en La Paz</h2>
@@ -374,119 +483,6 @@
         <p class="seasons__note">Las fechas cambian cada año. Confirmalas con la Oficina de Turismo de La Paz antes de reservar.</p>
       </div>
     </section>
-
-    <section class="location" id="ubicacion" aria-labelledby="location-title">
-      <div class="container location__grid">
-        <div class="location__text">
-          <h2 id="location-title">Ubicación</h2>
-          <address>
-            Ituzaingó 836<br>
-            La Paz, Entre Ríos (3190)
-          </address>
-          <ul class="distances">
-            <li><span>Balneario y río Paraná</span><span>1 cuadra</span></li>
-            <li><span>Plaza 25 de Mayo</span><span>2 cuadras</span></li>
-            <li><span>Paraná, por Ruta Nacional 12</span><span>175 km</span></li>
-            <li><span>Buenos Aires, por Rutas 9 y 12</span><span>620 km</span></li>
-          </ul>
-          <div class="location__actions">
-            <a class="btn btn--dark" href="https://maps.app.goo.gl/3a1MSE8tu7v3yhep8" target="_blank" rel="noopener">
-              <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Cómo llegar
-            </a>
-          </div>
-        </div>
-        <div class="location__map">
-          <iframe title="Mapa de Magatia en La Paz, Entre Ríos" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3429.2321106065306!2d-59.647014999999996!3d-30.739981000000004!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95b34d8d16d063e1%3A0x1a8cd1448ae96cab!2sMagatia!5e0!3m2!1ses-419!2sar!4v1739575842830!5m2!1ses-419!2sar" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-        </div>
-      </div>
-    </section>
-
-    <section class="contact" id="contacto" aria-labelledby="contact-title">
-      <div class="container contact__grid">
-        <div class="contact__intro">
-          <h2 id="contact-title">Consultá tarifas y fechas</h2>
-          <p>Contanos cuándo querés venir y cuántos son. Te respondemos por mail con el precio y la disponibilidad.</p>
-          <p class="contact__or">¿Preferís algo más rápido?</p>
-          <div class="contact__actions">
-            <a class="btn btn--gold" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener">
-              <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
-            </a>
-          </div>
-          <ul class="contact__alt">
-            <li><a href="tel:+5493437449165"><i class="fa-solid fa-phone" aria-hidden="true"></i> +54 9 3437 44-9165</a></li>
-            <li><a href="mailto:consultas@magatia.com.ar"><i class="fa-solid fa-envelope" aria-hidden="true"></i> consultas@magatia.com.ar</a></li>
-          </ul>
-        </div>
-
-        <form class="form" action="/api/contacto" method="post" data-contact-form>
-          <div class="form__row">
-            <div class="field">
-              <label for="f-nombre">Nombre</label>
-              <input id="f-nombre" name="nombre" type="text" autocomplete="name" maxlength="80" required>
-            </div>
-            <div class="field">
-              <label for="f-email">Email</label>
-              <input id="f-email" name="email" type="email" autocomplete="email" maxlength="120" required>
-            </div>
-          </div>
-          <!-- Fechas: se eligen en el calendario, que muestra lo ya reservado
-               (script.js lo arma con /api/disponibilidad) -->
-          <div class="field availability" data-availability>
-            <span class="field__label" id="availability-title">Fechas</span>
-            <p class="availability__hint" data-availability-hint aria-live="polite">Tocá el día de llegada y después el de salida.</p>
-            <div class="availability__card">
-              <div class="availability__head">
-                <button class="availability__arrow" type="button" data-availability-prev aria-label="Mes anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-                <p class="availability__month" data-availability-month aria-live="polite"></p>
-                <button class="availability__arrow" type="button" data-availability-next aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-              </div>
-              <div class="availability__grid" data-availability-grid role="group" aria-labelledby="availability-title"></div>
-            </div>
-            <div class="availability__foot">
-              <p class="availability__legend" data-availability-legend hidden><s>12</s> ya reservado</p>
-              <button class="availability__clear" type="button" data-availability-clear hidden>Borrar fechas</button>
-            </div>
-            <input type="hidden" name="llegada">
-            <input type="hidden" name="salida">
-          </div>
-          <div class="form__row">
-            <div class="field">
-              <label for="f-personas">Personas</label>
-              <select id="f-personas" name="personas">
-                <option value="">Elegí</option>
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-                <option value="6">6</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="f-telefono">Teléfono <span class="field__optional">(opcional)</span></label>
-              <input id="f-telefono" name="telefono" type="tel" autocomplete="tel" maxlength="40">
-            </div>
-          </div>
-          <div class="field">
-            <label for="f-mensaje">Mensaje <span class="field__optional">(opcional)</span></label>
-            <textarea id="f-mensaje" name="mensaje" rows="4" maxlength="2000"></textarea>
-          </div>
-
-          <!-- Campo trampa para bots: las personas no lo ven -->
-          <div class="form__trap" aria-hidden="true">
-            <label for="f-sitio">No completar</label>
-            <input id="f-sitio" name="sitio_web" type="text" tabindex="-1" autocomplete="off">
-          </div>
-
-          <!-- Captcha de Cloudflare Turnstile (la clave secreta está en el Worker) -->
-          <div class="cf-turnstile" data-sitekey="0x4AAAAAAGbS90wH_Ztoe9bk" data-language="es" data-theme="light" data-size="flexible"></div>
-
-          <button class="btn btn--gold btn--large form__submit" type="submit">Enviar consulta</button>
-          <p class="form__legal">Al enviar la consulta aceptás que usemos tus datos solo para responderte, según nuestra <a href="privacidad.html">Política de privacidad</a>.</p>
-          <p class="form__status" role="status" aria-live="polite" data-form-status></p>
-        </form>
-      </div>
-    </section>
   </main>
 
   <footer class="site-footer">
@@ -512,9 +508,9 @@
           <li><a href="#departamento">El departamento</a></li>
           <li><a href="#fotos">Fotos</a></li>
           <li><a href="#resenas">Reseñas</a></li>
+          <li><a href="#ubicacion">Ubicación</a></li>
           <li><a href="#que-hacer">Qué hacer</a></li>
           <li><a href="#cuando-venir">Cuándo venir</a></li>
-          <li><a href="#ubicacion">Ubicación</a></li>
         </ul>
       </nav>
 
@@ -546,7 +542,7 @@
   </div>
 
   <a class="wa-float" href="https://wa.me/5493437449165?text=Hola%2C%20quisiera%20consultar%20disponibilidad%20en%20Magatia" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
-    <img src="src/whatsapp.svg" alt="" width="56" height="56">
+    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
   </a>
 
   <dialog class="lightbox" aria-label="Fotos de Magatia">

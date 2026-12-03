@@ -1635,13 +1635,13 @@
     tipo.value = p.tipoDoc === 'cedula' ? 'cedula' : 'pasaporte';
     const doc = el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', value: esAR(p) ? '' : p.dni, style: 'text-transform:uppercase' });
     const nombre = el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: p.nombre });
-    const nombreEtq = el('label', { for: id('nombre'), text: 'Nombre y apellido' });
+    const nombreEtq = el('label', { class: 'obligatorio', for: id('nombre'), text: 'Nombre y apellido' });
     const nombreCampo = el('div', { class: 'campo' }, nombreEtq, nombre);
     const afip = el('p', { class: 'persona__afip' });
     const quitar = n > 0 ? el('button', { type: 'button', class: 'btn-texto persona__quitar', text: 'Quitar', onclick: () => { leerPe(); pe.splice(n, 1); pintarPe(); } }) : null;
-    const filaAR = el('div', { class: 'campo' }, el('label', { for: id('dni'), text: 'DNI' }), dni);
-    const filaTipo = el('div', { class: 'campo' }, el('label', { for: id('tipo'), text: 'Documento' }), tipo);
-    const filaDoc = el('div', { class: 'campo' }, el('label', { for: id('doc'), text: 'Número' }), doc);
+    const filaAR = el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('dni'), text: 'DNI' }), dni);
+    const filaTipo = el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('tipo'), text: 'Documento' }), tipo);
+    const filaDoc = el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('doc'), text: 'Número' }), doc);
     // Sexo. Si el DNI es de dos personas (documentos viejos), dice cuál
     const sexo = el('div', { class: 'segmento segmento--chico segmento--sexo', role: 'group', 'aria-labelledby': id('sexo') },
       ...[['F', 'Femenino'], ['M', 'Masculino']].map(([valor, texto]) => el('button', {
@@ -1671,8 +1671,8 @@
     };
     const caja = el('div', { class: 'persona' },
       el('div', { class: 'persona__head' }, el('b', { text: n === 0 ? 'Quien reservó' : `Persona ${n + 1}` }), quitar),
-      el('div', { class: 'campo' }, el('span', { class: 'etiqueta', id: id('sexo'), text: 'Sexo' }), sexo),
-      el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo),
+      el('div', { class: 'campo' }, el('span', { class: 'etiqueta obligatorio', id: id('sexo'), text: 'Sexo' }), sexo),
+      el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo),
       filaDoc, afip, nombreCampo);
 
     // Qué se ve: argentino con nombre de AFIP, argentino sin encontrar, o de otro país
@@ -2676,10 +2676,10 @@
 
   function filaRegla(r = {}) {
     const fila = el('div', { class: 'fila fila--3', style: 'align-items:end' },
-      el('div', { class: 'campo' }, el('label', { text: 'Llegadas desde' }), el('input', { type: 'date', value: r.desde || '', 'data-r': 'desde', required: true })),
-      el('div', { class: 'campo' }, el('label', { text: 'Hasta' }), el('input', { type: 'date', value: r.hasta || '', 'data-r': 'hasta', required: true })),
+      el('div', { class: 'campo' }, el('label', { class: 'obligatorio', text: 'Llegadas desde' }), el('input', { type: 'date', value: r.desde || '', 'data-r': 'desde', required: true })),
+      el('div', { class: 'campo' }, el('label', { class: 'obligatorio', text: 'Hasta' }), el('input', { type: 'date', value: r.hasta || '', 'data-r': 'hasta', required: true })),
       el('div', { class: 'campo', style: 'display:flex;gap:8px;align-items:end' },
-        el('div', { style: 'flex:1' }, el('label', { text: 'Noches' }), el('input', { type: 'number', min: '1', max: '30', value: r.noches || 2, 'data-r': 'noches', required: true })),
+        el('div', { style: 'flex:1' }, el('label', { class: 'obligatorio', text: 'Noches' }), el('input', { type: 'number', min: '1', max: '30', value: r.noches || 2, 'data-r': 'noches', required: true })),
         el('button', { type: 'button', class: 'btn btn--danger btn--icon', 'aria-label': 'Quitar temporada', text: '×', onclick: () => fila.remove() })));
     return fila;
   }

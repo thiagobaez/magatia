@@ -48,7 +48,7 @@
         <p class="ingreso__bajada">El calendario, las reservas y los pagos del departamento.</p>
         <input type="text" name="usuario" autocomplete="username" value="magatia" hidden>
         <div class="campo">
-          <label for="password">Contraseña</label>
+          <label for="password" class="obligatorio">Contraseña</label>
           <input id="password" name="password" type="password" autocomplete="current-password" required>
         </div>
         <button class="btn btn--gold btn--ancho" type="submit">Ingresar</button>
@@ -192,7 +192,7 @@
         <details class="ajuste">
           <summary>Mínimo de noches</summary>
           <div class="campo" style="max-width:220px">
-            <label for="a-minimo">Mínimo general</label>
+            <label for="a-minimo" class="obligatorio">Mínimo general</label>
             <input id="a-minimo" name="minimoNoches" type="number" min="1" max="30" required>
           </div>
           <p class="ayuda">Para temporadas: la web no deja consultar estadías más cortas si la llegada cae entre estas fechas.</p>
@@ -224,7 +224,7 @@
           <p class="ayuda" style="margin-bottom:8px">La confirmación, los cambios, los pagos y las cancelaciones se mandan siempre que el huésped tenga mail.</p>
           <label class="check"><input type="checkbox" name="mailRecordatorio"> Recordatorio antes de llegar</label>
           <div class="campo" style="max-width:220px;margin-left:30px">
-            <label for="a-dias">Días antes</label>
+            <label for="a-dias" class="obligatorio">Días antes</label>
             <input id="a-dias" name="diasRecordatorio" type="number" min="1" max="14">
           </div>
           <label class="check"><input type="checkbox" name="mailResena"> Pedido de reseña el día después de la salida</label>
@@ -298,11 +298,11 @@
           </div>
           <div class="fila fila--2">
             <div class="campo">
-              <label for="r-llegada">Llega</label>
+              <label for="r-llegada" class="obligatorio">Llega</label>
               <input id="r-llegada" name="llegada" type="date" required>
             </div>
             <div class="campo">
-              <label for="r-salida">Se va</label>
+              <label for="r-salida" class="obligatorio">Se va</label>
               <input id="r-salida" name="salida" type="date" required>
             </div>
           </div>
@@ -318,7 +318,7 @@
           <div data-solo-reserva>
             <h3 class="paso__preg">¿Quién viene?</h3>
             <div class="campo" style="position:relative">
-              <label for="r-nombre">Nombre</label>
+              <label for="r-nombre" class="obligatorio">Nombre</label>
               <input id="r-nombre" name="nombre" type="text" maxlength="80" autocomplete="off" required>
               <ul class="sugerencias" data-sugerencias hidden></ul>
               <p class="ayuda" data-ficha-ayuda hidden></p>
@@ -459,7 +459,7 @@
         </div>
         <div class="fila fila--2">
           <div class="campo">
-            <label for="p-monto">Monto ($)</label>
+            <label for="p-monto" class="obligatorio">Monto ($)</label>
             <input id="p-monto" class="monto" type="number" min="1" step="1" inputmode="numeric" required data-p-monto>
             <p class="ayuda" data-p-sugerido></p>
           </div>
@@ -511,7 +511,7 @@
           <p class="small muted" data-l-al-texto></p>
           <button class="btn-texto" type="button" data-l-cambiar>Cambiar lo que le pido</button>
           <div class="campo" data-l-mail-campo hidden>
-            <label for="l-mail">Su mail</label>
+            <label for="l-mail" class="obligatorio">Su mail</label>
             <input id="l-mail" type="email" maxlength="120" autocomplete="off" data-l-mail>
           </div>
         </div>
@@ -642,7 +642,7 @@
       </div>
       <div class="hoja__body">
         <div class="campo">
-          <label for="h-nombre">Nombre</label>
+          <label for="h-nombre" class="obligatorio">Nombre</label>
           <input id="h-nombre" name="nombre" type="text" maxlength="80" required>
         </div>
         <div class="fila fila--2">

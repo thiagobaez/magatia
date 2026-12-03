@@ -795,3 +795,6 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 .segmento--sexo { display: flex; width: max-content; margin: 8px 0; }
 .campo > .etiqueta { display: block; font-weight: 600; font-size: .88rem; margin-bottom: 5px; }
 .campo > .etiqueta + .segmento--sexo { margin: 0; }
+
+/* Campo obligatorio: asterisco rojo después del nombre */
+.obligatorio::after { content: " *"; color: var(--rojo); font-weight: 600; }
