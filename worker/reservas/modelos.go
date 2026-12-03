@@ -31,6 +31,7 @@ type Huesped struct {
 	// Documento: para argentinos (nacionalidad "" o "AR") el DNI, solo números
 	Nacionalidad string `json:"nacionalidad,omitempty"` // código del país (AR, UY…)
 	TipoDoc      string `json:"tipoDoc,omitempty"`      // dni | pasaporte | cedula
+	Sexo         string `json:"sexo,omitempty"`         // F | M
 	Verificado   string `json:"verificado,omitempty"`   // cuándo se tomó el nombre del padrón de ARCA
 	Estadias     int    `json:"estadias,omitempty"`     // cantidad de reservas (calculado)
 }
@@ -290,6 +291,9 @@ func limpiarHuesped(h *Huesped) string {
 	h.Notas = strings.TrimSpace(h.Notas)
 	if msg := limpiarDocumento(&h.Nacionalidad, &h.TipoDoc, &h.DNI, false); msg != "" {
 		return msg
+	}
+	if !sexoValido(h.Sexo) {
+		return "Elegí el sexo: femenino o masculino."
 	}
 	h.Nombre = strings.Join(strings.Fields(h.Nombre), " ")
 	if h.Nombre == "" {

@@ -78,9 +78,14 @@ func limpiarDocumento(nacionalidad, tipo, doc *string, obligatorio bool) string 
 	return ""
 }
 
+// sexoValido: "F" (femenino), "M" (masculino) o "" (no se sabe: personas cargadas
+// antes de que se pidiera).
+func sexoValido(s string) bool { return s == "" || s == "F" || s == "M" }
+
 // nombreDelPadron busca en ARCA el nombre de un argentino con DNI. Si lo
-// encuentra, lo pone en nombre y anota cuándo en verificado.
-func (s *Server) nombreDelPadron(ctx context.Context, cfg Config, db DB, nacionalidad, dni string, nombre, verificado *string) {
+// encuentra, lo pone en nombre y anota cuándo en verificado. Si el número es
+// de un varón y de una mujer, el sexo dice cuál.
+func (s *Server) nombreDelPadron(ctx context.Context, cfg Config, db DB, nacionalidad, dni, sexo string, nombre, verificado *string) {
 	*verificado = ""
 	if !esArgentino(nacionalidad) || dniArgentino(dni) == "" {
 		return
@@ -90,11 +95,13 @@ func (s *Server) nombreDelPadron(ctx context.Context, cfg Config, db DB, naciona
 		log.Printf("padrón: %v", err)
 	}
 	switch {
-	case d.Nombre != "":
-		*nombre = d.Nombre
-	case d.dosPersonas():
-		// El número es de un varón y de una mujer: vale el nombre de la que
-		// eligieron. Si escribieron otro, queda el que escribieron.
+	case d.nombreElegido(sexo) != "":
+		// La persona con ese número y ese sexo (si es del otro sexo, no es
+		// ella: queda el nombre que escribieron, sin verificar)
+		*nombre = d.nombreElegido(sexo)
+	case d.dosPersonas() && sexo == "":
+		// Sin el sexo, vale el nombre que eligieron si es uno de los dos. Si
+		// escribieron otro, queda el que escribieron.
 		elegido := ""
 		for _, n := range d.PorSexo {
 			if strings.EqualFold(strings.Join(strings.Fields(*nombre), " "), n) {
@@ -118,11 +125,11 @@ func (s *Server) padronAlHuesped(ctx context.Context, cfg Config, db DB, h, ante
 	if h == nil {
 		return
 	}
-	if antes != nil && antes.Verificado != "" && antes.DNI == h.DNI && antes.Nacionalidad == h.Nacionalidad && antes.Nombre == h.Nombre {
+	if antes != nil && antes.Verificado != "" && antes.DNI == h.DNI && antes.Nacionalidad == h.Nacionalidad && antes.Nombre == h.Nombre && antes.Sexo == h.Sexo {
 		h.Verificado = antes.Verificado
 		return
 	}
-	s.nombreDelPadron(ctx, cfg, db, h.Nacionalidad, h.DNI, &h.Nombre, &h.Verificado)
+	s.nombreDelPadron(ctx, cfg, db, h.Nacionalidad, h.DNI, h.Sexo, &h.Nombre, &h.Verificado)
 }
 
 // limpiarPersona revisa una persona (titular o acompañante) que llega del
@@ -187,6 +194,9 @@ func (s *Server) completarPersonas(ctx context.Context, cfg Config, db DB, ps []
 		if msg := limpiarPersona(p, quien(n)); msg != "" {
 			return msg
 		}
+		if p.Sexo == "" || !sexoValido(p.Sexo) {
+			return "Elegí el sexo de " + quien(n) + "."
+		}
 	}
 	for n, p := range ps {
 		p.Nombre = strings.Join(strings.Fields(p.Nombre), " ")
@@ -197,7 +207,7 @@ func (s *Server) completarPersonas(ctx context.Context, cfg Config, db DB, ps []
 		}
 	}
 	for n, p := range ps {
-		s.nombreDelPadron(ctx, cfg, db, p.Nacionalidad, p.DNI, &p.Nombre, &p.Verificado)
+		s.nombreDelPadron(ctx, cfg, db, p.Nacionalidad, p.DNI, p.Sexo, &p.Nombre, &p.Verificado)
 		if msg := nombreValido(*p, quien(n)); msg != "" {
 			return msg
 		}
@@ -319,6 +329,7 @@ func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Con
 	}
 	antes := h.Nombre
 	h.Nombre, h.DNI, h.Nacionalidad, h.TipoDoc, h.Verificado = in.Titular.Nombre, in.Titular.DNI, in.Titular.Nacionalidad, in.Titular.TipoDoc, in.Titular.Verificado
+	h.Sexo = in.Titular.Sexo
 	now := s.now()
 	h, err = db.guardarFicha(ctx, res.Huesped, h, true, res.ID, now)
 	if err != nil {
@@ -382,11 +393,11 @@ func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Con
 // vuelve (o vino antes como acompañante y ahora reserva), se usa su misma
 // ficha y se le suman los datos nuevos, sin borrar los que ya tenía.
 
-const huespedCols = `id, nombre, email, telefono, dni, patente, notas, creado, nacionalidad, tipo_doc, verificado`
+const huespedCols = `id, nombre, email, telefono, dni, patente, notas, creado, nacionalidad, tipo_doc, verificado, sexo`
 
 func scanHuesped(s scanner) (Huesped, error) {
 	var h Huesped
-	err := s.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado, &h.Nacionalidad, &h.TipoDoc, &h.Verificado)
+	err := s.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado, &h.Nacionalidad, &h.TipoDoc, &h.Verificado, &h.Sexo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, errNoExiste
 	}
@@ -418,7 +429,7 @@ func mezclarFicha(base, nuevo Huesped) Huesped {
 		src string
 	}{
 		{&m.Nombre, nuevo.Nombre}, {&m.Email, nuevo.Email}, {&m.Telefono, nuevo.Telefono}, {&m.DNI, nuevo.DNI},
-		{&m.Patente, nuevo.Patente}, {&m.Nacionalidad, nuevo.Nacionalidad}, {&m.TipoDoc, nuevo.TipoDoc},
+		{&m.Patente, nuevo.Patente}, {&m.Nacionalidad, nuevo.Nacionalidad}, {&m.TipoDoc, nuevo.TipoDoc}, {&m.Sexo, nuevo.Sexo},
 	} {
 		if c.src != "" {
 			*c.dst = c.src

@@ -221,7 +221,7 @@ function initConsent() {
 
 /* Disponibilidad: fechas ocupadas.
    El Worker las lee en el momento (worker/reservas). Si no responde, el
-   calendario no se muestra y el formulario funciona igual. */
+   calendario sirve igual para elegir las fechas, sin mostrar lo reservado. */
 const availability = {
   busy: [],      // rangos { desde, hasta }: la noche de "hasta" queda libre
   today: '',
@@ -241,7 +241,7 @@ const availability = {
   check(arrival, departure) {
     if (!this.loaded || !arrival || !departure || departure <= arrival) return '';
     if (this.busy.some((r) => arrival < r.hasta && r.desde < departure)) {
-      return 'Esas fechas ya están ocupadas. Fijate en el calendario de disponibilidad y elegí otras.';
+      return 'Esas fechas ya están ocupadas. Elegí otras en el calendario.';
     }
     const nights = dayDiff(arrival, departure);
     const min = this.minFor(arrival);
@@ -266,6 +266,7 @@ function initAvailability() {
   const prev = box.querySelector('[data-availability-prev]');
   const next = box.querySelector('[data-availability-next]');
   const clear = box.querySelector('[data-availability-clear]');
+  const legend = box.querySelector('[data-availability-legend]');
   const hintText = hint.textContent;
   const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -283,11 +284,10 @@ function initAvailability() {
     hint.classList.toggle('is-error', isError);
   };
 
+  // Las fechas elegidas viajan con la consulta
   const fillForm = () => {
     form.elements.llegada.value = arrival;
     form.elements.salida.value = departure;
-    form.elements.llegada.dispatchEvent(new Event('change'));
-    if (departure) form.elements.salida.value = departure;
   };
 
   // Con la llegada elegida: hasta qué día se puede salir (el primer día
@@ -324,7 +324,7 @@ function initAvailability() {
     departure = day;
     fillForm();
     const n = dayDiff(arrival, departure);
-    say(`Del ${longDate(arrival)} al ${longDate(departure)}, ${n} ${n === 1 ? 'noche' : 'noches'}. Ya quedó en el formulario.`);
+    say(`Del ${longDate(arrival)} al ${longDate(departure)}, ${n} ${n === 1 ? 'noche' : 'noches'}.`);
     render();
   };
 
@@ -396,34 +396,36 @@ function initAvailability() {
     render();
   });
 
-  // Si escriben las fechas a mano, el calendario las muestra
-  const syncFromForm = () => {
-    arrival = form.elements.llegada.value;
-    departure = form.elements.salida.value > arrival ? form.elements.salida.value : '';
-    if (arrival && arrival.slice(0, 7) !== month.slice(0, 7) && arrival >= availability.today) month = arrival.slice(0, 8) + '01';
-    const problem = availability.check(arrival, departure);
-    say(problem, !!problem);
+  const start = (today) => {
+    availability.today = today;
+    month = today.slice(0, 8) + '01';
+    const last = toDate(month);
+    last.setUTCMonth(last.getUTCMonth() + 18);
+    maxMonth = toISO(last);
+    legend.hidden = !availability.loaded;
     render();
   };
+
+  // Mientras llega lo reservado, el calendario ya se puede usar con la fecha de hoy
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  start(now.toISOString().slice(0, 10));
 
   fetch(endpoint, { headers: { Accept: 'application/json' } })
     .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
     .then((data) => {
       availability.busy = Array.isArray(data.ocupado) ? data.ocupado : [];
-      availability.today = data.hoy;
       availability.minNights = data.minimoNoches || 1;
       availability.rules = Array.isArray(data.reglas) ? data.reglas : [];
       availability.loaded = true;
-      month = data.hoy.slice(0, 8) + '01';
-      const last = toDate(month);
-      last.setUTCMonth(last.getUTCMonth() + 18);
-      maxMonth = toISO(last);
-      form.elements.llegada.addEventListener('change', syncFromForm);
-      form.elements.salida.addEventListener('change', syncFromForm);
-      render();
-      box.hidden = false;
+      const shown = month;
+      start(data.hoy);
+      if (shown > month && shown <= maxMonth) { month = shown; render(); }
+      // Si ya habían elegido fechas que ahora resultan ocupadas, se avisa
+      const problem = availability.check(arrival, departure);
+      if (problem) say(problem, true);
     })
-    .catch(() => { /* sin disponibilidad: el formulario sigue funcionando */ });
+    .catch(() => { /* sin disponibilidad: se eligen las fechas igual */ });
 }
 
 /* Formulario de contacto: lo procesa el Worker de Cloudflare (carpeta worker/) */
@@ -435,23 +437,15 @@ function initContactForm() {
   const submit = form.querySelector('.form__submit');
   const llegada = form.elements.llegada;
   const salida = form.elements.salida;
+  // Las fechas se eligen en el calendario: se lleva el foco ahí
+  const toCalendar = () => {
+    const day = form.querySelector('.availability__day:not(:disabled):not(.is-busy)');
+    if (day) day.focus();
+  };
 
   // Para probar en la computadora con `npm run dev` dentro de worker/
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   const endpoint = local ? 'http://localhost:8787/api/contacto' : form.action;
-
-  // Fechas: no se puede elegir el pasado, y la salida va después de la llegada
-  const today = new Date();
-  today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
-  llegada.min = today.toISOString().slice(0, 10);
-  salida.min = llegada.min;
-  llegada.addEventListener('change', () => {
-    if (!llegada.value) return;
-    const next = new Date(llegada.value);
-    next.setDate(next.getDate() + 1);
-    salida.min = next.toISOString().slice(0, 10);
-    if (salida.value && salida.value < salida.min) salida.value = '';
-  });
 
   const say = (msg, isError = false) => {
     status.textContent = msg;
@@ -481,19 +475,19 @@ function initContactForm() {
     say('');
 
     if (!llegada.value && !form.elements.mensaje.value.trim()) {
-      say('Contanos tus fechas o dejanos un mensaje.', true);
-      llegada.focus();
+      say('Elegí tus fechas en el calendario o dejanos un mensaje.', true);
+      toCalendar();
       return;
     }
     if (llegada.value && salida.value && salida.value <= llegada.value) {
       say('La salida tiene que ser después de la llegada.', true);
-      salida.focus();
+      toCalendar();
       return;
     }
     const problemaFechas = availability.check(llegada.value, salida.value);
     if (problemaFechas) {
       say(problemaFechas, true);
-      llegada.focus();
+      toCalendar();
       return;
     }
     const token = form.elements['cf-turnstile-response'];

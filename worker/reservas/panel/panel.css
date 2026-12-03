@@ -478,6 +478,25 @@ dialog.hoja {
   box-shadow: var(--sombra);
 }
 @media (min-width: 700px) { dialog.hoja { margin: auto; border-radius: 16px; } }
+/* En el celular, cada ventana ocupa toda la pantalla, como una pantalla más
+   de la aplicación: arriba el título, abajo los botones */
+@media (max-width: 699px) {
+  dialog.hoja[open] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding-top: env(safe-area-inset-top);
+    border-radius: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  dialog.hoja[open] > form { display: flex; flex-direction: column; flex: 1 0 auto; }
+  dialog.hoja .hoja__foot { margin-top: auto; }
+}
 dialog.hoja::backdrop { background: rgba(20, 20, 18, .6); backdrop-filter: blur(2px); }
 .hoja__head {
   position: sticky;
@@ -772,5 +791,7 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 .segmento--chico { flex: none; margin: 0; }
 .segmento--chico button { padding: 6px 12px; font-size: .85rem; }
 
-/* Documentos viejos: Mujer / Varón */
+/* Mujer / Varón */
 .segmento--sexo { display: flex; width: max-content; margin: 8px 0; }
+.campo > .etiqueta { display: block; font-weight: 600; font-size: .88rem; margin-bottom: 5px; }
+.campo > .etiqueta + .segmento--sexo { margin: 0; }

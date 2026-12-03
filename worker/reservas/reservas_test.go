@@ -766,13 +766,13 @@ func TestLinkDeReserva(t *testing.T) {
 		t.Fatalf("token inventado: %d", code)
 	}
 
-	datos := map[string]any{"nombre": "Juan Pérez", "dni": "30.123.456", "telefono": "+54 343 4123456", "email": "juan@example.com",
+	datos := map[string]any{"nombre": "Juan Pérez", "sexo": "M", "dni": "30.123.456", "telefono": "+54 343 4123456", "email": "juan@example.com",
 		"patente": "ab123cd", "horaLlegada": "16:30", "aceptaNormas": true,
-		"acompanantes": []map[string]string{{"nombre": "Ana Gómez", "dni": "31111222"}}}
+		"acompanantes": []map[string]string{{"nombre": "Ana Gómez", "sexo": "M", "dni": "31111222"}}}
 	if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != http.StatusBadRequest {
 		t.Fatalf("faltan acompañantes: %d", code)
 	}
-	datos["acompanantes"] = []map[string]string{{"nombre": "Ana Gómez", "dni": "31111222"}, {"nombre": "Leo Pérez", "dni": "50222333"}}
+	datos["acompanantes"] = []map[string]string{{"nombre": "Ana Gómez", "sexo": "M", "dni": "31111222"}, {"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}}
 	datos["aceptaNormas"] = false
 	if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != http.StatusBadRequest {
 		t.Fatalf("sin aceptar normas: %d", code)
@@ -894,7 +894,7 @@ func TestLinkQueQuedaPendiente(t *testing.T) {
 		t.Fatalf("crear link: %d", code)
 	}
 	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
-	datos := map[string]any{"nombre": "Marta Ruiz", "dni": "28999111", "telefono": "343 4123456", "email": "marta@example.com"}
+	datos := map[string]any{"nombre": "Marta Ruiz", "sexo": "M", "dni": "28999111", "telefono": "343 4123456", "email": "marta@example.com"}
 	var v VistaInvitacion
 	if code := e.pedir("POST", "/api/invitacion/"+token, datos, &v); code != 200 || v.Estado != "pendiente" {
 		t.Fatalf("completar: %d %+v", code, v)
@@ -919,7 +919,7 @@ func TestLimitesDelLinkYDelIngreso(t *testing.T) {
 	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
 
 	// El mismo formulario muchas veces: a partir del límite se frena (y no salen más mails)
-	datos := map[string]any{"nombre": "Sofía Paz", "dni": "28999111", "telefono": "343 4123456", "email": "sofia@example.com"}
+	datos := map[string]any{"nombre": "Sofía Paz", "sexo": "M", "dni": "28999111", "telefono": "343 4123456", "email": "sofia@example.com"}
 	for i := 0; i < maxEnviosPorLink; i++ {
 		if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != 200 {
 			t.Fatalf("envío %d: %d", i+1, code)

@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="preload" as="image" href="src/web/hero-1280.webp" imagesrcset="src/web/hero-1280.webp 1280w, src/web/hero-2560.webp 2560w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=20261202a">
+  <link rel="stylesheet" href="style.css?v=20261203a">
   <noscript><style>.preloader { display: none; } html.is-loading { overflow: auto; }</style></noscript>
 
   <script type="application/ld+json">
@@ -416,24 +416,6 @@
             <li><a href="tel:+5493437449165"><i class="fa-solid fa-phone" aria-hidden="true"></i> +54 9 3437 44-9165</a></li>
             <li><a href="mailto:consultas@magatia.com.ar"><i class="fa-solid fa-envelope" aria-hidden="true"></i> consultas@magatia.com.ar</a></li>
           </ul>
-
-          <!-- Disponibilidad: la arma script.js con /api/disponibilidad -->
-          <div class="availability" data-availability hidden>
-            <h3 id="availability-title">Disponibilidad</h3>
-            <p class="availability__hint" data-availability-hint aria-live="polite">Elegí el día de llegada y después el de salida.</p>
-            <div class="availability__card">
-              <div class="availability__head">
-                <button class="availability__arrow" type="button" data-availability-prev aria-label="Mes anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-                <p class="availability__month" data-availability-month aria-live="polite"></p>
-                <button class="availability__arrow" type="button" data-availability-next aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-              </div>
-              <div class="availability__grid" data-availability-grid role="group" aria-labelledby="availability-title"></div>
-            </div>
-            <div class="availability__foot">
-              <p class="availability__legend"><s>12</s> ya reservado</p>
-              <button class="availability__clear" type="button" data-availability-clear hidden>Borrar fechas</button>
-            </div>
-          </div>
         </div>
 
         <form class="form" action="/api/contacto" method="post" data-contact-form>
@@ -447,15 +429,25 @@
               <input id="f-email" name="email" type="email" autocomplete="email" maxlength="120" required>
             </div>
           </div>
-          <div class="form__row">
-            <div class="field">
-              <label for="f-llegada">Llegada</label>
-              <input id="f-llegada" name="llegada" type="date">
+          <!-- Fechas: se eligen en el calendario, que muestra lo ya reservado
+               (script.js lo arma con /api/disponibilidad) -->
+          <div class="field availability" data-availability>
+            <span class="field__label" id="availability-title">Fechas</span>
+            <p class="availability__hint" data-availability-hint aria-live="polite">Tocá el día de llegada y después el de salida.</p>
+            <div class="availability__card">
+              <div class="availability__head">
+                <button class="availability__arrow" type="button" data-availability-prev aria-label="Mes anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                <p class="availability__month" data-availability-month aria-live="polite"></p>
+                <button class="availability__arrow" type="button" data-availability-next aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+              </div>
+              <div class="availability__grid" data-availability-grid role="group" aria-labelledby="availability-title"></div>
             </div>
-            <div class="field">
-              <label for="f-salida">Salida</label>
-              <input id="f-salida" name="salida" type="date">
+            <div class="availability__foot">
+              <p class="availability__legend" data-availability-legend hidden><s>12</s> ya reservado</p>
+              <button class="availability__clear" type="button" data-availability-clear hidden>Borrar fechas</button>
             </div>
+            <input type="hidden" name="llegada">
+            <input type="hidden" name="salida">
           </div>
           <div class="form__row">
             <div class="field">
@@ -568,6 +560,6 @@
   </dialog>
 
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  <script src="script.js?v=20261203a"></script>
+  <script src="script.js?v=20261203b"></script>
 </body>
 </html>

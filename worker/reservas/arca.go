@@ -45,61 +45,97 @@ var urlsARCA = map[bool]struct{ wsaa, padron string }{
 // el nombre se escribe a mano.
 var errPadronNoDisponible = errors.New("padrón no disponible")
 
-// ResultadoPadron es lo que se sabe de un DNI. En los documentos viejos, un
-// número puede ser de un varón y de una mujer: entonces hay que elegir cuál
-// (ElegirSexo) y, con el sexo, se sabe el nombre. Las opciones con nombre
-// solo las ve el panel; el link del huésped primero pregunta.
+// ResultadoPadron es lo que se sabe de un DNI. Se busca la persona de ese
+// número y de ese sexo: en los documentos viejos, un número puede ser de un
+// varón y de una mujer, y si el número es de una sola persona del otro sexo,
+// no es ella (NoCoincide: seguramente el DNI está mal escrito). Sin el sexo,
+// si son dos personas hay que elegir (ElegirSexo). Las opciones, con el sexo
+// de cada una, solo las ve el panel.
 type ResultadoPadron struct {
 	DNI        string         `json:"dni"`
 	Nombre     string         `json:"nombre,omitempty"`
 	Encontrado bool           `json:"encontrado"`
 	ElegirSexo bool           `json:"elegirSexo,omitempty"`
+	NoCoincide bool           `json:"noCoincide,omitempty"`
 	Opciones   []OpcionPadron `json:"opciones,omitempty"`
 }
 
-// OpcionPadron: una de las personas con el mismo número. Sexo: "F" o "M".
+// OpcionPadron: una persona con ese número. Sexo: "F", "M" o "" (no se sabe).
 type OpcionPadron struct {
 	Sexo   string `json:"sexo"`
 	Nombre string `json:"nombre"`
 }
 
-// datoPadron: lo que dice ARCA de un número. O un nombre, o (documentos
-// viejos) un nombre de mujer y uno de varón, o nada.
+// datoPadron: lo que dice ARCA de un número. O una persona (con su sexo, si
+// se sabe), o (documentos viejos) una mujer y un varón, o nada.
 type datoPadron struct {
-	Nombre  string            `json:"-"`
-	PorSexo map[string]string `json:"porSexo,omitempty"`
+	Nombre  string            // una sola persona
+	Sexo    string            // su sexo: "F", "M" o "" si no se sabe
+	PorSexo map[string]string // dos personas: el nombre de la mujer ("F") y el del varón ("M")
 }
 
 func (d datoPadron) dosPersonas() bool { return d.Nombre == "" && len(d.PorSexo) == 2 }
 
-// nombreElegido: el nombre que corresponde a lo que eligieron ("F" o "M"),
-// o "" si no eligieron o el sexo no es una opción.
+// nombreElegido: el nombre de la persona con ese número y ese sexo ("F", "M"
+// o "" si no se sabe), o "" si no hay.
 func (d datoPadron) nombreElegido(sexo string) string {
 	if d.Nombre != "" {
+		if d.otroSexo(sexo) {
+			return ""
+		}
 		return d.Nombre
 	}
 	return d.PorSexo[sexo]
 }
 
-// En la tabla padron se guarda el nombre o, si son dos personas, sus nombres
-// por sexo en JSON (un nombre nunca empieza con "{").
+// otroSexo: el número es de una sola persona y es del otro sexo.
+func (d datoPadron) otroSexo(sexo string) bool {
+	return d.Nombre != "" && sexo != "" && d.Sexo != "" && sexo != d.Sexo
+}
+
+// opciones: cada persona con ese número y su sexo (para el panel).
+func (d datoPadron) opciones() []OpcionPadron {
+	switch {
+	case d.Nombre != "":
+		return []OpcionPadron{{d.Sexo, d.Nombre}}
+	case d.dosPersonas():
+		return []OpcionPadron{{"F", d.PorSexo["F"]}, {"M", d.PorSexo["M"]}}
+	}
+	return nil
+}
+
+// En la tabla padron se guarda el nombre o, si se sabe el sexo, en JSON el
+// nombre por sexo de cada persona: {"M":"..."} o {"F":"...","M":"..."}. Un
+// nombre nunca empieza con "{".
 func (d datoPadron) guardado() string {
-	if d.dosPersonas() {
+	switch {
+	case d.dosPersonas():
 		b, _ := json.Marshal(d.PorSexo)
+		return string(b)
+	case d.Nombre != "" && d.Sexo != "":
+		b, _ := json.Marshal(map[string]string{d.Sexo: d.Nombre})
 		return string(b)
 	}
 	return d.Nombre
 }
 
 func leerDatoPadron(s string) datoPadron {
-	if strings.HasPrefix(s, "{") {
-		var d datoPadron
-		if json.Unmarshal([]byte(s), &d.PorSexo) == nil {
-			return d
-		}
+	if !strings.HasPrefix(s, "{") {
+		return datoPadron{Nombre: s}
+	}
+	var m map[string]string
+	if json.Unmarshal([]byte(s), &m) != nil {
 		return datoPadron{}
 	}
-	return datoPadron{Nombre: s}
+	if len(m) == 1 {
+		for sx, n := range m {
+			return datoPadron{Nombre: n, Sexo: sx}
+		}
+	}
+	if len(m) == 2 && m["F"] != "" && m["M"] != "" {
+		return datoPadron{PorSexo: m}
+	}
+	return datoPadron{}
 }
 
 // sexoPadron: en los documentos viejos, la libreta de enrolamiento era de
@@ -409,8 +445,8 @@ func (s *Server) consultarPadron(ctx context.Context, cfg Config, db DB, dni str
 	}
 	switch len(porNombre) {
 	case 1:
-		for n := range porNombre {
-			return datoPadron{Nombre: n}, nil
+		for n, sx := range porNombre {
+			return datoPadron{Nombre: n, Sexo: sx}, nil
 		}
 	case 2:
 		// Un varón y una mujer con el mismo número: que elijan. Si no, no se adivina.
@@ -481,11 +517,10 @@ func (s *Server) buscarVarios(ctx context.Context, cfg Config, db DB, dnis, sexo
 			}
 			r.Nombre = dato.nombreElegido(sexo)
 			r.Encontrado = r.Nombre != ""
-			if dato.dosPersonas() {
-				r.ElegirSexo = true
-				if conOpciones {
-					r.Opciones = []OpcionPadron{{"F", dato.PorSexo["F"]}, {"M", dato.PorSexo["M"]}}
-				}
+			r.ElegirSexo = dato.dosPersonas() && !r.Encontrado
+			r.NoCoincide = dato.otroSexo(sexo)
+			if conOpciones {
+				r.Opciones = dato.opciones()
 			}
 		}
 		out = append(out, r)
@@ -578,7 +613,7 @@ func (p pedidoDNIs) valido(tope int) string {
 	}
 	for _, sx := range p.Sexos {
 		if sx != "" && sx != "F" && sx != "M" {
-			return "Elegí mujer o varón."
+			return "Elegí el sexo: femenino o masculino."
 		}
 	}
 	return ""

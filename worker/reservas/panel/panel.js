@@ -840,7 +840,7 @@
     campo('patente').value = h.patente || '';
     campo('notasHuesped').value = h.notas || '';
     estado.huespedId = h.id || 0;
-    estado.huespedDoc = { nacionalidad: h.nacionalidad || '', tipoDoc: h.tipoDoc || '' };
+    estado.huespedDoc = { nacionalidad: h.nacionalidad || '', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '' };
     const ayuda = $('[data-ficha-ayuda]');
     if (h.id) {
       ayuda.replaceChildren(
@@ -990,6 +990,7 @@
         notas: campo('notasHuesped').value,
         nacionalidad: (estado.huespedDoc || {}).nacionalidad || '',
         tipoDoc: (estado.huespedDoc || {}).tipoDoc || '',
+        sexo: (estado.huespedDoc || {}).sexo || '',
       };
     }
     return body;
@@ -1509,9 +1510,9 @@
     return `${p.tipoDoc === 'cedula' ? 'Documento' : 'Pasaporte'} ${p.dni} (${paisISO(p.nacionalidad).nombre})`;
   }
 
-  // Busca el nombre de un DNI. Devuelve { nombre } si AFIP lo conoce,
-  // { opciones: [{ sexo, nombre }] } si el número es de un varón y de una mujer
-  // (documentos viejos), { noEsta: true } si no está, o null si AFIP no responde.
+  // Busca quién tiene un DNI. Devuelve { opciones: [{ sexo, nombre }] } (una
+  // persona o, en documentos viejos, dos de distinto sexo), { noEsta: true }
+  // si no está, o null si AFIP no responde. Cuál es, lo dice quienEs().
   const nombresBuscados = new Map();
   async function nombreDeAFIP(dni) {
     dni = soloNumeros(dni).replace(/^0+/, '');
@@ -1519,8 +1520,7 @@
     const promesa = api('POST', '/padron', { dnis: [dni] }).then((r) => {
       if (!r.disponible) return null;
       const x = r.resultados[0];
-      if (x.encontrado) return { nombre: x.nombre };
-      return x.elegirSexo && x.opciones ? { opciones: x.opciones } : { noEsta: true };
+      return x.opciones && x.opciones.length ? { opciones: x.opciones } : { noEsta: true };
     }).catch(() => null);
     nombresBuscados.set(dni, promesa);
     const res = await promesa;
@@ -1528,12 +1528,25 @@
     return res;
   }
 
-  // Mujer / Varón, para cuando un número de documento es de dos personas
+  // La persona con ese DNI y ese sexo: { nombre, sexo }, { elegir: true } si
+  // son dos y falta el sexo, o { otroSexo } si el número es de una persona del
+  // otro sexo (seguramente el DNI está mal escrito)
+  function quienEs(opciones, sexo) {
+    if (opciones.length === 1) {
+      const o = opciones[0];
+      return sexo && o.sexo && o.sexo !== sexo ? { otroSexo: o.sexo } : o;
+    }
+    if (!sexo) return { elegir: true };
+    return opciones.find((o) => o.sexo === sexo) || { elegir: true };
+  }
+  const sexoTexto = (sexo) => (sexo === 'F' ? 'femenino' : 'masculino');
+
+  // Femenino / Masculino, para cuando un número de documento es de dos personas
   function elegirSexo(opciones, elegido, alElegir) {
-    return el('div', { class: 'segmento segmento--chico segmento--sexo', role: 'group', 'aria-label': '¿Es mujer o varón?' },
+    return el('div', { class: 'segmento segmento--chico segmento--sexo', role: 'group', 'aria-label': 'Sexo' },
       ...['F', 'M'].map((sexo) => {
         const o = opciones.find((x) => x.sexo === sexo);
-        return el('button', { type: 'button', text: sexo === 'F' ? 'Mujer' : 'Varón', 'aria-pressed': String(elegido === sexo), onclick: () => alElegir(o) });
+        return el('button', { type: 'button', text: sexo === 'F' ? 'Femenino' : 'Masculino', 'aria-pressed': String(elegido === sexo), onclick: () => alElegir(o) });
       }));
   }
 
@@ -1559,17 +1572,23 @@
       } catch { /* no vino nunca */ }
     }
     const r = await nombreDeAFIP(input.value);
-    if (r && r.nombre) {
-      f.elements.nombre.value = r.nombre;
-      textos.push(`✓ Según AFIP es ${r.nombre}. Ya lo pusimos en el nombre.`);
-    } else if (r && r.opciones) {
+    const q = r && r.opciones ? quienEs(r.opciones, doc.sexo) : null;
+    if (q && q.nombre) {
+      f.elements.nombre.value = q.nombre;
+      if (!doc.sexo && q.sexo) doc.sexo = q.sexo; // AFIP dice el sexo
+      textos.push(`✓ Según AFIP es ${q.nombre}. Ya lo pusimos en el nombre.`);
+    } else if (q && q.otroSexo) {
+      textos.push(`En AFIP ese DNI es de sexo ${sexoTexto(q.otroSexo)}. Revisalo, o dejá el nombre como está.`);
+    } else if (q && q.elegir) {
       // Se elige y el nombre se pone solo
       const pintar = (elegido) => {
-        ayuda.replaceChildren(...textos.map((t) => `${t} `), 'Con ese DNI hay dos personas en AFIP. ¿Es mujer o varón?',
-          elegirSexo(r.opciones, elegido && elegido.sexo, (o) => { f.elements.nombre.value = o.nombre; pintar(o); }),
+        ayuda.replaceChildren(...textos.map((t) => `${t} `), 'Con ese DNI hay dos personas en AFIP. ¿De qué sexo es?',
+          elegirSexo(r.opciones, elegido && elegido.sexo, (o) => { f.elements.nombre.value = o.nombre; doc.sexo = o.sexo; pintar(o); }),
           elegido ? `✓ Según AFIP es ${elegido.nombre}. Ya lo pusimos en el nombre.` : '');
       };
-      pintar(r.opciones.find((o) => o.nombre === f.elements.nombre.value));
+      const ya = r.opciones.find((o) => o.sexo === doc.sexo) || r.opciones.find((o) => o.nombre === f.elements.nombre.value);
+      if (ya) f.elements.nombre.value = ya.nombre;
+      pintar(ya);
       ayuda.hidden = false;
       return;
     } else if (r && r.noEsta) {
@@ -1586,10 +1605,10 @@
   function abrirPersonas() {
     const { r, d } = ficha;
     const h = r.huesped || {};
-    pe = [{ nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', verificado: !!h.verificado }];
+    pe = [{ nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado }];
     for (const a of d.acompanantes || []) pe.push({ ...a, nacionalidad: a.nacionalidad || 'AR', verificado: !!a.verificado });
-    while (pe.length < Math.min(r.personas || 1, 6)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
-    $('[data-pe-ayuda]').textContent = 'Poné el DNI de cada persona y el nombre se completa solo con el de AFIP. Si alguien es de otro país, elegí su nacionalidad.';
+    while (pe.length < Math.min(r.personas || 1, 6)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '', sexo: '' });
+    $('[data-pe-ayuda]').textContent = 'De cada persona, elegí su sexo y poné su DNI: el nombre se completa solo con el de AFIP. Si alguien es de otro país, elegí su nacionalidad.';
     $('[data-pe-error]').hidden = true;
     pasoPe('lista');
     pintarPe();
@@ -1623,8 +1642,36 @@
     const filaAR = el('div', { class: 'campo' }, el('label', { for: id('dni'), text: 'DNI' }), dni);
     const filaTipo = el('div', { class: 'campo' }, el('label', { for: id('tipo'), text: 'Documento' }), tipo);
     const filaDoc = el('div', { class: 'campo' }, el('label', { for: id('doc'), text: 'Número' }), doc);
+    // Sexo. Si el DNI es de dos personas (documentos viejos), dice cuál
+    const sexo = el('div', { class: 'segmento segmento--chico segmento--sexo', role: 'group', 'aria-labelledby': id('sexo') },
+      ...[['F', 'Femenino'], ['M', 'Masculino']].map(([valor, texto]) => el('button', {
+        type: 'button', text: texto, 'aria-pressed': String(p.sexo === valor),
+        onclick: (e) => {
+          p.sexo = valor;
+          e.target.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.target)));
+          if (p.opciones) aplicarAFIP();
+          ver();
+        },
+      })));
+    // Con lo que dijo AFIP y el sexo elegido: el nombre, si es esa persona
+    const aplicarAFIP = () => {
+      const q = quienEs(p.opciones, p.sexo);
+      p.otroSexo = q.otroSexo || '';
+      p.elegir = !!q.elegir;
+      if (q.nombre) {
+        // Si no se había elegido el sexo y AFIP lo sabe, queda puesto
+        if (!p.sexo && q.sexo) p.sexo = q.sexo;
+        p.nombre = q.nombre;
+        p.verificado = true;
+      } else if (p.verificado) {
+        p.nombre = '';
+        p.verificado = false;
+      }
+      nombre.value = p.nombre;
+    };
     const caja = el('div', { class: 'persona' },
       el('div', { class: 'persona__head' }, el('b', { text: n === 0 ? 'Quien reservó' : `Persona ${n + 1}` }), quitar),
+      el('div', { class: 'campo' }, el('span', { class: 'etiqueta', id: id('sexo'), text: 'Sexo' }), sexo),
       el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo),
       filaDoc, afip, nombreCampo);
 
@@ -1634,14 +1681,17 @@
       filaAR.hidden = !ar;
       filaTipo.hidden = ar;
       filaDoc.hidden = ar;
+      sexo.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(p.sexo === (i === 0 ? 'F' : 'M'))));
       if (!ar) { afip.hidden = true; nombreCampo.hidden = false; nombreEtq.textContent = 'Nombre y apellido'; return; }
-      if (p.opciones) {
-        // El número es de un varón y de una mujer: se elige cuál
-        afip.replaceChildren('Con ese DNI hay dos personas en AFIP. ¿Es mujer o varón?',
-          elegirSexo(p.opciones, p.sexo, (o) => { p.sexo = o.sexo; p.nombre = o.nombre; p.verificado = true; nombre.value = o.nombre; ver(); }),
-          p.sexo ? el('span', {}, el('span', { class: 'afip', text: 'según AFIP' }), ' ', el('b', { text: p.nombre })) : '');
+      if (p.elegir) {
+        // El número es de dos personas de distinto sexo: el sexo dice cuál
+        afip.textContent = 'Con ese DNI hay dos personas en AFIP: elegí arriba el sexo.';
         afip.hidden = false;
         nombreCampo.hidden = true;
+      } else if (p.otroSexo) {
+        afip.textContent = `En AFIP ese DNI es de sexo ${sexoTexto(p.otroSexo)}. Revisá el DNI o el sexo, o escribí el nombre:`;
+        afip.hidden = false;
+        nombreCampo.hidden = false;
       } else if (p.verificado && p.nombre) {
         afip.replaceChildren(el('span', { class: 'afip', text: 'según AFIP' }), ' ', el('b', { text: p.nombre }));
         afip.hidden = false;
@@ -1664,13 +1714,17 @@
       p.noEsta = false;
       p.sinAFIP = false;
       p.opciones = null;
-      p.sexo = '';
+      p.elegir = false;
+      p.otroSexo = '';
       if (!dniValido(p.dni)) { ver(); return; }
       p.buscando = true;
       ver();
       const r = await nombreDeAFIP(p.dni);
       p.buscando = false;
-      if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; nombre.value = r.nombre; } else if (r && r.opciones) { p.opciones = r.opciones; p.nombre = ''; nombre.value = ''; } else if (r) p.noEsta = true; else p.sinAFIP = true;
+      if (r && r.opciones) {
+        p.opciones = r.opciones;
+        aplicarAFIP();
+      } else if (r) p.noEsta = true; else p.sinAFIP = true;
       ver();
     });
     nombre.addEventListener('input', () => { p.nombre = nombre.value; });
@@ -1710,7 +1764,7 @@
 
   $('[data-pe-agregar]').addEventListener('click', () => {
     leerPe();
-    pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '' });
+    pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '', sexo: '' });
     pintarPe();
     $(`#pe-${pe.length - 1}-dni`).focus();
   });
@@ -1725,6 +1779,7 @@
     // Las filas vacías de acompañantes no se guardan
     const lista = pe.filter((p, n) => n === 0 || p.dni || p.nombre);
     for (const [n, p] of lista.entries()) {
+      if (!p.sexo) return mal(`Elegí el sexo de ${quien(n)}.`);
       if (esAR(p) && !dniValido(p.dni)) return mal(p.dni ? `Revisá el DNI de ${quien(n)}.` : `Falta el DNI de ${quien(n)}.`);
       if (!esAR(p) && p.dni.length < 6) return mal(`Revisá el número de documento de ${quien(n)}.`);
       const igual = lista.slice(0, n).findIndex((o) => claveDocumento(o) === claveDocumento(p));
@@ -1733,11 +1788,11 @@
       if (!p.nombre && !(esAR(p) && p.verificado)) {
         // Puede que todavía no se haya buscado: se busca ahora
         const r = esAR(p) ? await nombreDeAFIP(p.dni) : null;
-        if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; } else if (r && r.opciones) return mal(`Elegí si ${quien(n)} es mujer o varón.`);
-        else return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
+        const q = r && r.opciones ? quienEs(r.opciones, p.sexo) : {};
+        if (q.nombre) { p.nombre = q.nombre; p.verificado = true; } else return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
       }
     }
-    const limpia = (p) => ({ nombre: p.nombre, dni: p.dni, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc });
+    const limpia = (p) => ({ nombre: p.nombre, dni: p.dni, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc, sexo: p.sexo });
     const body = { titular: limpia(lista[0]), acompanantes: lista.slice(1).map(limpia) };
     const r = ficha.r;
     // ¿Ahora son más que los de la reserva? Antes de guardar, el precio
@@ -2506,6 +2561,7 @@
     for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) body[k] = formH.elements[k].value;
     body.nacionalidad = huespedActual.nacionalidad || '';
     body.tipoDoc = huespedActual.tipoDoc || '';
+    body.sexo = huespedActual.sexo || '';
     const listo = ocupado(e.submitter || formH.querySelector('[type=submit]'), 'Guardando…');
     try {
       await api('PUT', `/huespedes/${huespedActual.id}`, body);

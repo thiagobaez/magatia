@@ -901,18 +901,11 @@ html.is-loading { overflow: hidden; }
 .contact__alt a:hover { color: var(--dorado-texto); }
 .contact__alt i { color: var(--dorado-texto); margin-right: 0.5em; width: 1.1em; }
 
-/* Disponibilidad (calendario de la sección de contacto) */
-.availability {
-  margin-top: 2.5rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--linea);
-  max-width: 400px;
-}
-.availability[hidden] { display: none; }
-.availability__hint { margin: 0.35rem 0 1rem; font-size: 0.95rem; color: var(--tinta-suave); }
+/* Fechas del formulario: un calendario que muestra lo ya reservado */
+.availability__hint { margin: 0 0 4px; font-size: 0.95rem; color: var(--tinta-suave); }
 .availability__hint.is-error { color: #b3261e; }
 
-.availability__card { padding: 14px 12px 12px; background: var(--papel); border-radius: var(--radius); }
+.availability__card { padding: 14px 12px 12px; background: #fff; border: 1.5px solid var(--linea); border-radius: var(--radius); }
 .availability__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .availability__month {
   margin: 0;
@@ -983,7 +976,8 @@ html.is-loading { overflow: hidden; }
 .availability__day.is-end::before { right: 50%; }
 .availability__day.is-selected span { background: var(--carbon); color: #fff; font-weight: 600; text-decoration: none; }
 
-.availability__foot { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: 0.75rem; }
+.availability__foot { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: 4px; }
+.availability__foot:has(> [hidden]:first-child + [hidden]) { display: none; }
 .availability__legend { margin: 0; font-size: 0.875rem; color: var(--tinta-suave); }
 .availability__legend s { margin-right: 0.3em; color: #a8a8a3; }
 .availability__clear {
@@ -1011,7 +1005,8 @@ html.is-loading { overflow: hidden; }
 @media (min-width: 560px) { .form__row { grid-template-columns: 1fr 1fr; } }
 
 .field { display: grid; gap: 6px; min-width: 0; }
-.field label { font-weight: 600; font-size: 0.95rem; }
+.field label,
+.field__label { font-weight: 600; font-size: 0.95rem; }
 .field__optional { font-weight: 400; color: var(--tinta-suave); }
 
 .field input,

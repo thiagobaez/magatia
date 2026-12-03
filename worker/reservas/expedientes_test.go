@@ -19,7 +19,7 @@ func TestExpedienteYYaVinoAntes(t *testing.T) {
 			t.Fatalf("crear %s: %d", nombre, code)
 		}
 		if acomp != nil {
-			personas := map[string]any{"titular": map[string]string{"nombre": nombre, "dni": dni}, "acompanantes": acomp}
+			personas := map[string]any{"titular": map[string]string{"nombre": nombre, "sexo": "M", "dni": dni}, "acompanantes": acomp}
 			if code := e.pedir("PUT", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/personas", personas, nil); code != 200 {
 				t.Fatalf("personas %s: %d", nombre, code)
 			}
@@ -27,9 +27,9 @@ func TestExpedienteYYaVinoAntes(t *testing.T) {
 		return g.Reserva.ID
 	}
 	// Ana reserva en noviembre y viene con Beto; en marzo reserva Beto y viene con Ana
-	crear("Ana Gómez", "30.111.222", "2026-11-10", "2026-11-13", []map[string]string{{"nombre": "Beto Ruiz", "dni": "28111222"}})
-	marzo := crear("Beto Ruiz", "28111222", "2027-03-01", "2027-03-05", []map[string]string{{"nombre": "Ana Gómez", "dni": "30111222"},
-		{"nombre": "Carla Souza", "dni": "XY123456", "nacionalidad": "BR", "tipoDoc": "pasaporte"}})
+	crear("Ana Gómez", "30.111.222", "2026-11-10", "2026-11-13", []map[string]string{{"nombre": "Beto Ruiz", "sexo": "M", "dni": "28111222"}})
+	marzo := crear("Beto Ruiz", "28111222", "2027-03-01", "2027-03-05", []map[string]string{{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222"},
+		{"nombre": "Carla Souza", "sexo": "M", "dni": "XY123456", "nacionalidad": "BR", "tipoDoc": "pasaporte"}})
 
 	var d detalleReserva
 	e.pedir("GET", "/api/admin/reservas/"+itoa(marzo), nil, &d)
@@ -64,8 +64,8 @@ func TestExpedienteYYaVinoAntes(t *testing.T) {
 	if code := e.pedir("PUT", "/api/admin/reservas/"+itoa(nov)+"/asistencia", map[string]any{"clave": "doc:AR:28111222", "vino": false}, nil); code != http.StatusNoContent {
 		t.Fatalf("marcar que no vino: %d", code)
 	}
-	e.pedir("PUT", "/api/admin/reservas/"+itoa(nov)+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "dni": "30111222"},
-		"acompanantes": []map[string]string{{"nombre": "Beto Ruiz", "dni": "28.111.222"}}}, nil)
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(nov)+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222"},
+		"acompanantes": []map[string]string{{"nombre": "Beto Ruiz", "sexo": "M", "dni": "28.111.222"}}}, nil)
 	var dn detalleReserva
 	e.pedir("GET", "/api/admin/reservas/"+itoa(nov), nil, &dn)
 	if !dn.Acompanantes[0].NoVino {
@@ -118,8 +118,8 @@ func TestUnaPersonaUnaFicha(t *testing.T) {
 	}
 
 	// 1. Ana reserva por teléfono; 2. vuelve y deja el mail: misma ficha, con los dos datos
-	r1 := crear(map[string]any{"nombre": "Ana Gómez", "dni": "30111222", "telefono": "343 111-1111"}, "2027-02-10", "2027-02-12", 2)
-	r2 := crear(map[string]any{"nombre": "Ana G.", "dni": "30.111.222", "email": "ana@example.com"}, "2027-03-01", "2027-03-03", 2)
+	r1 := crear(map[string]any{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222", "telefono": "343 111-1111"}, "2027-02-10", "2027-02-12", 2)
+	r2 := crear(map[string]any{"nombre": "Ana G.", "sexo": "M", "dni": "30.111.222", "email": "ana@example.com"}, "2027-03-01", "2027-03-03", 2)
 	if r2.Reserva.HuespedID != r1.Reserva.HuespedID || contar() != 1 {
 		t.Fatalf("Ana tiene que tener una sola ficha: %d y %d (%d fichas)", r1.Reserva.HuespedID, r2.Reserva.HuespedID, contar())
 	}
@@ -129,13 +129,13 @@ func TestUnaPersonaUnaFicha(t *testing.T) {
 	ana := r1.Reserva.HuespedID
 
 	// Leo viene de acompañante de Ana
-	e.pedir("PUT", "/api/admin/reservas/"+itoa(r2.Reserva.ID)+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "dni": "30111222"},
-		"acompanantes": []map[string]string{{"nombre": "Leo Pérez", "dni": "50222333"}}}, nil)
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(r2.Reserva.ID)+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222"},
+		"acompanantes": []map[string]string{{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}}}, nil)
 
 	// 3. Después Leo reserva él: el panel carga solo el nombre y Leo completa el link
 	r3 := crear(map[string]any{"nombre": "Leo"}, "2027-04-01", "2027-04-03", 1)
 	tok := link(r3.Reserva.ID)
-	if code := e.pedir("POST", "/api/invitacion/"+tok, map[string]any{"nombre": "Leo Pérez", "dni": "50222333", "telefono": "+54 343 222-2222", "email": "leo@example.com"}, nil); code != 200 {
+	if code := e.pedir("POST", "/api/invitacion/"+tok, map[string]any{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333", "telefono": "+54 343 222-2222", "email": "leo@example.com"}, nil); code != 200 {
 		t.Fatalf("Leo completa el link: %d", code)
 	}
 	var ex Expediente
@@ -148,7 +148,7 @@ func TestUnaPersonaUnaFicha(t *testing.T) {
 	r4 := crear(map[string]any{"nombre": "Anita"}, "2027-05-01", "2027-05-03", 1)
 	provisoria := r4.Reserva.HuespedID
 	antes := contar()
-	e.pedir("POST", "/api/invitacion/"+link(r4.Reserva.ID), map[string]any{"nombre": "Ana Gómez", "dni": "30111222", "telefono": "+54 343 999-9999", "email": "ana@example.com"}, nil)
+	e.pedir("POST", "/api/invitacion/"+link(r4.Reserva.ID), map[string]any{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222", "telefono": "+54 343 999-9999", "email": "ana@example.com"}, nil)
 	var d detalleReserva
 	e.pedir("GET", "/api/admin/reservas/"+itoa(r4.Reserva.ID), nil, &d)
 	if d.Reserva.HuespedID != ana || contar() != antes-1 {
@@ -160,7 +160,7 @@ func TestUnaPersonaUnaFicha(t *testing.T) {
 
 	// 5. El panel eligió la ficha de Ana por error, pero completa Marta: no se pisan los datos de Ana
 	r5 := crear(map[string]any{"id": ana, "nombre": "Ana Gómez", "dni": "30111222", "telefono": "+54 343 999-9999", "email": "ana@example.com"}, "2027-06-01", "2027-06-03", 1)
-	e.pedir("POST", "/api/invitacion/"+link(r5.Reserva.ID), map[string]any{"nombre": "Marta Ruiz", "dni": "28999111", "telefono": "+54 343 555-5555", "email": "marta@example.com"}, nil)
+	e.pedir("POST", "/api/invitacion/"+link(r5.Reserva.ID), map[string]any{"nombre": "Marta Ruiz", "sexo": "M", "dni": "28999111", "telefono": "+54 343 555-5555", "email": "marta@example.com"}, nil)
 	e.pedir("GET", "/api/admin/reservas/"+itoa(r5.Reserva.ID), nil, &d)
 	if d.Reserva.HuespedID == ana || d.Reserva.Huesped.Nombre != "Marta Ruiz" {
 		t.Fatalf("Marta tenía que quedar en su propia ficha: %+v", d.Reserva.Huesped)
@@ -179,7 +179,7 @@ func TestUnaPersonaUnaFicha(t *testing.T) {
 	r6 := crear(map[string]any{"nombre": "Xavier"}, "2027-07-01", "2027-07-03", 1)
 	_, _ = e.db.SQL.Exec(`UPDATE reservas SET huesped_id = ? WHERE id = ?`, vieja, r6.Reserva.ID)
 	var hj Huesped
-	if code := e.pedir("PUT", "/api/admin/huespedes/"+itoa(vieja), map[string]any{"nombre": "Ana Gómez", "dni": "30111222", "notas": "Pide cuna"}, &hj); code != 200 || hj.ID != ana {
+	if code := e.pedir("PUT", "/api/admin/huespedes/"+itoa(vieja), map[string]any{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222", "notas": "Pide cuna"}, &hj); code != 200 || hj.ID != ana {
 		t.Fatalf("juntar ficha repetida: %d %+v", code, hj)
 	}
 	e.pedir("GET", "/api/admin/reservas/"+itoa(r6.Reserva.ID), nil, &d)
@@ -209,8 +209,8 @@ func TestAgregarPersonaCambiaElPrecio(t *testing.T) {
 	e.pedir("POST", "/api/admin/reservas", r, &g)
 	id := itoa(g.Reserva.ID)
 	e.ultimosMails()
-	tres := []map[string]string{{"nombre": "Leo Pérez", "dni": "50222333"}, {"nombre": "Eva Pérez", "dni": "51222333"}}
-	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "dni": "30111222"},
+	tres := []map[string]string{{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}, {"nombre": "Eva Pérez", "sexo": "M", "dni": "51222333"}}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222"},
 		"acompanantes": tres, "personas": 2}, nil); code != http.StatusBadRequest {
 		t.Fatalf("menos personas que las cargadas: %d", code)
 	}
@@ -218,7 +218,7 @@ func TestAgregarPersonaCambiaElPrecio(t *testing.T) {
 		Reserva Reserva `json:"reserva"`
 		Mail    string  `json:"mail"`
 	}
-	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "dni": "30111222"},
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222"},
 		"acompanantes": tres, "personas": 3, "precio": 260000}, &out); code != 200 {
 		t.Fatalf("agregar persona con precio nuevo: %d", code)
 	}
@@ -230,7 +230,7 @@ func TestAgregarPersonaCambiaElPrecio(t *testing.T) {
 		t.Fatalf("aviso al huésped del cambio: %+v", m)
 	}
 	// Mismo precio: solo cambian las personas, sin otro mail de precio
-	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "dni": "30111222"},
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222"},
 		"acompanantes": tres, "personas": 3, "precio": 260000}, &out); code != 200 || len(e.ultimosMails()) != 0 {
 		t.Fatalf("sin cambios no se manda nada: %d", code)
 	}
@@ -251,18 +251,20 @@ func TestValidaciones(t *testing.T) {
 			t.Fatalf("%s: %d %q", que, code, er.Error)
 		}
 	}
-	titular := map[string]string{"nombre": "Ana Gómez", "dni": "30111222"}
+	titular := map[string]string{"nombre": "Ana Gómez", "sexo": "M", "dni": "30111222"}
 	personas := func(acomp ...map[string]string) map[string]any {
 		return map[string]any{"titular": titular, "acompanantes": acomp}
 	}
 
 	// Personas
-	mal("DNI repetido", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Otra", "dni": "30.111.222"}), "mismo documento")
-	mal("DNI inventado", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Leo Pérez", "dni": "11111111"}), "DNI")
-	mal("nombre con números", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Leo 2", "dni": "50222333"}), "números")
+	mal("DNI repetido", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Otra", "sexo": "M", "dni": "30.111.222"}), "mismo documento")
+	mal("sin sexo", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Leo Pérez", "dni": "50222333"}), "sexo de la persona 2")
+	mal("sexo inventado", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"sexo": "X", "nombre": "Leo Pérez", "dni": "50222333"}), "sexo de la persona 2")
+	mal("DNI inventado", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Leo Pérez", "sexo": "M", "dni": "11111111"}), "DNI")
+	mal("nombre con números", "PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Leo 2", "sexo": "M", "dni": "50222333"}), "números")
 	mal("más personas sin confirmar el precio", "PUT", "/api/admin/reservas/"+id+"/personas",
-		personas(map[string]string{"nombre": "Leo Pérez", "dni": "50222333"}, map[string]string{"nombre": "Eva Pérez", "dni": "51222333"}), "precio")
-	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Leo Pérez", "dni": "50222333"}), nil); code != 200 {
+		personas(map[string]string{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}, map[string]string{"nombre": "Eva Pérez", "sexo": "M", "dni": "51222333"}), "precio")
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas(map[string]string{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}), nil); code != 200 {
 		t.Fatalf("personas bien: %d", code)
 	}
 
@@ -292,5 +294,5 @@ func TestValidaciones(t *testing.T) {
 	e.pedir("POST", "/api/admin/reservas", map[string]any{"tipo": otra["tipo"], "estado": "pendiente", "llegada": "2027-03-11", "salida": "2027-03-13",
 		"personas": 2, "huesped": otra["huesped"], "forzar": true}, &g2)
 	mal("misma persona en dos reservas a la vez", "PUT", "/api/admin/reservas/"+itoa(g2.Reserva.ID)+"/personas",
-		map[string]any{"titular": map[string]string{"nombre": "Pepe Ruiz", "dni": "28111222"}, "acompanantes": []map[string]string{{"nombre": "Leo Pérez", "dni": "50222333"}}}, "ya está en otra reserva")
+		map[string]any{"titular": map[string]string{"nombre": "Pepe Ruiz", "sexo": "M", "dni": "28111222"}, "acompanantes": []map[string]string{{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}}}, "ya está en otra reserva")
 }

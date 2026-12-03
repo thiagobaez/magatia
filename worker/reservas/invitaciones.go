@@ -132,6 +132,7 @@ type Acompanante struct {
 	DNI          string `json:"dni"`
 	Nacionalidad string `json:"nacionalidad,omitempty"`
 	TipoDoc      string `json:"tipoDoc,omitempty"`
+	Sexo         string `json:"sexo,omitempty"` // F | M
 	Verificado   string `json:"verificado,omitempty"`
 	NoVino       bool   `json:"noVino,omitempty"` // se marcó que no vino
 }
@@ -258,7 +259,7 @@ func (d DB) GuardarComprobante(ctx context.Context, id int64, clave, tipo string
 
 // Acompanantes devuelve las personas que vienen con el titular.
 func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, error) {
-	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni, nacionalidad, tipo_doc, verificado, no_vino FROM acompanantes
+	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni, nacionalidad, tipo_doc, verificado, no_vino, sexo FROM acompanantes
 		WHERE reserva_id = ? ORDER BY orden`, reservaID)
 	if err != nil {
 		return nil, err
@@ -267,7 +268,7 @@ func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, e
 	out := []Acompanante{}
 	for rows.Next() {
 		var a Acompanante
-		if err := rows.Scan(&a.Nombre, &a.DNI, &a.Nacionalidad, &a.TipoDoc, &a.Verificado, &a.NoVino); err != nil {
+		if err := rows.Scan(&a.Nombre, &a.DNI, &a.Nacionalidad, &a.TipoDoc, &a.Verificado, &a.NoVino, &a.Sexo); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -298,8 +299,8 @@ func (d DB) GuardarAcompanantes(ctx context.Context, reservaID int64, lista []Ac
 	}
 	for n, a := range lista {
 		if _, err := d.SQL.ExecContext(ctx, `INSERT INTO acompanantes (reserva_id, orden, nombre, dni, nacionalidad,
-			tipo_doc, verificado, no_vino) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			reservaID, n+1, a.Nombre, a.DNI, a.Nacionalidad, a.TipoDoc, a.Verificado, a.NoVino); err != nil {
+			tipo_doc, verificado, no_vino, sexo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			reservaID, n+1, a.Nombre, a.DNI, a.Nacionalidad, a.TipoDoc, a.Verificado, a.NoVino, a.Sexo); err != nil {
 			return err
 		}
 	}
@@ -560,6 +561,7 @@ type VistaInvitacion struct {
 	DNI             string        `json:"dni"`
 	Nacionalidad    string        `json:"nacionalidad"`
 	TipoDoc         string        `json:"tipoDoc"`
+	Sexo            string        `json:"sexo"`
 	Verificado      bool          `json:"verificado"` // el nombre salió del padrón
 	Padron          bool          `json:"padron"`     // se puede buscar el nombre por DNI
 	Patente         string        `json:"patente"`
@@ -600,6 +602,7 @@ type RespuestaHuesped struct {
 	DNI          string        `json:"dni"`
 	Nacionalidad string        `json:"nacionalidad"`
 	TipoDoc      string        `json:"tipoDoc"`
+	Sexo         string        `json:"sexo"`
 	Telefono     string        `json:"telefono"`
 	Email        string        `json:"email"`
 	Patente      string        `json:"patente"`
@@ -655,7 +658,7 @@ func (in *RespuestaHuesped) limpiar(inv Invitacion, res Reserva) string {
 
 // personas: el titular primero y después quienes vienen con él.
 func (in *RespuestaHuesped) personas() []*Acompanante {
-	titular := &Acompanante{Nombre: in.Nombre, DNI: in.DNI, Nacionalidad: in.Nacionalidad, TipoDoc: in.TipoDoc}
+	titular := &Acompanante{Nombre: in.Nombre, DNI: in.DNI, Nacionalidad: in.Nacionalidad, TipoDoc: in.TipoDoc, Sexo: in.Sexo}
 	ps := []*Acompanante{titular}
 	for n := range in.Acompanantes {
 		ps = append(ps, &in.Acompanantes[n])
@@ -731,7 +734,7 @@ func (s *Server) invitacionPublica(w http.ResponseWriter, r *http.Request) {
 	// Una persona, una ficha: si ya vino antes (o vino de acompañante y tiene
 	// ficha), sus datos nuevos se suman a esa ficha
 	h := Huesped{Nombre: titular.Nombre, Email: in.Email, Telefono: in.Telefono, DNI: titular.DNI, Patente: in.Patente,
-		Nacionalidad: titular.Nacionalidad, TipoDoc: titular.TipoDoc, Verificado: titular.Verificado}
+		Nacionalidad: titular.Nacionalidad, TipoDoc: titular.TipoDoc, Sexo: titular.Sexo, Verificado: titular.Verificado}
 	if _, err := db.guardarFicha(ctx, res.Huesped, h, false, res.ID, now); err != nil {
 		errorDB(w, "link de reserva", err)
 		return
@@ -933,7 +936,7 @@ func (s *Server) responderVista(w http.ResponseWriter, ctx context.Context, db D
 	}
 	if h := res.Huesped; h != nil {
 		v.Nombre, v.Email, v.Telefono, v.DNI, v.Patente = h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente
-		v.Nacionalidad, v.TipoDoc, v.Verificado = h.Nacionalidad, h.TipoDoc, h.Verificado != ""
+		v.Nacionalidad, v.TipoDoc, v.Sexo, v.Verificado = h.Nacionalidad, h.TipoDoc, h.Sexo, h.Verificado != ""
 	}
 	v.Padron = s.Config().PadronActivo()
 	if inv.Tiene(SeccionPago) {

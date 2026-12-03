@@ -213,8 +213,8 @@ func TestPadronEnElLink(t *testing.T) {
 		t.Fatalf("link, eligiendo mujer: %+v", r)
 	}
 
-	datos := map[string]any{"dni": "30123456", "nacionalidad": "AR", "telefono": "+54 343 4123456", "email": "juan@example.com",
-		"acompanantes": []map[string]string{{"dni": "99887766", "nacionalidad": "AR"}, {"dni": "c1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva"}}}
+	datos := map[string]any{"sexo": "M", "dni": "30123456", "nacionalidad": "AR", "telefono": "+54 343 4123456", "email": "juan@example.com",
+		"acompanantes": []map[string]string{{"sexo": "M", "dni": "99887766", "nacionalidad": "AR"}, {"sexo": "M", "dni": "c1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva"}}}
 	var err apiError
 	if code := e.pedir("POST", "/api/invitacion/"+token, datos, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "persona 2") {
 		t.Fatalf("DNI que no está en el padrón y sin nombre: %d %q", code, err.Error)
@@ -235,10 +235,21 @@ func TestPadronEnElLink(t *testing.T) {
 		t.Fatalf("acompañantes: %+v", a)
 	}
 
+	// Se busca la persona con ese número y ese sexo: si el número es de una
+	// mujer y eligieron varón, no es ella
+	p = respuestaPadron{}
+	e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"28999111", "28999111"}, "sexos": []string{"M", "F"}}, &p)
+	if r := p.Resultados; r[0].Encontrado || !r[0].NoCoincide || r[0].Nombre != "" || !r[1].Encontrado || r[1].NoCoincide {
+		t.Fatalf("otro sexo: %+v", r)
+	}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", map[string]any{"titular": map[string]string{"sexo": "M", "dni": "28999111"}}, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "nombre") {
+		t.Fatalf("otro sexo, sin nombre: %d %q", code, err.Error)
+	}
+
 	// Desde el panel: cargar todas las personas
 	personas := map[string]any{
-		"titular":      map[string]string{"dni": "30123456", "nacionalidad": "AR"},
-		"acompanantes": []map[string]string{{"dni": "28.999.111"}, {"dni": "AB998877", "nacionalidad": "BR", "tipoDoc": "cedula", "nombre": "João Souza"}},
+		"titular":      map[string]string{"sexo": "M", "dni": "30123456", "nacionalidad": "AR"},
+		"acompanantes": []map[string]string{{"sexo": "F", "dni": "28.999.111"}, {"sexo": "M", "dni": "AB998877", "nacionalidad": "BR", "tipoDoc": "cedula", "nombre": "João Souza"}},
 	}
 	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
 		t.Fatalf("personas desde el panel: %d", code)
@@ -247,8 +258,8 @@ func TestPadronEnElLink(t *testing.T) {
 	if d.Acompanantes[0].Nombre != "Maria de los Angeles Ruiz" || d.Acompanantes[0].Verificado == "" || d.Acompanantes[1].Nombre != "João Souza" {
 		t.Fatalf("personas: %+v", d.Acompanantes)
 	}
-	// Número de un varón y de una mujer: vale el nombre elegido; uno escrito a mano queda como está
-	personas["acompanantes"] = []map[string]string{{"dni": "6111222", "nombre": "elena  vera"}}
+	// Número de un varón y de una mujer: el sexo dice cuál es
+	personas["acompanantes"] = []map[string]string{{"sexo": "F", "dni": "6111222", "nombre": "elena  vera"}}
 	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
 		t.Fatalf("persona elegida: %d", code)
 	}
@@ -256,16 +267,16 @@ func TestPadronEnElLink(t *testing.T) {
 	if x := d.Acompanantes[0]; x.Nombre != "Elena Vera" || x.Verificado == "" {
 		t.Fatalf("persona elegida: %+v", x)
 	}
-	personas["acompanantes"] = []map[string]string{{"dni": "6111222", "nombre": "Rosa Paz"}}
+	personas["acompanantes"] = []map[string]string{{"sexo": "M", "dni": "6111222", "nombre": "Rosa Paz"}}
 	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
-		t.Fatalf("nombre escrito a mano: %d", code)
+		t.Fatalf("varón: %d", code)
 	}
 	d = detalleReserva{}
 	e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
-	if x := d.Acompanantes[0]; x.Nombre != "Rosa Paz" || x.Verificado != "" {
-		t.Fatalf("nombre escrito a mano: %+v", x)
+	if x := d.Acompanantes[0]; x.Nombre != "Luis Paz" || x.Verificado == "" || x.Sexo != "M" {
+		t.Fatalf("varón: %+v", x)
 	}
-	personas["acompanantes"] = []map[string]string{{"dni": "30123456"}}
+	personas["acompanantes"] = []map[string]string{{"sexo": "M", "dni": "30123456"}}
 	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "mismo documento") {
 		t.Fatalf("DNI repetido: %d %q", code, err.Error)
 	}
@@ -283,7 +294,7 @@ func TestPadronEnElLink(t *testing.T) {
 	// quedan un varón y una mujer, se elige; si son dos varones, no se adivina
 	p = respuestaPadron{}
 	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"5927214", "04234268", "6.111.222", "7333444"}}, &p)
-	if r := p.Resultados; len(r) != 4 || r[0].Nombre != "Oscar Alberto Gomez" || r[0].ElegirSexo || r[1].Encontrado ||
+	if r := p.Resultados; len(r) != 4 || r[0].Nombre != "Oscar Alberto Gomez" || r[0].ElegirSexo || len(r[0].Opciones) != 1 || r[0].Opciones[0].Sexo != "M" || r[1].Encontrado ||
 		r[2].Encontrado || !r[2].ElegirSexo || len(r[2].Opciones) != 2 || r[2].Opciones[0] != (OpcionPadron{"F", "Elena Vera"}) ||
 		r[3].Encontrado || r[3].ElegirSexo {
 		t.Fatalf("documentos viejos: %+v", p.Resultados)
@@ -334,7 +345,7 @@ func TestPadronEnElLink(t *testing.T) {
 	if p.Disponible {
 		t.Fatal("con ARCA caído, disponible tiene que ser false")
 	}
-	personas = map[string]any{"titular": map[string]string{"dni": "11222333", "nombre": "Escrito A Mano"}}
+	personas = map[string]any{"titular": map[string]string{"sexo": "M", "dni": "11222333", "nombre": "Escrito A Mano"}}
 	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
 		t.Fatalf("con ARCA caído: %d", code)
 	}

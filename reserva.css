@@ -1,7 +1,16 @@
 /* Link de reserva (reserva.html): la página donde el huésped completa sus datos.
    Usa los colores, tipografías, botones y campos de style.css. */
 
+/* El footer queda siempre abajo, aunque la página tenga poco contenido */
+body.legal-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .booking {
+  flex: 1 0 auto;
   padding: calc(var(--header-h) + clamp(32px, 6vw, 64px)) 0 var(--section-y);
   background: var(--cal);
 }
@@ -250,8 +259,9 @@
 .booking__people--resumen li { padding-left: 0; }
 .booking__people--resumen li::before { content: none; }
 
-/* Documentos viejos: el mismo número es de un varón y de una mujer */
-.booking__sexo { display: flex; gap: 8px; margin: 10px 0 6px; }
+/* Sexo de cada persona */
+.booking__field-label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.95rem; }
+.booking__sexo { display: flex; gap: 8px; }
 .booking__sexo-op {
   flex: 1;
   max-width: 160px;
