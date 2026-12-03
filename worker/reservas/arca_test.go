@@ -29,9 +29,19 @@ type arcaFalso struct {
 }
 
 // Personas del padrón falso: DNI → claves → nombre
-var padronFalso = map[string][][3]string{
+// (con fecha de fallecimiento si murió). En los documentos viejos, dos
+// personas distintas pueden tener el mismo número.
+var padronFalso = map[string][][4]string{
 	"30123456": {{"20301234569", "JUAN CARLOS", "PEREZ"}},
 	"28999111": {{"27289991114", "MARIA DE LOS ANGELES", "RUIZ"}},
+	"5927214":  {{"20059272145", "OSCAR ALBERTO", "GOMEZ"}, {"23059272144", "", "BENITEZ ROSA", "2019-03-02T00:00:00-03:00"}},
+	"4234268":  {{"20042342689", "", "SOSA PEDRO", "2001-05-01T00:00:00-03:00"}, {"27042342683", "ANA", "DIAZ", "2010-01-01T00:00:00-03:00"}},
+	"6111222":  {{"20061112225", "LUIS", "PAZ"}, {"27061112224", "ELENA", "VERA"}},
+	"7333444":  {{"20073334445", "JOSE", "RIOS"}, {"20073334446", "MARCOS", "LUNA"}},
+	// La misma persona: la CUIL trae todo en el apellido, en otro orden y sin acento
+	"8444555": {{"23084445552", "", "DIAZ CARLOS ALBERTO"}, {"20084445551", "CARLOS ALBERTO", "DÍAZ"}},
+	// Todo en el apellido, con coma y un símbolo raro
+	"9555666": {{"27095556661", "", "PEÑA, MARIA JOSE (H)"}},
 }
 
 func (a *arcaFalso) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +116,7 @@ func (a *arcaFalso) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					_, _ = io.WriteString(w, `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>`+
 						`<ns2:getPersonaResponse xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><personaReturn><persona>`+
 						`<apellido>`+c[2]+`</apellido><estadoClave>ACTIVO</estadoClave><idPersona>`+c[0]+`</idPersona>`+
-						`<nombre>`+c[1]+`</nombre><tipoClave>CUIL</tipoClave></persona></personaReturn>`+
+						`<nombre>`+c[1]+`</nombre><fechaFallecimiento>`+c[3]+`</fechaFallecimiento><tipoClave>CUIL</tipoClave></persona></personaReturn>`+
 						`</ns2:getPersonaResponse></soap:Body></soap:Envelope>`)
 					return
 				}
@@ -191,6 +201,17 @@ func TestPadronEnElLink(t *testing.T) {
 	if code := e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"1", "2", "3", "4"}}, nil); code != http.StatusBadRequest {
 		t.Fatalf("más DNI que personas: %d", code)
 	}
+	// Un número de un varón y de una mujer: el link pregunta antes de mostrar un nombre
+	p = respuestaPadron{}
+	e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"6111222"}}, &p)
+	if r := p.Resultados[0]; !r.ElegirSexo || r.Encontrado || r.Nombre != "" || r.Opciones != nil {
+		t.Fatalf("link, sin elegir: %+v", r)
+	}
+	p = respuestaPadron{}
+	e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"6111222"}, "sexos": []string{"F"}}, &p)
+	if r := p.Resultados[0]; r.Nombre != "Elena Vera" || !r.Encontrado || r.Opciones != nil {
+		t.Fatalf("link, eligiendo mujer: %+v", r)
+	}
 
 	datos := map[string]any{"dni": "30123456", "nacionalidad": "AR", "telefono": "+54 343 4123456", "email": "juan@example.com",
 		"acompanantes": []map[string]string{{"dni": "99887766", "nacionalidad": "AR"}, {"dni": "c1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva"}}}
@@ -226,6 +247,24 @@ func TestPadronEnElLink(t *testing.T) {
 	if d.Acompanantes[0].Nombre != "Maria de los Angeles Ruiz" || d.Acompanantes[0].Verificado == "" || d.Acompanantes[1].Nombre != "João Souza" {
 		t.Fatalf("personas: %+v", d.Acompanantes)
 	}
+	// Número de un varón y de una mujer: vale el nombre elegido; uno escrito a mano queda como está
+	personas["acompanantes"] = []map[string]string{{"dni": "6111222", "nombre": "elena  vera"}}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
+		t.Fatalf("persona elegida: %d", code)
+	}
+	e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
+	if x := d.Acompanantes[0]; x.Nombre != "Elena Vera" || x.Verificado == "" {
+		t.Fatalf("persona elegida: %+v", x)
+	}
+	personas["acompanantes"] = []map[string]string{{"dni": "6111222", "nombre": "Rosa Paz"}}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
+		t.Fatalf("nombre escrito a mano: %d", code)
+	}
+	d = detalleReserva{}
+	e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
+	if x := d.Acompanantes[0]; x.Nombre != "Rosa Paz" || x.Verificado != "" {
+		t.Fatalf("nombre escrito a mano: %+v", x)
+	}
 	personas["acompanantes"] = []map[string]string{{"dni": "30123456"}}
 	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, &err); code != http.StatusBadRequest || !strings.Contains(err.Error, "mismo documento") {
 		t.Fatalf("DNI repetido: %d %q", code, err.Error)
@@ -240,12 +279,50 @@ func TestPadronEnElLink(t *testing.T) {
 		t.Fatalf("reserva con DNI desde el panel: %+v", g2.Reserva.Huesped)
 	}
 
+	// Documentos viejos con el mismo número: no cuentan los fallecidos; si
+	// quedan un varón y una mujer, se elige; si son dos varones, no se adivina
+	p = respuestaPadron{}
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"5927214", "04234268", "6.111.222", "7333444"}}, &p)
+	if r := p.Resultados; len(r) != 4 || r[0].Nombre != "Oscar Alberto Gomez" || r[0].ElegirSexo || r[1].Encontrado ||
+		r[2].Encontrado || !r[2].ElegirSexo || len(r[2].Opciones) != 2 || r[2].Opciones[0] != (OpcionPadron{"F", "Elena Vera"}) ||
+		r[3].Encontrado || r[3].ElegirSexo {
+		t.Fatalf("documentos viejos: %+v", p.Resultados)
+	}
+	p = respuestaPadron{}
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"008.444.555", "9555666"}}, &p)
+	if r := p.Resultados; r[0].Nombre != "Carlos Alberto Díaz" || r[0].DNI != "8444555" || r[1].Nombre != "Maria Jose Peña" {
+		t.Fatalf("nombres raros: %+v", p.Resultados)
+	}
+	antes := arca.consultas.Load()
+	p = respuestaPadron{}
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"6111222"}, "sexos": []string{"M"}}, &p)
+	if r := p.Resultados[0]; r.Nombre != "Luis Paz" || !r.Encontrado || arca.consultas.Load() != antes {
+		t.Fatalf("eligiendo varón (y con lo guardado): %+v", r)
+	}
+	if code := e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"6111222"}, "sexos": []string{"X"}}, nil); code != http.StatusBadRequest {
+		t.Fatalf("sexo inválido: %d", code)
+	}
+
+	// Lo que no se encontró se vuelve a preguntar después de una hora
+	antes = arca.consultas.Load()
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"12345678"}}, &p)
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"012345678"}}, &p)
+	if n := arca.consultas.Load() - antes; n != 1 {
+		t.Fatalf("no encontrado, dentro de la hora: %d consultas", n)
+	}
+	e.now = e.now.Add(2 * time.Hour)
+	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"12345678"}}, &p)
+	if n := arca.consultas.Load() - antes; n != 2 {
+		t.Fatalf("no encontrado, después de la hora: %d consultas", n)
+	}
+	e.now = e.now.Add(-2 * time.Hour)
+
 	// Un solo ticket para todo (se guarda 12 horas)
 	if n := arca.tickets.Load(); n != 1 {
 		t.Fatalf("tickets pedidos: %d", n)
 	}
 	// Lo consultado en el último día no se vuelve a preguntar
-	antes := arca.consultas.Load()
+	antes = arca.consultas.Load()
 	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"30123456"}}, &p)
 	if arca.consultas.Load() != antes || !p.Resultados[0].Encontrado {
 		t.Fatal("tenía que usar lo guardado")

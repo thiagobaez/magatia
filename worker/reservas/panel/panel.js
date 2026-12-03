@@ -7,6 +7,16 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+  // Ningún dato empieza ni termina con espacios: se limpian al salir del campo
+  // (antes que cualquier otro aviso de cambio lo lea)
+  const BORDES = /^[\s\u200B-\u200D\u2060\uFEFF]+|[\s\u200B-\u200D\u2060\uFEFF]+$/g;
+  document.addEventListener('change', (e) => {
+    const c = e.target;
+    if (!c.matches || !c.matches('textarea, input:is([type=text], [type=search], [type=email], [type=tel], [type=url], :not([type]))')) return;
+    const limpio = c.value.replace(BORDES, '');
+    if (limpio !== c.value) c.value = limpio;
+  }, true);
+
   // Crea elementos sin usar innerHTML con datos (evita inyecciones)
   function el(tag, attrs = {}, ...hijos) {
     const e = document.createElement(tag);
@@ -1500,7 +1510,8 @@
   }
 
   // Busca el nombre de un DNI. Devuelve { nombre } si AFIP lo conoce,
-  // { noEsta: true } si no, o null si AFIP no está disponible.
+  // { opciones: [{ sexo, nombre }] } si el número es de un varón y de una mujer
+  // (documentos viejos), { noEsta: true } si no está, o null si AFIP no responde.
   const nombresBuscados = new Map();
   async function nombreDeAFIP(dni) {
     dni = soloNumeros(dni).replace(/^0+/, '');
@@ -1508,12 +1519,22 @@
     const promesa = api('POST', '/padron', { dnis: [dni] }).then((r) => {
       if (!r.disponible) return null;
       const x = r.resultados[0];
-      return x.encontrado ? { nombre: x.nombre } : { noEsta: true };
+      if (x.encontrado) return { nombre: x.nombre };
+      return x.elegirSexo && x.opciones ? { opciones: x.opciones } : { noEsta: true };
     }).catch(() => null);
     nombresBuscados.set(dni, promesa);
     const res = await promesa;
     if (res === null) nombresBuscados.delete(dni); // se vuelve a probar la próxima
     return res;
+  }
+
+  // Mujer / Varón, para cuando un número de documento es de dos personas
+  function elegirSexo(opciones, elegido, alElegir) {
+    return el('div', { class: 'segmento segmento--chico segmento--sexo', role: 'group', 'aria-label': '¿Es mujer o varón?' },
+      ...['F', 'M'].map((sexo) => {
+        const o = opciones.find((x) => x.sexo === sexo);
+        return el('button', { type: 'button', text: sexo === 'F' ? 'Mujer' : 'Varón', 'aria-pressed': String(elegido === sexo), onclick: () => alElegir(o) });
+      }));
   }
 
   // En los formularios de la reserva y de la ficha: al poner un DNI, el nombre del padrón
@@ -1541,6 +1562,16 @@
     if (r && r.nombre) {
       f.elements.nombre.value = r.nombre;
       textos.push(`✓ Según AFIP es ${r.nombre}. Ya lo pusimos en el nombre.`);
+    } else if (r && r.opciones) {
+      // Se elige y el nombre se pone solo
+      const pintar = (elegido) => {
+        ayuda.replaceChildren(...textos.map((t) => `${t} `), 'Con ese DNI hay dos personas en AFIP. ¿Es mujer o varón?',
+          elegirSexo(r.opciones, elegido && elegido.sexo, (o) => { f.elements.nombre.value = o.nombre; pintar(o); }),
+          elegido ? `✓ Según AFIP es ${elegido.nombre}. Ya lo pusimos en el nombre.` : '');
+      };
+      pintar(r.opciones.find((o) => o.nombre === f.elements.nombre.value));
+      ayuda.hidden = false;
+      return;
     } else if (r && r.noEsta) {
       textos.push('Ese DNI no está en AFIP. Revisalo, o dejá el nombre como está.');
     }
@@ -1604,7 +1635,14 @@
       filaTipo.hidden = ar;
       filaDoc.hidden = ar;
       if (!ar) { afip.hidden = true; nombreCampo.hidden = false; nombreEtq.textContent = 'Nombre y apellido'; return; }
-      if (p.verificado && p.nombre) {
+      if (p.opciones) {
+        // El número es de un varón y de una mujer: se elige cuál
+        afip.replaceChildren('Con ese DNI hay dos personas en AFIP. ¿Es mujer o varón?',
+          elegirSexo(p.opciones, p.sexo, (o) => { p.sexo = o.sexo; p.nombre = o.nombre; p.verificado = true; nombre.value = o.nombre; ver(); }),
+          p.sexo ? el('span', {}, el('span', { class: 'afip', text: 'según AFIP' }), ' ', el('b', { text: p.nombre })) : '');
+        afip.hidden = false;
+        nombreCampo.hidden = true;
+      } else if (p.verificado && p.nombre) {
         afip.replaceChildren(el('span', { class: 'afip', text: 'según AFIP' }), ' ', el('b', { text: p.nombre }));
         afip.hidden = false;
         nombreCampo.hidden = true;
@@ -1621,16 +1659,18 @@
     };
     nac.addEventListener('change', () => { p.nacionalidad = nac.value; p.verificado = false; ver(); });
     dni.addEventListener('change', async () => {
-      p.dni = soloNumeros(dni.value);
+      p.dni = soloNumeros(dni.value).replace(/^0+/, '');
       p.verificado = false;
       p.noEsta = false;
       p.sinAFIP = false;
+      p.opciones = null;
+      p.sexo = '';
       if (!dniValido(p.dni)) { ver(); return; }
       p.buscando = true;
       ver();
       const r = await nombreDeAFIP(p.dni);
       p.buscando = false;
-      if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; nombre.value = r.nombre; } else if (r) p.noEsta = true; else p.sinAFIP = true;
+      if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; nombre.value = r.nombre; } else if (r && r.opciones) { p.opciones = r.opciones; p.nombre = ''; nombre.value = ''; } else if (r) p.noEsta = true; else p.sinAFIP = true;
       ver();
     });
     nombre.addEventListener('input', () => { p.nombre = nombre.value; });
@@ -1644,7 +1684,7 @@
       const [nac, , ] = $$('select', caja);
       p.nacionalidad = nac.value;
       if (esAR(p)) {
-        p.dni = soloNumeros($(`#pe-${n}-dni`).value);
+        p.dni = soloNumeros($(`#pe-${n}-dni`).value).replace(/^0+/, '');
         p.tipoDoc = 'dni';
       } else {
         p.dni = $(`#pe-${n}-doc`).value.trim().toUpperCase();
@@ -1693,7 +1733,8 @@
       if (!p.nombre && !(esAR(p) && p.verificado)) {
         // Puede que todavía no se haya buscado: se busca ahora
         const r = esAR(p) ? await nombreDeAFIP(p.dni) : null;
-        if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; } else return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
+        if (r && r.nombre) { p.nombre = r.nombre; p.verificado = true; } else if (r && r.opciones) return mal(`Elegí si ${quien(n)} es mujer o varón.`);
+        else return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
       }
     }
     const limpia = (p) => ({ nombre: p.nombre, dni: p.dni, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc });

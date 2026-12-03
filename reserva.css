@@ -249,3 +249,20 @@
 .booking__submit .btn--outline { width: 100%; }
 .booking__people--resumen li { padding-left: 0; }
 .booking__people--resumen li::before { content: none; }
+
+/* Documentos viejos: el mismo número es de un varón y de una mujer */
+.booking__sexo { display: flex; gap: 8px; margin: 10px 0 6px; }
+.booking__sexo-op {
+  flex: 1;
+  max-width: 160px;
+  min-height: 44px;
+  border: 1.5px solid var(--linea);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--tinta);
+  font: 600 0.95rem var(--font-body);
+  cursor: pointer;
+}
+.booking__sexo-op:hover { border-color: var(--carbon); }
+.booking__sexo-op:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(215, 173, 94, .6); }
+.booking__sexo-op[aria-pressed="true"] { background: var(--carbon); border-color: var(--carbon); color: #fff; }

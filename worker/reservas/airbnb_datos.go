@@ -180,6 +180,7 @@ func (s *Server) guardarDatosAirbnb(w http.ResponseWriter, r *http.Request, _ Co
 		writeJSON(w, http.StatusBadRequest, apiError{"No se pudieron leer los datos."})
 		return
 	}
+	recortarTextos(&x)
 	if msg := limpiarDatosAirbnb(&x); msg != "" {
 		writeJSON(w, http.StatusBadRequest, apiError{msg})
 		return

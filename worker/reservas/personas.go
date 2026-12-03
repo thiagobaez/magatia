@@ -66,7 +66,7 @@ func limpiarDocumento(nacionalidad, tipo, doc *string, obligatorio bool) string 
 			*doc = d
 			return ""
 		}
-		return "Revisá el DNI: tiene que tener entre 7 y 8 números."
+		return "Revisá el DNI: tiene que tener entre 6 y 8 números."
 	}
 	if *tipo != DocPasaporte && *tipo != DocCedula {
 		*tipo = DocPasaporte
@@ -85,14 +85,30 @@ func (s *Server) nombreDelPadron(ctx context.Context, cfg Config, db DB, naciona
 	if !esArgentino(nacionalidad) || dniArgentino(dni) == "" {
 		return
 	}
-	n, ok, err := s.buscarEnPadron(ctx, cfg, db, dni)
+	d, err := s.buscarEnPadron(ctx, cfg, db, dni)
 	if err != nil && !errors.Is(err, errPadronNoDisponible) {
 		log.Printf("padrón: %v", err)
 	}
-	if ok {
-		*nombre = n
-		*verificado = s.now().UTC().Format(time.RFC3339)
+	switch {
+	case d.Nombre != "":
+		*nombre = d.Nombre
+	case d.dosPersonas():
+		// El número es de un varón y de una mujer: vale el nombre de la que
+		// eligieron. Si escribieron otro, queda el que escribieron.
+		elegido := ""
+		for _, n := range d.PorSexo {
+			if strings.EqualFold(strings.Join(strings.Fields(*nombre), " "), n) {
+				elegido = n
+			}
+		}
+		if elegido == "" {
+			return
+		}
+		*nombre = elegido
+	default:
+		return
 	}
+	*verificado = s.now().UTC().Format(time.RFC3339)
 }
 
 // padronAlHuesped: si al huésped se le cargó un DNI argentino, su nombre pasa

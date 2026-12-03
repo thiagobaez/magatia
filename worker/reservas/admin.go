@@ -766,6 +766,7 @@ func leerJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 		writeJSON(w, http.StatusBadRequest, apiError{"No pudimos leer los datos enviados."})
 		return false
 	}
+	recortarTextos(v)
 	return true
 }
 

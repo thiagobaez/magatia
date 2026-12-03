@@ -8,6 +8,16 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+  // Ningún dato empieza ni termina con espacios: se limpian al salir del campo
+  // (antes que cualquier otro aviso de cambio lo lea)
+  const BORDES = /^[\s\u200B-\u200D\u2060\uFEFF]+|[\s\u200B-\u200D\u2060\uFEFF]+$/g;
+  document.addEventListener('change', (e) => {
+    const c = e.target;
+    if (!c.matches || !c.matches('textarea, input:is([type=text], [type=search], [type=email], [type=tel], [type=url], :not([type]))')) return;
+    const limpio = c.value.replace(BORDES, '');
+    if (limpio !== c.value) c.value = limpio;
+  }, true);
+
   // Crea elementos sin usar innerHTML con datos (evita inyecciones)
   function el(tag, attrs = {}, ...hijos) {
     const e = document.createElement(tag);
@@ -173,6 +183,7 @@
   // Personas: el titular primero. Para los argentinos alcanza con el DNI: el
   // nombre lo completa el Worker y se confirma en el paso 2.
   let personas = [];
+  let disponible = false; // si se pudieron buscar los nombres
   const esAR = (p) => !p.nacionalidad || p.nacionalidad === 'AR';
   const soloNumeros = (d) => String(d || '').replace(/[.\s-]/g, '');
   const dniValido = (d) => { const x = soloNumeros(d).replace(/^0+/, ''); return /^\d{6,8}$/.test(x) && !/^(\d)\1+$/.test(x); };
@@ -317,8 +328,9 @@
     $$('[data-personas] .booking__person').forEach((fila, n) => {
       const p = personas[n];
       const nac = $('[data-p="nacionalidad"]', fila).value;
-      const dni = nac === 'AR' ? soloNumeros($('[data-p="dniAR"]', fila).value) : $('[data-p="dniExt"]', fila).value.trim().toUpperCase();
-      if (nac !== p.nacionalidad || dni !== p.dni) p.verificado = false;
+      // El DNI va sin puntos ni ceros adelante: 05.927.214 y 5927214 son el mismo
+      const dni = nac === 'AR' ? soloNumeros($('[data-p="dniAR"]', fila).value).replace(/^0+/, '') : $('[data-p="dniExt"]', fila).value.trim().toUpperCase();
+      if (nac !== p.nacionalidad || dni !== p.dni) { p.verificado = false; p.elegirSexo = false; p.sexo = ''; }
       if (nac === 'AR' && (p.nacionalidad !== 'AR' || dni !== p.dni)) p.nombre = '';
       p.nacionalidad = nac;
       p.dni = dni;
@@ -349,7 +361,7 @@
     }
     // Se buscan los nombres de los argentinos que falten
     const buscar = personas.filter((p) => esAR(p) && !p.verificado);
-    let disponible = vista.padron;
+    disponible = vista.padron;
     if (buscar.length && disponible) {
       const boton = $('[data-continuar]');
       boton.disabled = true;
@@ -359,6 +371,8 @@
         disponible = r.disponible;
         r.resultados.forEach((x, i) => {
           if (x.encontrado) { buscar[i].nombre = x.nombre; buscar[i].verificado = true; }
+          // Documentos viejos: el número es de un varón y de una mujer
+          if (x.elegirSexo && !x.encontrado) { buscar[i].elegirSexo = true; buscar[i].sexo = ''; buscar[i].nombre = ''; }
         });
       } catch (err) {
         if (err.status === 429) { boton.disabled = false; boton.textContent = 'Continuar'; return mal(err.message); }
@@ -367,19 +381,49 @@
       boton.disabled = false;
       boton.textContent = 'Continuar';
     }
-    pintarConfirmar(disponible);
+    pintarConfirmar();
     etapa('confirmar');
   });
 
   // --- Paso 2: confirmar los nombres
 
-  function pintarConfirmar(disponible) {
+  // Un número de documento viejo puede ser de un varón y de una mujer: se
+  // pregunta cuál es y, con eso, aparece el nombre
+  function elegirSexo(p, n) {
+    const elegir = async (sexo) => {
+      const error = $('[data-error-confirmar]');
+      error.hidden = true;
+      try {
+        const r = await pedir('POST', '/padron', { dnis: [p.dni], sexos: [sexo] });
+        const x = r.resultados[0];
+        if (!x || !x.encontrado) throw new Error('No pudimos encontrar el nombre. Probá de nuevo.');
+        p.sexo = sexo;
+        p.nombre = x.nombre;
+        p.verificado = true;
+        pintarConfirmar();
+      } catch (err) {
+        error.textContent = err.message;
+        error.hidden = false;
+      }
+    };
+    const boton = (sexo, texto) => el('button', {
+      type: 'button', class: 'booking__sexo-op', text: texto, 'aria-pressed': String(p.sexo === sexo),
+      onclick: () => { if (p.sexo !== sexo) elegir(sexo); },
+    });
+    return el('li', {},
+      el('span', { id: `b-s${n}`, text: `Con el ${documento(p)} hay dos personas. ¿Es mujer o varón?` }),
+      el('div', { class: 'booking__sexo', role: 'group', 'aria-labelledby': `b-s${n}` }, boton('F', 'Mujer'), boton('M', 'Varón')),
+      p.sexo && p.nombre ? el('strong', { text: p.nombre }) : null);
+  }
+
+  function pintarConfirmar() {
     const faltan = personas.filter((p) => !p.verificado && esAR(p)).length;
     let ayuda = 'Revisá que los nombres y los documentos sean correctos.';
     if (faltan) ayuda = 'Revisá los nombres. Si falta alguno, escribilo.';
     $('[data-confirmar-ayuda]').textContent = ayuda;
     $('[data-error-confirmar]').hidden = true;
     $('[data-confirmar]').replaceChildren(...personas.map((p, n) => {
+      if (esAR(p) && p.elegirSexo) return elegirSexo(p, n);
       if (p.verificado || !esAR(p)) {
         return el('li', {}, el('strong', { text: p.nombre }), el('span', { text: documento(p) }));
       }
@@ -396,6 +440,12 @@
 
   $('[data-correcto]').addEventListener('click', () => {
     const error = $('[data-error-confirmar]');
+    const sinElegir = personas.findIndex((p) => esAR(p) && p.elegirSexo && !p.sexo);
+    if (sinElegir >= 0) {
+      error.textContent = `Elegí si ${quien(sinElegir)} es mujer o varón.`;
+      error.hidden = false;
+      return;
+    }
     for (const input of $$('[data-confirmar] [data-c]')) {
       const n = Number(input.dataset.c);
       personas[n].nombre = input.value.trim().replace(/\s+/g, ' ');

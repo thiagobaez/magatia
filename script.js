@@ -650,3 +650,14 @@ function renderReview(r) {
 
   return li;
 }
+
+/* Ningún dato empieza ni termina con espacios: se limpian al salir del campo. */
+(function sinEspaciosEnLosBordes() {
+  const BORDES = /^[\s\u200B-\u200D\u2060\uFEFF]+|[\s\u200B-\u200D\u2060\uFEFF]+$/g;
+  document.addEventListener('change', (e) => {
+    const c = e.target;
+    if (!c.matches || !c.matches('textarea, input:is([type=text], [type=search], [type=email], [type=tel], [type=url], :not([type]))')) return;
+    const limpio = c.value.replace(BORDES, '');
+    if (limpio !== c.value) c.value = limpio;
+  }, true);
+})();

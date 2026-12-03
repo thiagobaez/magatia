@@ -771,3 +771,6 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 .persona-x__nombre { padding: 0; border: 0; background: none; font: 700 1rem var(--fuente); color: var(--tinta); text-align: left; text-decoration: underline; text-decoration-color: var(--dorado); text-underline-offset: 3px; cursor: pointer; }
 .segmento--chico { flex: none; margin: 0; }
 .segmento--chico button { padding: 6px 12px; font-size: .85rem; }
+
+/* Documentos viejos: Mujer / Varón */
+.segmento--sexo { display: flex; width: max-content; margin: 8px 0; }
