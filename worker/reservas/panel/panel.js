@@ -1608,7 +1608,7 @@
     pe = [{ nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado }];
     for (const a of d.acompanantes || []) pe.push({ ...a, nacionalidad: a.nacionalidad || 'AR', verificado: !!a.verificado });
     while (pe.length < Math.min(r.personas || 1, 6)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '', sexo: '' });
-    $('[data-pe-ayuda]').textContent = 'De cada persona, elegí su sexo y poné su DNI: el nombre se completa solo con el de AFIP. Si alguien es de otro país, elegí su nacionalidad.';
+    $('[data-pe-ayuda]').textContent = 'De cada persona, elegí su nacionalidad, poné su DNI y elegí su sexo: el nombre se completa solo con el de AFIP.';
     $('[data-pe-error]').hidden = true;
     pasoPe('lista');
     pintarPe();
@@ -1630,7 +1630,7 @@
     const id = (c) => `pe-${n}-${c}`;
     const nac = el('select', { id: id('nac') }, opcionesPais());
     nac.value = p.nacionalidad || 'AR';
-    const dni = el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30.123.456', value: esAR(p) ? p.dni : '' });
+    const dni = el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30123456', value: esAR(p) ? p.dni : '' });
     const tipo = el('select', { id: id('tipo') }, el('option', { value: 'pasaporte', text: 'Pasaporte' }), el('option', { value: 'cedula', text: 'Documento de su país' }));
     tipo.value = p.tipoDoc === 'cedula' ? 'cedula' : 'pasaporte';
     const doc = el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', value: esAR(p) ? '' : p.dni, style: 'text-transform:uppercase' });
@@ -1671,9 +1671,10 @@
     };
     const caja = el('div', { class: 'persona' },
       el('div', { class: 'persona__head' }, el('b', { text: n === 0 ? 'Quien reservó' : `Persona ${n + 1}` }), quitar),
-      el('div', { class: 'campo' }, el('span', { class: 'etiqueta obligatorio', id: id('sexo'), text: 'Sexo' }), sexo),
       el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo),
-      filaDoc, afip, nombreCampo);
+      filaDoc,
+      el('div', { class: 'campo' }, el('span', { class: 'etiqueta obligatorio', id: id('sexo'), text: 'Sexo' }), sexo),
+      afip, nombreCampo);
 
     // Qué se ve: argentino con nombre de AFIP, argentino sin encontrar, o de otro país
     const ver = () => {
@@ -1685,7 +1686,7 @@
       if (!ar) { afip.hidden = true; nombreCampo.hidden = false; nombreEtq.textContent = 'Nombre y apellido'; return; }
       if (p.elegir) {
         // El número es de dos personas de distinto sexo: el sexo dice cuál
-        afip.textContent = 'Con ese DNI hay dos personas en AFIP: elegí arriba el sexo.';
+        afip.textContent = 'Con ese DNI hay dos personas en AFIP: elegí el sexo.';
         afip.hidden = false;
         nombreCampo.hidden = true;
       } else if (p.otroSexo) {

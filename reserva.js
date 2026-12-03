@@ -300,17 +300,17 @@
     const fila = el('div', { class: 'booking__person' },
       el('div', { class: 'booking__person-head' }, n === 0 ? 'Persona 1 (vos)' : `Persona ${n + 1}`,
         quitable ? el('button', { type: 'button', class: 'booking__remove', text: 'Quitar', onclick: () => { leerPersonas(); personas.splice(n, 1); pintarPersonas(); } }) : null),
-      el('div', { class: 'field' }, el('span', { class: 'booking__field-label obligatorio', id: id('sexo'), text: 'Sexo' }), sexo),
       el('div', { class: 'form__row' },
         el('div', { class: 'field' }, el('label', { class: 'obligatorio', for: id('nac'), text: 'Nacionalidad' }), nac),
         el('div', { class: 'field', 'data-ar': '' }, el('label', { class: 'obligatorio', for: id('dni'), text: 'DNI' }),
-          el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30.123.456', value: esAR(p) ? p.dni : '', 'data-p': 'dniAR' })),
+          el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30123456', value: esAR(p) ? p.dni : '', 'data-p': 'dniAR' })),
         el('div', { class: 'field', 'data-ext': '' }, el('label', { class: 'obligatorio', for: id('tipo'), text: 'Documento' }), tipo)),
       el('div', { class: 'form__row', 'data-ext': '' },
         el('div', { class: 'field' }, el('label', { class: 'obligatorio', for: id('doc'), text: 'Número' }),
           el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', class: 'booking__upper', value: esAR(p) ? '' : p.dni, 'data-p': 'dniExt' })),
         el('div', { class: 'field' }, el('label', { class: 'obligatorio', for: id('nombre'), text: 'Nombre y apellido' }),
-          el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: esAR(p) ? '' : p.nombre, 'data-p': 'nombre' }))));
+          el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: esAR(p) ? '' : p.nombre, 'data-p': 'nombre' }))),
+      el('div', { class: 'field' }, el('span', { class: 'booking__field-label obligatorio', id: id('sexo'), text: 'Sexo' }), sexo));
     const ver = () => {
       const ar = nac.value === 'AR';
       $$('[data-ar]', fila).forEach((x) => { x.hidden = !ar; });
@@ -324,8 +324,8 @@
   function pintarPersonas() {
     const v = vista;
     $('[data-personas-ayuda]').textContent = v.padron
-      ? 'De cada persona, elegí su sexo y poné su DNI: el nombre lo completamos nosotros. Si alguien es de otro país, elegí su nacionalidad.'
-      : 'De cada persona, elegí su sexo y poné su documento. Si alguien es de otro país, elegí su nacionalidad.';
+      ? 'De cada persona, elegí su nacionalidad, poné su DNI y elegí su sexo: el nombre lo completamos nosotros.'
+      : 'De cada persona, elegí su nacionalidad, poné su documento y elegí su sexo.';
     $('[data-personas]').replaceChildren(...personas.map(filaPersona));
     $('[data-agregar-persona]').hidden = !tiene('acompanantes') || v.personas > 0 || personas.length >= 6;
   }
