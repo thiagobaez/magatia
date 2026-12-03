@@ -266,7 +266,6 @@ function initAvailability() {
   const prev = box.querySelector('[data-availability-prev]');
   const next = box.querySelector('[data-availability-next]');
   const clear = box.querySelector('[data-availability-clear]');
-  const legend = box.querySelector('[data-availability-legend]');
   const hintText = hint.textContent;
   const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -402,7 +401,6 @@ function initAvailability() {
     const last = toDate(month);
     last.setUTCMonth(last.getUTCMonth() + 18);
     maxMonth = toISO(last);
-    legend.hidden = !availability.loaded;
     render();
   };
 

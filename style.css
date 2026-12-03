@@ -986,9 +986,7 @@ html.is-loading { overflow: hidden; }
 .availability__day.is-selected span { background: var(--carbon); color: #fff; font-weight: 600; text-decoration: none; }
 
 .availability__foot { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: 4px; }
-.availability__foot:has(> [hidden]:first-child + [hidden]) { display: none; }
-.availability__legend { margin: 0; font-size: 0.875rem; color: var(--tinta-suave); }
-.availability__legend s { margin-right: 0.3em; color: #a8a8a3; }
+.availability__foot:has(> [hidden]:only-child) { display: none; }
 .availability__clear {
   flex: none;
   padding: 0;
