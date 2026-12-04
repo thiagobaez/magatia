@@ -149,7 +149,7 @@ Las fotos originales están en `src/`. La página usa versiones optimizadas en W
 - `N-1200.webp`: fotos de la página y de la galería (1200 px del lado más largo).
 - `N-2048.webp`: fotos del visor (2048 px).
 - `hero-1280.webp` y `hero-2560.webp`: la portada, para celular y para pantallas grandes.
-- `og.jpg`: la imagen que aparece al compartir el link en redes y WhatsApp.
+- `og-canoa.jpg`: la imagen que aparece al compartir el link en redes y WhatsApp.
 
 Al abrir el sitio, una pantalla de carga con el logo espera a que estén listas las fotos de la página. Las del visor se descargan después, en segundo plano.
 
