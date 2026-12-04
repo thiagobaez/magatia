@@ -646,6 +646,10 @@ func (in *RespuestaHuesped) limpiar(inv Invitacion, res Reserva) string {
 		in.Acompanantes = nil
 		return ""
 	}
+	// Quién no vino lo marca solo el panel, nunca el link
+	for n := range in.Acompanantes {
+		in.Acompanantes[n].NoVino = false
+	}
 	esperados := res.Personas - 1
 	if res.Personas == 0 && len(in.Acompanantes) <= 5 {
 		esperados = len(in.Acompanantes)

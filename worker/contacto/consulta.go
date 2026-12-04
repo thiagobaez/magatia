@@ -25,7 +25,8 @@ type Consulta struct {
 }
 
 var (
-	emailRe    = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`)
+	// Sin espacios ni símbolos que en un mail separan o agregan direcciones (<>,;:"()[]\)
+	emailRe    = regexp.MustCompile(`^[^\s@<>,;:"()\[\]\\]+@[^\s@<>,;:"()\[\]\\]+\.[^\s@<>,;:"()\[\]\\]{2,}$`)
 	personasRe = regexp.MustCompile(`^[1-6]$`)
 )
 

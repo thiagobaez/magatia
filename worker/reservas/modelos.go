@@ -281,7 +281,8 @@ func (a *Ajustes) Validar() string {
 // ---------------------------------------------------------------------------
 // Validación de lo que llega del panel
 
-var emailRe = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`)
+// Sin espacios ni símbolos que en un mail separan o agregan direcciones (<>,;:"()[]\)
+var emailRe = regexp.MustCompile(`^[^\s@<>,;:"()\[\]\\]+@[^\s@<>,;:"()\[\]\\]+\.[^\s@<>,;:"()\[\]\\]{2,}$`)
 
 func limpiarHuesped(h *Huesped) string {
 	h.Nombre = strings.TrimSpace(h.Nombre)

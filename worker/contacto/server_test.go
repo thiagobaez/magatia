@@ -198,6 +198,7 @@ func TestRechazaHostnameAjeno(t *testing.T) {
 func TestValidaciones(t *testing.T) {
 	casos := map[string]map[string]string{
 		"email inválido":      {"email": "no-es-mail"},
+		"dos mails juntos":    {"email": "a@b.com,c@d.com"},
 		"salida antes":        {"salida": "2027-01-09"},
 		"fecha mal escrita":   {"llegada": "10/01/2027"},
 		"personas de más":     {"personas": "9"},
