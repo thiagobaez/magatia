@@ -181,6 +181,8 @@ func setCORS(w http.ResponseWriter, r *http.Request, cfg Config) {
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	// Que el navegador nunca lo tome por otra cosa (HTML, script)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
