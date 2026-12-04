@@ -49,7 +49,10 @@
         <input type="text" name="usuario" autocomplete="username" value="magatia" hidden>
         <div class="campo">
           <label for="password" class="obligatorio">Contraseña</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <div class="clave">
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button class="clave__ver" type="button" aria-controls="password" aria-pressed="false" data-ver-clave>Ver</button>
+          </div>
         </div>
         <button class="btn btn--gold btn--ancho" type="submit">Ingresar</button>
         <p class="ingreso__msg" role="alert" aria-live="polite" data-login-msg></p>

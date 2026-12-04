@@ -808,3 +808,13 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 
 /* Campo obligatorio: asterisco rojo después del nombre */
 .obligatorio::after { content: " *"; color: var(--rojo); font-weight: 600; }
+
+/* Contraseña con botón para verla */
+.clave { position: relative; }
+.clave input { padding-right: 88px; }
+.clave__ver {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: none; color: #7a5d12; font: 600 .9rem var(--fuente); cursor: pointer;
+}
+.clave__ver:focus-visible { outline: 2px solid var(--dorado); outline-offset: 1px; }

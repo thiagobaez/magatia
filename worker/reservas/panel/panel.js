@@ -325,6 +325,16 @@
     setTimeout(() => $('#password').focus(), 50);
   }
 
+  // Ver la contraseña mientras se escribe (en el celular es fácil equivocarse)
+  $('[data-ver-clave]').addEventListener('click', (e) => {
+    const input = $('#password');
+    const ver = input.type === 'password';
+    input.type = ver ? 'text' : 'password';
+    e.currentTarget.textContent = ver ? 'Ocultar' : 'Ver';
+    e.currentTarget.setAttribute('aria-pressed', String(ver));
+    input.focus();
+  });
+
   $('[data-login]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('[data-login-msg]');
@@ -339,6 +349,9 @@
       return;
     }
     $('#password').value = '';
+    $('#password').type = 'password';
+    $('[data-ver-clave]').textContent = 'Ver';
+    $('[data-ver-clave]').setAttribute('aria-pressed', 'false');
     mostrarArranque();
     try {
       await iniciar();
