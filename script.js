@@ -535,7 +535,7 @@ async function initReviews() {
     return; // Sin datos: queda visible la invitación a dejar una reseña
   }
 
-  if (data.googleMapsUri) {
+  if (esHttps(data.googleMapsUri)) {
     document.querySelector('[data-reviews-link]').href = data.googleMapsUri;
   }
 
@@ -583,6 +583,11 @@ function initCarousel(carousel) {
   update();
 }
 
+// Solo links y fotos https (nada de javascript: ni data: aunque venga en reviews.json)
+function esHttps(u) {
+  return typeof u === 'string' && /^https:\/\//i.test(u);
+}
+
 function starsFor(rating) {
   const full = Math.round(rating);
   return '★'.repeat(full) + '☆'.repeat(5 - full);
@@ -617,7 +622,7 @@ function renderReview(r) {
 
   const author = document.createElement('div');
   author.className = 'review__author';
-  if (r.photo) {
+  if (esHttps(r.photo)) {
     const avatar = document.createElement('img');
     avatar.src = r.photo;
     avatar.alt = '';
@@ -626,12 +631,13 @@ function renderReview(r) {
     author.append(avatar);
   }
   const meta = document.createElement('div');
-  const name = document.createElement(r.authorUri ? 'a' : 'span');
+  const link = esHttps(r.authorUri);
+  const name = document.createElement(link ? 'a' : 'span');
   name.textContent = r.author || 'Huésped';
-  if (r.authorUri) {
+  if (link) {
     name.href = r.authorUri;
     name.target = '_blank';
-    name.rel = 'noopener';
+    name.rel = 'noopener noreferrer';
   }
   const when = document.createElement('span');
   when.className = 'review__when';

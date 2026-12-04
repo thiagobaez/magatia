@@ -6,13 +6,15 @@
   <title>Tu reserva | Magatia</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
+  <!-- Solo corren los scripts del sitio y los datos van solo al Worker: nada de terceros donde se cargan documentos -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' http://localhost:8787; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="theme-color" content="#20211f">
   <link rel="icon" href="src/favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261203f">
-  <link rel="stylesheet" href="reserva.css?v=20261203c">
+  <link rel="stylesheet" href="style.css?v=20261204a">
+  <link rel="stylesheet" href="reserva.css?v=20261204a">
   <noscript><style>.preloader { display: none; } html.is-loading { overflow: auto; }</style></noscript>
 </head>
 <body class="legal-page">
@@ -163,6 +165,6 @@
       </nav>
     </div>
   </footer>
-  <script src="reserva.js?v=20261203f"></script>
+  <script src="reserva.js?v=20261204a"></script>
 </body>
 </html>

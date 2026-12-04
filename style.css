@@ -888,6 +888,19 @@ html.is-loading { overflow: hidden; }
   .contact__intro > :not(h2):not(p:first-of-type) { order: 2; }
   .contact__intro > p:first-of-type { margin-bottom: 1.5rem; }
 }
+/* Celulares angostos: el captcha mide 300 px fijos. El formulario se ensancha
+   un poco y, en los más chicos, ocupa todo el ancho para que entre sin salirse */
+@media (max-width: 379px) {
+  .contact__grid { grid-template-columns: minmax(0, 1fr); }
+  .contact__grid > .form { margin-inline: -8px; padding-inline: 14px; }
+}
+@media (max-width: 351px) {
+  .contact__grid > .form {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: 10px;
+    border-radius: 0;
+  }
+}
 .contact h2 { font-size: clamp(2.25rem, 5vw, 3.5rem); }
 .contact__intro p {
   max-width: 44ch;
@@ -1216,7 +1229,7 @@ html.is-loading { overflow: hidden; }
 .legal {
   padding: calc(var(--header-h) + clamp(40px, 7vw, 72px)) 0 var(--section-y);
 }
-.legal__inner { max-width: 780px; }
+.legal__inner { max-width: 780px; overflow-wrap: anywhere; }
 .legal h1 {
   font-family: var(--font-display);
   font-size: clamp(2.25rem, 6vw, 3.25rem);

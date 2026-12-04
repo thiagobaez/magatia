@@ -180,6 +180,28 @@
 
   const tiene = (sec) => vista.secciones.includes(sec);
 
+  // Un error se muestra al lado del campo que hay que corregir: la pantalla va
+  // hasta ahí y el cursor queda en el campo (en el celular, el botón de abajo
+  // queda lejos del campo y el aviso no se veía)
+  function sacarAvisos() {
+    $$('.booking__error[data-junto]').forEach((x) => x.remove());
+    $$('[aria-invalid="true"]').forEach((x) => x.removeAttribute('aria-invalid'));
+  }
+  function avisarEn(control, msg) {
+    sacarAvisos();
+    const lugar = control.closest('.field, .booking__check, .booking__sexo') || control;
+    const aviso = el('p', { class: 'booking__error booking__error--junto', role: 'alert', 'data-junto': '', text: msg });
+    lugar.after(aviso);
+    if (control.matches('input, select, textarea')) control.setAttribute('aria-invalid', 'true');
+    lugar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    control.focus({ preventScroll: true });
+    // Se va apenas lo corrigen
+    const limpiar = () => { aviso.remove(); control.removeAttribute('aria-invalid'); };
+    lugar.addEventListener('input', limpiar, { once: true });
+    // Los botones de sexo no escriben nada: alcanza con tocar uno
+    if (lugar.matches('.booking__sexo')) lugar.addEventListener('click', limpiar, { once: true });
+  }
+
   // Personas: el titular primero. Para los argentinos alcanza con el DNI: el
   // nombre lo completa el Worker y se confirma en el paso 2.
   let personas = [];
@@ -360,15 +382,23 @@
     leerPersonas();
     const error = $('[data-error-personas]');
     error.hidden = true;
+    sacarAvisos();
     const mal = (msg) => { error.textContent = msg; error.hidden = false; };
+    // El error va al lado del campo de esa persona
+    const filas = $$('[data-personas] .booking__person');
+    const malEn = (n, campo, msg) => {
+      const c = filas[n] && $(campo, filas[n]);
+      return c ? avisarEn(c, msg) : mal(msg);
+    };
+    const doc = (p) => (esAR(p) ? '[data-p="dniAR"]' : '[data-p="dniExt"]');
     for (const [n, p] of personas.entries()) {
-      if (!p.sexo) return mal(`Elegí el sexo de ${quien(n)}.`);
-      if (esAR(p) && !dniValido(p.dni)) return mal(`Revisá el DNI de ${quien(n)}.`);
-      if (!esAR(p) && !/^[A-Z0-9][A-Z0-9 .-]{4,18}[A-Z0-9]$/.test(p.dni)) return mal(`Revisá el número de documento de ${quien(n)}.`);
-      if (!esAR(p) && !p.nombre) return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
-      if (!esAR(p) && problemaNombre(p.nombre)) return mal(`Revisá el nombre de ${quien(n)}: ${problemaNombre(p.nombre)}.`);
+      if (esAR(p) && !dniValido(p.dni)) return malEn(n, doc(p), p.dni ? `Revisá el DNI de ${quien(n)}.` : `Falta el DNI de ${quien(n)}.`);
+      if (!esAR(p) && !/^[A-Z0-9][A-Z0-9 .-]{4,18}[A-Z0-9]$/.test(p.dni)) return malEn(n, doc(p), `Revisá el número de documento de ${quien(n)}.`);
+      if (!esAR(p) && !p.nombre) return malEn(n, '[data-p="nombre"]', `Escribí el nombre y apellido de ${quien(n)}.`);
+      if (!esAR(p) && problemaNombre(p.nombre)) return malEn(n, '[data-p="nombre"]', `Revisá el nombre de ${quien(n)}: ${problemaNombre(p.nombre)}.`);
+      if (!p.sexo) return malEn(n, '[data-p="sexo"] button', `Elegí el sexo de ${quien(n)}.`);
       const igual = personas.slice(0, n).findIndex((o) => o.dni === p.dni && o.nacionalidad === p.nacionalidad);
-      if (igual >= 0) return mal(`${quien(n)[0].toUpperCase()}${quien(n).slice(1)} tiene el mismo documento que ${quien(igual)}: cada persona va una sola vez.`);
+      if (igual >= 0) return malEn(n, doc(p), `${quien(n)[0].toUpperCase()}${quien(n).slice(1)} tiene el mismo documento que ${quien(igual)}: cada persona va una sola vez.`);
     }
     // Se buscan los nombres de los argentinos que falten
     const buscar = personas.filter((p) => esAR(p) && !p.verificado);
@@ -426,9 +456,8 @@
       personas[n].nombre = input.value.trim().replace(/\s+/g, ' ');
       const problema = personas[n].nombre ? problemaNombre(personas[n].nombre) : '';
       if (!personas[n].nombre || problema) {
-        error.textContent = problema ? `Revisá el nombre de ${quien(n)}: ${problema}.` : `Escribí el nombre y apellido de ${quien(n)}.`;
-        error.hidden = false;
-        input.focus();
+        error.hidden = true;
+        avisarEn(input, problema ? `Revisá el nombre de ${quien(n)}: ${problema}.` : `Escribí el nombre y apellido de ${quien(n)}.`);
         return;
       }
     }
@@ -528,6 +557,15 @@
     const f = form.elements;
     const error = $('[data-error]');
     error.hidden = true;
+    sacarAvisos();
+    // Lo más común se revisa acá, al lado de cada campo (el Worker lo vuelve a revisar)
+    const digitos = (f.telefono.value.match(/\d/g) || []).length;
+    if (digitos < 8) return avisarEn(f.telefono, digitos ? 'Revisá tu teléfono: poné el código de área.' : 'Falta tu teléfono.');
+    const mail = f.email.value.trim();
+    if (!/^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\]+\.[^\s@<>,;:"()[\]\\]{2,}$/.test(mail)) {
+      return avisarEn(f.email, mail ? 'Revisá tu mail: no parece válido.' : 'Falta tu mail.');
+    }
+    if (tiene('normas') && !f.aceptaNormas.checked) return avisarEn(f.aceptaNormas, 'Para seguir, leé y aceptá las normas de la casa.');
     const [titular, ...acomp] = personas;
     const cuerpo = {
       nombre: titular.nombre,

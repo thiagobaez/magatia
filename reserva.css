@@ -276,3 +276,7 @@ body.legal-page {
 .booking__sexo-op:hover { border-color: var(--carbon); }
 .booking__sexo-op:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(215, 173, 94, .6); }
 .booking__sexo-op[aria-pressed="true"] { background: var(--carbon); border-color: var(--carbon); color: #fff; }
+
+/* Error al lado del campo a corregir */
+.booking__error--junto { margin-top: 8px; font-size: 0.9375rem; }
+.booking [aria-invalid="true"] { border-color: #b3261e; box-shadow: 0 0 0 1px #b3261e; }
