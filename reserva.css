@@ -280,3 +280,32 @@ body.legal-page {
 /* Error al lado del campo a corregir */
 .booking__error--junto { margin-top: 8px; font-size: 0.9375rem; }
 .booking [aria-invalid="true"] { border-color: #b3261e; box-shadow: 0 0 0 1px #b3261e; }
+
+/* Dirección, cómo llegar y agendar, abajo del resumen */
+.booking__where {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--carbon-2);
+}
+.booking__where p { display: grid; gap: 2px; margin: 0; font-weight: 600; }
+.booking__where .booking__label { font-weight: 400; }
+.booking__where-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.booking__mini {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.booking__mini:hover { border-color: var(--dorado); color: var(--dorado); }
+.booking__mini:focus-visible { outline: 2px solid var(--dorado); outline-offset: 2px; }

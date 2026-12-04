@@ -600,6 +600,39 @@
     boton.disabled = false;
   });
 
+  // Agendar la estadía en el calendario del celular (un archivo .ics). No
+  // lleva el link: el calendario puede sincronizarse con otros servicios.
+  $('[data-agendar]').addEventListener('click', () => {
+    const v = vista;
+    if (!v) return;
+    const dia = (s) => s.replace(/-/g, '');
+    const hora = (h) => (/^\d{2}:\d{2}$/.test(h || '') ? `T${h.replace(':', '')}00` : '');
+    const conHoras = hora(v.horaEntrada) && hora(v.horaSalida);
+    const ahora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const notas = [
+      v.horaEntrada && `Entrada desde las ${v.horaEntrada}`,
+      v.horaSalida && `Salida hasta las ${v.horaSalida}`,
+      'WhatsApp: +54 9 3437 44-9165',
+    ].filter(Boolean).join('\\n');
+    const ics = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Magatia//Reserva//ES', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      `UID:${dia(v.llegada)}-${Math.random().toString(36).slice(2)}@magatia.com.ar`,
+      `DTSTAMP:${ahora}`,
+      conHoras ? `DTSTART:${dia(v.llegada)}${hora(v.horaEntrada)}` : `DTSTART;VALUE=DATE:${dia(v.llegada)}`,
+      conHoras ? `DTEND:${dia(v.salida)}${hora(v.horaSalida)}` : `DTEND;VALUE=DATE:${dia(v.salida)}`,
+      'SUMMARY:Estadía en Magatia',
+      'LOCATION:Ituzaingó 836\\, La Paz\\, Entre Ríos',
+      `DESCRIPTION:${notas}`,
+      'END:VEVENT', 'END:VCALENDAR', '',
+    ].join('\r\n');
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const a = el('a', { href: url, download: 'estadia-magatia.ics' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
   $('[data-year]').textContent = String(new Date().getFullYear());
 
   // Pantalla de carga (la misma del inicio): la barra avanza mientras el
