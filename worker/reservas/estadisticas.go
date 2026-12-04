@@ -85,7 +85,10 @@ func (s *Server) verEstadisticas(w http.ResponseWriter, r *http.Request, cfg Con
 	diasAnio := int(time.Date(anio+1, 1, 1, 0, 0, 0, 0, time.UTC).Sub(dia0).Hours() / 24)
 	tipo := make([]int, diasAnio)
 	ingreso := make([]int64, diasAnio)
-	marcar := func(desde, hasta string, t int, porNoche int64) {
+	// El total se reparte por noche sin perder centavos: si no da justo, las
+	// primeras noches llevan un peso más (900.000 en 7 noches suma 900.000)
+	marcar := func(desde, hasta string, t int, total int64) {
+		n := int64(noches(desde, hasta))
 		for f := max(desde, inicio); f < hasta && f < fin; f = sumarDias(f, 1) {
 			d, err := time.Parse(dateLayout, f)
 			if err != nil {
@@ -95,7 +98,13 @@ func (s *Server) verEstadisticas(w http.ResponseWriter, r *http.Request, cfg Con
 			if t > tipo[i] {
 				tipo[i] = t
 			}
-			ingreso[i] += porNoche
+			if total > 0 && n > 0 {
+				porNoche := total / n
+				if int64(noches(desde, f)) < total%n {
+					porNoche++
+				}
+				ingreso[i] += porNoche
+			}
 		}
 	}
 	for _, rs := range reservas {
@@ -103,11 +112,7 @@ func (s *Server) verEstadisticas(w http.ResponseWriter, r *http.Request, cfg Con
 		case rs.Tipo == TipoBloqueo:
 			marcar(rs.Llegada, rs.Salida, bloqueo, 0)
 		case rs.Estado == EstadoConfirmada:
-			var porNoche int64
-			if n := rs.Noches(); n > 0 {
-				porNoche = rs.Precio / int64(n)
-			}
-			marcar(rs.Llegada, rs.Salida, directa, porNoche)
+			marcar(rs.Llegada, rs.Salida, directa, rs.Precio)
 		}
 	}
 	for _, a := range airbnb {

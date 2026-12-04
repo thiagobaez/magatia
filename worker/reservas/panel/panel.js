@@ -2638,7 +2638,7 @@
     const [st, hist] = await Promise.all([api('GET', `/estadisticas?anio=${estado.anio}`), api('GET', '/historial')]);
     const pct = (x) => `${Math.round(x * 100)}%`;
     const t = st.total;
-    const kpi = (valor, etq) => el('div', { class: 'kpi' }, el('div', { class: 'kpi__valor', text: valor }), el('div', { class: 'kpi__etq', text: etq }));
+    const kpi = (valor, etq) => el('div', { class: 'kpi' }, el('div', { class: String(valor).length > 8 ? 'kpi__valor kpi__valor--largo' : 'kpi__valor', text: valor }), el('div', { class: 'kpi__etq', text: etq }));
     $('[data-kpis]').replaceChildren(
       kpi(pct(t.ocupacion), 'Ocupación del año'),
       kpi(String(t.directas + t.airbnb), `Noches vendidas (${plural(t.directas, 'directa', 'directas')}, ${t.airbnb} de Airbnb)`),

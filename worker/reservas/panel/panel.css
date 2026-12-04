@@ -454,8 +454,10 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 /* Números */
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 760px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.kpi { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 14px; }
-.kpi__valor { font-size: 1.55rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.kpi { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 14px; container-type: inline-size; min-width: 0; }
+.kpi__valor { font-size: 1.55rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* Los montos largos se achican con la tarjeta para que "$ 1.170.000" entre en el celular */
+.kpi__valor--largo { font-size: clamp(1.05rem, 14cqi, 1.55rem); }
 .kpi__etq { font-size: .82rem; color: var(--tinta-suave); }
 .tabla-wrap { overflow-x: auto; margin: 0 -4px; }
 table.tabla { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; min-width: 560px; }
@@ -728,6 +730,8 @@ input.monto { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabula
 
 /* Botón que se lee como un link */
 .btn-texto { display: inline-block; margin: 14px 0 0; padding: 4px 0; border: 0; background: none; font: 600 .95rem var(--fuente); color: #7a5d12; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* Al lado de un botón, con aire entre los dos */
+.btn + .btn-texto { margin-left: 18px; }
 .btn-texto:hover { color: var(--tinta); }
 
 /* Link del huésped: lo que se le pide, en una lista corta */

@@ -1,6 +1,9 @@
 package reservas
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+)
 
 // El link no puede marcar a nadie como que no vino: eso es solo del panel.
 func TestElLinkNoMarcaQuienNoVino(t *testing.T) {
@@ -26,5 +29,21 @@ func TestMailsConSimbolos(t *testing.T) {
 		if !emailRe.MatchString(m) {
 			t.Errorf("%q no pasó y es un mail válido", m)
 		}
+	}
+}
+
+// Los ingresos repartidos por noche suman exactamente el total de la reserva.
+func TestIngresosSinPerderPesos(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	r := reservaDe("Lucía", "", "2027-05-20", "2027-05-27", "confirmada") // 7 noches
+	r["precio"] = 900000
+	if code := e.pedir("POST", "/api/admin/reservas", r, nil); code != http.StatusCreated {
+		t.Fatalf("crear: %d", code)
+	}
+	var st estadisticas
+	e.pedir("GET", "/api/admin/estadisticas?anio=2027", nil, &st)
+	if st.Meses[4].Ingresos != 900000 || st.Total.Ingresos != 900000 {
+		t.Fatalf("mayo = %d, total = %d", st.Meses[4].Ingresos, st.Total.Ingresos)
 	}
 }
