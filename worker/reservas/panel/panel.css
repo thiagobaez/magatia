@@ -643,8 +643,9 @@ dialog.hoja--ficha { width: min(720px, 100%); max-height: min(94dvh, 980px); }
 /* Cómo va: cuatro pasos en orden */
 
 /* Lo próximo que hay que hacer: al pie de la parte negra, sin tarjeta aparte */
-.ahora:empty { display: none; }
 .ahora { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--carbon-2); }
+.ahora__etq { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: .8rem; color: var(--dorado); }
+.estado:empty { display: none; }
 .ahora__titulo { display: flex; align-items: baseline; gap: 8px; margin: 0; font-weight: 650; font-size: .98rem; color: #fff; }
 .ahora__titulo::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tono, var(--dorado)); transform: translateY(-1px); }
 .ahora__texto { margin: 3px 0 0 16px; font-size: .86rem; color: #c9c8c3; }

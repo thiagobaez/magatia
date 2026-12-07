@@ -414,7 +414,6 @@
     <div class="ficha__head">
       <div class="ficha__titulo">
         <h2 id="f-nombre" data-f-nombre></h2>
-        <span class="estado" data-f-estado></span>
         <button class="cerrar cerrar--oscuro" type="button" data-cerrar aria-label="Cerrar">×</button>
       </div>
       <div class="ficha__fechas">
@@ -423,7 +422,11 @@
       </div>
       <p class="ficha__datos" data-f-datos></p>
       <button class="ficha__vuelve" type="button" data-f-vuelve hidden></button>
-      <section class="ahora" data-f-ahora aria-live="polite"></section>
+      <!-- Estado actual: en qué está la reserva y qué sigue, todo junto -->
+      <section class="ahora" aria-live="polite">
+        <p class="ahora__etq">Estado actual <span class="estado" data-f-estado></span></p>
+        <div data-f-ahora></div>
+      </section>
     </div>
 
     <div class="ficha__cuerpo">

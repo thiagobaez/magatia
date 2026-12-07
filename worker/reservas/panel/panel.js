@@ -1204,7 +1204,7 @@
     $('[data-f-sale]').replaceChildren('—');
     $('[data-f-datos]').textContent = '';
     $('[data-f-vuelve]').hidden = true;
-    $('[data-f-ahora]').className = 'ahora';
+    $('[data-f-ahora]').className = '';
     $('[data-f-ahora]').replaceChildren();
     $$('[data-panel]').forEach((x) => x.replaceChildren());
     $('[data-f-historial]').replaceChildren();
@@ -1277,7 +1277,7 @@
   function renderAhora(r, d, info) {
     const paso = proximoPaso(r, d, info);
     const caja = $('[data-f-ahora]');
-    caja.className = `ahora ahora--${paso.tono}`;
+    caja.className = `ahora--${paso.tono}`;
     const botones = paso.botones.map((b) => (b.href
       ? el('a', { class: `btn btn--sm ${b.clase || 'btn--line'}`, href: b.href, target: '_blank', rel: 'noopener', text: b.texto })
       : el('button', { type: 'button', class: `btn btn--sm ${b.clase || 'btn--line'}`, text: b.texto, onclick: (e) => b.accion(e) })));
@@ -1370,13 +1370,13 @@
     // Confirmada y por llegar
     const llega = cuandoLlega(r);
     if (!r.precio) {
-      return { tono: 'ok', titulo: `Confirmada. Llega ${llega}`, texto: 'Cargá el precio total para llevar la cuenta de lo que pagó y lo que falta.', botones: [btn('Cargar el precio', editarDesdeFicha)] };
+      return { tono: 'ok', titulo: `Llega ${llega}`, texto: 'Cargá el precio total para llevar la cuenta de lo que pagó y lo que falta.', botones: [btn('Cargar el precio', editarDesdeFicha)] };
     }
     if (saldo(r) > 0) {
       const wa = linkWhatsApp(tel, mensajeWhatsApp(r, 'saldo'));
       return {
         tono: 'accion',
-        titulo: `Confirmada. Falta cobrar ${pesos(saldo(r))}`,
+        titulo: `Falta cobrar ${pesos(saldo(r))}`,
         texto: `Llega ${llega}. ${r.cobrado ? `Ya pagó ${pesos(r.cobrado)}.` : 'Todavía no registraste ningún pago.'}`,
         botones: [pagar(r.cobrado ? 'Saldo' : 'Seña'), wa && r.cobrado ? { texto: 'Pedirle el saldo', href: wa, clase: 'btn--wa' } : null].filter(Boolean),
       };
