@@ -462,13 +462,22 @@ func (d DB) fichaElegida(ctx context.Context, h *Huesped, antes *Huesped) *Huesp
 	return nil
 }
 
+// fichaSobra: una ficha sin reservas no sirve más, salvo que sea de alguien
+// que vino de acompañante (ahí están su teléfono, su mail y sus notas) y no
+// haya otra ficha con su documento.
+var fichaSobra = `NOT EXISTS (SELECT 1 FROM reservas WHERE huesped_id = huespedes.id)
+	AND (huespedes.dni = ''
+		OR NOT EXISTS (SELECT 1 FROM acompanantes a WHERE ` + docCol("a.dni") + ` = ` + docCol("huespedes.dni") + `
+			AND COALESCE(NULLIF(a.nacionalidad, ''), 'AR') = COALESCE(NULLIF(huespedes.nacionalidad, ''), 'AR'))
+		OR EXISTS (SELECT 1 FROM huespedes o WHERE o.id != huespedes.id AND ` + docCol("o.dni") + ` = ` + docCol("huespedes.dni") + `
+			AND COALESCE(NULLIF(o.nacionalidad, ''), 'AR') = COALESCE(NULLIF(huespedes.nacionalidad, ''), 'AR')))`
+
 // borrarFichaSinReservas borra una ficha que quedó sin ninguna reserva.
 func (d DB) borrarFichaSinReservas(ctx context.Context, id int64) {
 	if id == 0 {
 		return
 	}
-	if _, err := d.SQL.ExecContext(ctx, `DELETE FROM huespedes WHERE id = ?
-		AND NOT EXISTS (SELECT 1 FROM reservas WHERE huesped_id = ?)`, id, id); err != nil {
+	if _, err := d.SQL.ExecContext(ctx, `DELETE FROM huespedes WHERE id = ? AND `+fichaSobra, id); err != nil {
 		log.Printf("borrar ficha sin reservas: %v", err)
 	}
 }
@@ -530,8 +539,7 @@ func (d DB) guardarFicha(ctx context.Context, actual *Huesped, nuevo Huesped, co
 			}
 		}
 		// La ficha que quedó sin reservas no sirve más
-		if _, err := d.SQL.ExecContext(ctx, `DELETE FROM huespedes WHERE id = ?
-			AND NOT EXISTS (SELECT 1 FROM reservas WHERE huesped_id = ?)`, actual.ID, actual.ID); err != nil {
+		if _, err := d.SQL.ExecContext(ctx, `DELETE FROM huespedes WHERE id = ? AND `+fichaSobra, actual.ID); err != nil {
 			return final, err
 		}
 	} else if reservaID != 0 {

@@ -298,8 +298,9 @@ func TestValidaciones(t *testing.T) {
 		map[string]any{"titular": map[string]string{"nombre": "Pepe Ruiz", "sexo": "M", "dni": "28111222"}, "acompanantes": []map[string]string{{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}}}, "ya está en otra reserva")
 }
 
-// Desde Huéspedes se corrigen los datos de una persona: su ficha y, donde vino
-// de acompañante, su nombre y documento. Nada queda sin su huésped.
+// Desde Huéspedes se corrigen los datos de cualquier persona (también de quien
+// solo vino de acompañante): su ficha y, donde vino de acompañante, su nombre y
+// documento. Nada queda sin su huésped.
 func TestCorregirPersona(t *testing.T) {
 	e := nuevoEntorno(t)
 	e.ingresar()
@@ -310,14 +311,20 @@ func TestCorregirPersona(t *testing.T) {
 	e.pedir("PUT", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "sexo": "F", "dni": "30111222"},
 		"acompanantes": []map[string]string{{"nombre": "Leo Peres", "sexo": "M", "dni": "50222333"}}}, nil)
 
-	// Leo solo vino de acompañante: se corrige su nombre y su DNI
+	// Leo solo vino de acompañante: se corrigen su nombre y su DNI, y se le cargan teléfono y mail
 	var out map[string]string
-	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:50222333", "nombre": "Leo Pérez", "dni": "50.222.334"}, &out); code != 200 || out["clave"] != "doc:AR:50222334" {
+	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:50222333", "nombre": "Leo Pérez", "dni": "50.222.334", "telefono": "343 412-0000", "email": "leo@example.com"}, &out); code != 200 || out["clave"] != "doc:AR:50222334" {
 		t.Fatalf("corregir a Leo: %d %v", code, out)
 	}
 	var ex Expediente
-	if code := e.pedir("GET", "/api/admin/expediente?clave=doc:AR:50222334", nil, &ex); code != 200 || ex.Persona.Nombre != "Leo Pérez" || len(ex.Estadias) != 1 {
+	if code := e.pedir("GET", "/api/admin/expediente?clave=doc:AR:50222334", nil, &ex); code != 200 || ex.Persona.Nombre != "Leo Pérez" || len(ex.Estadias) != 1 ||
+		ex.Persona.Telefono != "343 412-0000" || ex.Persona.Email != "leo@example.com" {
 		t.Fatalf("Leo después: %d %+v", code, ex)
+	}
+	// Su ficha no se borra sola por no tener reservas propias: es de un acompañante
+	e.db.borrarFichaSinReservas(context.Background(), ex.Persona.HuespedID)
+	if _, err := e.db.Huesped(context.Background(), ex.Persona.HuespedID); ex.Persona.HuespedID == 0 || err != nil {
+		t.Fatalf("la ficha de Leo tiene que quedar: %d %v", ex.Persona.HuespedID, err)
 	}
 	// Sin documento no se lo puede reconocer en la reserva
 	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:50222334", "nombre": "Leo Pérez", "dni": ""}, nil); code != http.StatusBadRequest {

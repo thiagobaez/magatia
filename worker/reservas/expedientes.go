@@ -214,6 +214,16 @@ func (d DB) expediente(ctx context.Context, clave, hoy string) (Expediente, erro
 	}
 	sort.Slice(ex.Estadias, func(i, j int) bool { return ex.Estadias[i].Llegada > ex.Estadias[j].Llegada })
 	sort.Slice(fichas, func(i, j int) bool { return fichas[i].llegada > fichas[j].llegada })
+	// Su ficha por documento (la tiene aunque solo haya venido de acompañante,
+	// si se le cargaron datos): de ahí, lo que falte
+	if f, err := d.fichaPorDocumento(ctx, clave); err == nil {
+		fichas = append(fichas, fichaEn{"", f})
+		if ex.Persona.HuespedID == 0 {
+			ex.Persona.HuespedID = f.ID
+		}
+	} else if !errors.Is(err, errNoExiste) {
+		return ex, err
+	}
 	for _, f := range fichas {
 		for _, c := range []struct {
 			dst *string
@@ -448,11 +458,12 @@ func (s *Server) verExpediente(w http.ResponseWriter, r *http.Request, _ Config,
 }
 
 // editarPersona atiende PUT /api/admin/personas: corrige los datos de una
-// persona desde Huéspedes. Si alguna vez reservó, se corrige su ficha (nombre,
-// contacto, documento, patente y notas). En las reservas donde vino de
+// persona desde Huéspedes: su ficha (nombre, contacto, documento, patente y
+// notas). En las reservas donde vino de
 // acompañante se corrigen su nombre y su documento, para que siga siendo la
-// misma persona en todos lados. No se borra nada: ninguna reserva queda sin
-// su huésped.
+// misma persona en todos lados. Todos tienen los mismos datos: quien solo vino
+// de acompañante tiene su ficha desde que se le cargan. No se borra nada:
+// ninguna reserva queda sin su huésped.
 func (s *Server) editarPersona(w http.ResponseWriter, r *http.Request, cfg Config, db DB) {
 	ctx := r.Context()
 	var in struct {
@@ -498,10 +509,6 @@ func (s *Server) editarPersona(w http.ResponseWriter, r *http.Request, cfg Confi
 	if nuevo.Sexo == "" {
 		nuevo.Sexo = ficha.Sexo
 	}
-	if !tieneFicha {
-		// Solo vino de acompañante: de esa persona se guardan el nombre y el documento
-		nuevo.Email, nuevo.Telefono, nuevo.Patente, nuevo.Notas = "", "", "", ""
-	}
 	if msg := limpiarHuesped(&nuevo); msg != "" {
 		writeJSON(w, http.StatusBadRequest, apiError{strings.Replace(msg, "del huésped", "de esta persona", 1)})
 		return
@@ -512,10 +519,6 @@ func (s *Server) editarPersona(w http.ResponseWriter, r *http.Request, cfg Confi
 	}
 	if comoAcomp && nuevo.DNI == "" {
 		writeJSON(w, http.StatusBadRequest, apiError{"Falta el documento: con él la reconocemos en las reservas donde vino de acompañante."})
-		return
-	}
-	if !tieneFicha && nuevo.DNI == "" {
-		writeJSON(w, http.StatusBadRequest, apiError{"Falta el documento: quienes vienen de acompañantes se guardan con su documento."})
 		return
 	}
 	// El nuevo documento no puede ser el de otra persona de la misma reserva
@@ -539,11 +542,15 @@ func (s *Server) editarPersona(w http.ResponseWriter, r *http.Request, cfg Confi
 	}
 	s.padronAlHuesped(ctx, cfg, db, &nuevo, antes)
 
+	// Su ficha guarda todos sus datos; quien solo vino de acompañante la tiene
+	// desde ahora (si después reserva, se usa esa misma)
+	var actual *Huesped
 	if tieneFicha {
-		if nuevo, err = db.guardarFicha(ctx, &ficha, nuevo, true, 0, s.now()); err != nil {
-			errorDB(w, "editar persona", err)
-			return
-		}
+		actual = &ficha
+	}
+	if nuevo, err = db.guardarFicha(ctx, actual, nuevo, true, 0, s.now()); err != nil {
+		errorDB(w, "editar persona", err)
+		return
 	}
 	// Donde vino de acompañante (se la reconoce por su documento de antes)
 	if partes := strings.SplitN(strings.TrimPrefix(clave, "doc:"), ":", 2); strings.HasPrefix(clave, "doc:") && len(partes) == 2 {

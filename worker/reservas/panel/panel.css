@@ -836,3 +836,7 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 .consulta__msg { display: block; font-weight: 400; white-space: pre-wrap; }
 .consulta__libre { margin: 4px 0; font-size: .9rem; font-weight: 600; color: var(--verde); }
 .item__flecha { font-size: 1.5rem; line-height: 1; color: var(--tinta-suave); }
+
+/* Pie con un solo botón: centrado */
+.hoja__foot--centro { justify-content: center; }
+.hoja__foot--centro .btn { min-width: min(100%, 260px); }

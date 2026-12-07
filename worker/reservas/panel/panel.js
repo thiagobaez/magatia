@@ -2528,8 +2528,8 @@
       filas.push(filaX('Teléfono', '—'));
     }
     filas.push(filaX('Mail', p.email ? el('a', { href: `mailto:${p.email}`, text: p.email }) : '—'));
-    if (p.patente) filas.push(filaX('Patente', p.patente));
-    if (p.notas) filas.push(filaX('Notas', p.notas));
+    filas.push(filaX('Patente', p.patente || '—'));
+    filas.push(filaX('Notas', p.notas || '—'));
     filas.push(filaX('Vino', p.veces ? vecesTexto(p.veces) : 'Todavía no'));
     const estadias = ex.estadias.map((e) => {
       const tags = [];
@@ -2546,7 +2546,7 @@
       el('dl', { class: 'datos' }, filas),
       el('h3', { class: 'sub', text: 'Sus estadías' }),
       el('ul', { class: 'lista' }, estadias));
-    $('[data-x-pie]').append(el('span'), el('button', {
+    $('[data-x-pie]').append(el('button', {
       type: 'button', class: 'btn btn--line', text: 'Modificar datos',
       onclick: () => {
         dlgX.close();
@@ -2609,7 +2609,7 @@
       el('h3', { class: 'sub', text: empezo ? 'Quiénes vinieron' : 'Quiénes vienen' }),
       empezo ? el('p', { class: 'small muted', text: 'Si alguien no vino, marcalo.' }) : '',
       el('ul', { class: 'lista' }, lista.length ? lista : [el('li', { class: 'vacio', text: 'Todavía no se cargaron las personas.' })]));
-    $('[data-x-pie]').append(el('span'), el('button', {
+    $('[data-x-pie]').append(el('button', {
       type: 'button', class: 'btn btn--dark', text: 'Abrir la reserva',
       onclick: () => { dlgX.close(); abrirReserva(r.id); },
     }));
@@ -2625,14 +2625,11 @@
   let huespedActual = null;
 
   // Modificar los datos de una persona (desde Huéspedes o desde su ficha).
-  // Quien solo vino de acompañante tiene nombre y documento, sin contacto.
+  // Todos tienen los mismos datos, hayan reservado o venido de acompañante.
   // alGuardar recibe la clave nueva (cambia si se corrige el documento).
   function abrirHuesped(p, alGuardar) {
     huespedActual = { ...p, alGuardar };
     for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) formH.elements[k].value = p[k] || '';
-    const soloAcomp = !p.huespedId;
-    $('[data-h-contacto]').hidden = soloAcomp;
-    $('[data-h-solo-acomp]').hidden = !soloAcomp;
     $('[data-h-doc]').textContent = esAR(p) ? 'DNI' : 'Documento';
     $('[data-error-huesped]').hidden = true;
     $('[data-dni-ayuda="h"]').hidden = true;
