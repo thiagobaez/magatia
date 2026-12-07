@@ -2,6 +2,7 @@ package reservas
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -45,5 +46,39 @@ func TestIngresosSinPerderPesos(t *testing.T) {
 	e.pedir("GET", "/api/admin/estadisticas?anio=2027", nil, &st)
 	if st.Meses[4].Ingresos != 900000 || st.Total.Ingresos != 900000 {
 		t.Fatalf("mayo = %d, total = %d", st.Meses[4].Ingresos, st.Total.Ingresos)
+	}
+}
+
+// La lista del panel dice en qué quedó el link de cada reserva
+func TestListaConEstadoDelLink(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	var g, sin respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Marta Ruiz", "", "2027-02-27", "2027-03-02", "pendiente"), &g)
+	e.pedir("POST", "/api/admin/reservas", reservaDe("Juan Gil", "", "2027-03-10", "2027-03-12", "pendiente"), &sin)
+	estadoDe := func(id int64) string {
+		var l listaReservas
+		e.pedir("GET", "/api/admin/reservas", nil, &l)
+		for _, r := range l.Reservas {
+			if r.ID == id {
+				return r.LinkEstado
+			}
+		}
+		t.Fatalf("no está la reserva %d", id)
+		return ""
+	}
+	var creada respuestaInvitacion
+	e.pedir("POST", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/invitacion", map[string]any{"secciones": []string{}, "alCompletar": "pendiente", "enviarPor": "link"}, &creada)
+	if got := estadoDe(g.Reserva.ID); got != "enviado" {
+		t.Fatalf("recién mandado: %q", got)
+	}
+	if got := estadoDe(sin.Reserva.ID); got != "" {
+		t.Fatalf("sin link: %q", got)
+	}
+	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
+	datos := map[string]any{"nombre": "Marta Ruiz", "sexo": "M", "dni": "28999111", "telefono": "343 4123456", "email": "marta@example.com"}
+	e.pedir("POST", "/api/invitacion/"+token, datos, nil)
+	if got := estadoDe(g.Reserva.ID); got != "completado" {
+		t.Fatalf("completado: %q", got)
 	}
 }

@@ -79,6 +79,38 @@ func (d DB) listaReservas(ctx context.Context, q string, args ...any) ([]Reserva
 	return out, rows.Err()
 }
 
+// EstadoLinks dice en qué quedó el link de cada reserva que termina después
+// de desde: "comprobante" si el huésped subió uno que todavía no se registró
+// como pago; si no, "completado" o "enviado" según el último link sin anular.
+func (d DB) EstadoLinks(ctx context.Context, desde string) (map[int64]string, error) {
+	rows, err := d.SQL.QueryContext(ctx, `SELECT i.reserva_id, i.anulada != '', i.completada != '',
+		i.comprobante_subido != '' AND NOT EXISTS (SELECT 1 FROM pagos p WHERE p.invitacion_id = i.id)
+		FROM invitaciones i JOIN reservas r ON r.id = i.reserva_id
+		WHERE r.salida > ? ORDER BY i.id`, desde)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var anulada, completada, suelto bool
+		if err := rows.Scan(&id, &anulada, &completada, &suelto); err != nil {
+			return nil, err
+		}
+		switch {
+		case suelto:
+			out[id] = "comprobante"
+		case anulada || out[id] == "comprobante":
+		case completada:
+			out[id] = "completado"
+		default:
+			out[id] = "enviado"
+		}
+	}
+	return out, rows.Err()
+}
+
 // Reserva devuelve una reserva con sus pagos.
 func (d DB) Reserva(ctx context.Context, id int64) (Reserva, error) {
 	r, err := scanReserva(d.SQL.QueryRowContext(ctx, `SELECT `+reservaCols+reservaFrom+` WHERE r.id = ?`, id))

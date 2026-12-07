@@ -74,6 +74,14 @@ func (s *Server) listarReservas(w http.ResponseWriter, r *http.Request, cfg Conf
 		errorDB(w, "listar reservas", err)
 		return
 	}
+	// En la lista se ve qué falta de cada una sin abrirla
+	if links, err := db.EstadoLinks(ctx, desde); err != nil {
+		log.Printf("estado de los links: %v", err)
+	} else {
+		for i := range reservas {
+			reservas[i].LinkEstado = links[reservas[i].ID]
+		}
+	}
 	ab := s.airbnb(ctx, cfg, db)
 	out := listaReservas{Reservas: reservas, Airbnb: s.estadiasAirbnb(ctx, db, ab.Rangos, desde), Estado: ab.Estado}
 	if out.Reservas == nil {

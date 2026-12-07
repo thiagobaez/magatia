@@ -602,14 +602,31 @@
     if (r.estado === 'cancelada') tags.push(el('span', { class: 'tag tag--cancelada', text: 'Cancelada' }));
     const sub = [`${fechaCorta(r.llegada)} → ${fechaCorta(r.salida)}`, plural(noches(r.llegada, r.salida), 'noche', 'noches')];
     if (r.personas) sub.push(plural(r.personas, 'persona', 'personas'));
-    const lado = [];
-    if (r.tipo === 'reserva' && r.estado === 'pendiente' && !r.cobrado) lado.push(el('span', { class: 'tag tag--pendiente', text: 'Sin seña' }));
-    else if (r.tipo === 'reserva' && r.estado !== 'cancelada' && saldo(r) > 0) lado.push(el('span', { class: 'tag tag--saldo', text: `Falta ${pesos(saldo(r))}` }));
+    const falta = pendienteDe(r);
     return el('li', {}, el('button', { type: 'button', class: 'item', onclick: () => abrirReserva(r.id) },
       el('div', {},
         el('div', { class: 'item__titulo' }, nombreDe(r), ' ', tags),
-        el('div', { class: 'item__sub', text: sub.join(', ') })),
-      el('div', { class: 'item__lado' }, lado)));
+        el('div', { class: 'item__sub', text: sub.join(', ') }),
+        falta ? el('div', { class: `item__falta item__falta--${falta.tono}`, text: falta.texto }) : null),
+      el('div', { class: 'item__lado' })));
+  }
+
+  // Lo que falta de una reserva, para verlo en la lista sin abrirla (lo
+  // mismo que dice arriba de su ficha, en pocas palabras)
+  function pendienteDe(r) {
+    if (r.tipo !== 'reserva' || r.estado === 'cancelada') return null;
+    const falta = r.precio ? saldo(r) : 0;
+    if (r.salida <= hoy()) return falta > 0 ? { tono: 'alerta', texto: `Falta cobrar ${pesos(falta)}` } : null;
+    if (r.estado === 'pendiente') {
+      if (r.linkEstado === 'comprobante') return { tono: 'accion', texto: 'Subió el comprobante: revisalo' };
+      if (r.cobrado > 0) return { tono: 'accion', texto: `Pagó ${pesos(r.cobrado)}: falta confirmarla` };
+      if (r.linkEstado === 'completado') return { tono: 'accion', texto: 'Completó sus datos: falta la seña' };
+      if (r.linkEstado === 'enviado') return { tono: 'espera', texto: 'Esperando que complete el link' };
+      return { tono: 'accion', texto: 'Falta pedirle los datos y la seña' };
+    }
+    if (!r.precio) return { tono: 'espera', texto: 'Falta cargar el precio' };
+    if (falta > 0) return { tono: 'alerta', texto: r.cobrado ? `Falta el saldo: ${pesos(falta)}` : `Sin pagos: falta ${pesos(falta)}` };
+    return { tono: 'ok', texto: 'Pagada' };
   }
 
   function renderProximos() {
@@ -681,18 +698,24 @@
       return;
     }
     for (const c of lista) {
-      const datos = [];
-      if (c.llegada) datos.push(el('span', {}, el('b', { text: 'Fechas: ' }), `${fechaCorta(c.llegada)} → ${c.salida ? fechaCorta(c.salida) : '?'}${c.salida ? `, ${plural(noches(c.llegada, c.salida), 'noche', 'noches')}` : ''}`));
-      if (c.personas) datos.push(el('span', {}, el('b', { text: 'Personas: ' }), String(c.personas)));
-      if (c.email) datos.push(el('a', { href: `mailto:${c.email}?subject=${encodeURIComponent('Tu consulta en Magatia')}`, text: c.email }));
-      if (c.telefono) datos.push(el('a', { href: `tel:${c.telefono.replace(/[^\d+]/g, '')}`, text: c.telefono }));
+      const fila = (k, ...v) => el('div', {}, el('dt', { text: k }), el('dd', {}, ...v));
+      const nada = () => el('span', { class: 'dato__falta', text: 'No lo dijo' });
+      const datos = [
+        fila('Fechas', c.llegada
+          ? `${fechaCorta(c.llegada)} → ${c.salida ? fechaCorta(c.salida) : '?'}${c.salida ? ` (${plural(noches(c.llegada, c.salida), 'noche', 'noches')})` : ''}`
+          : nada()),
+        fila('Personas', c.personas ? String(c.personas) : nada()),
+        fila('Teléfono', c.telefono ? el('a', { href: `tel:${c.telefono.replace(/[^\d+]/g, '')}`, text: c.telefono }) : nada()),
+        fila('Mail', c.email ? el('a', { href: `mailto:${c.email}?subject=${encodeURIComponent('Tu consulta en Magatia')}`, text: c.email }) : nada()),
+      ];
+      if (c.mensaje) datos.push(fila('Mensaje', el('span', { class: 'consulta__msg', text: c.mensaje })));
 
       const disp = disponibilidadConsulta(c);
       let dispEl = null;
       if (disp && c.estado === 'nueva') {
         dispEl = disp.length
           ? el('p', { class: 'aviso aviso--error small', text: `Ojo: esas fechas ya están ocupadas (${disp.join(', ')}).` })
-          : el('p', { class: 'small', style: 'color:var(--verde);font-weight:600;margin:4px 0', text: 'Esas fechas están libres.' });
+          : el('p', { class: 'consulta__libre', text: 'Esas fechas están libres.' });
       }
 
       const acciones = el('div', { class: 'acciones' });
@@ -711,9 +734,8 @@
       }
 
       const art = el('article', { class: `consulta${c.id === estado.destacarConsulta ? ' is-destacada' : ''}`, id: `consulta-${c.id}` },
-        el('div', { class: 'consulta__head' }, el('h3', { text: c.nombre }), el('span', { class: 'small muted', text: momento(c.creada) })),
-        el('div', { class: 'consulta__datos' }, datos),
-        c.mensaje ? el('p', { class: 'consulta__msg', text: c.mensaje }) : null,
+        el('div', { class: 'consulta__head' }, el('h3', { text: c.nombre }), el('span', { class: 'small muted', text: `Llegó el ${cuando(c.creada)}` })),
+        el('dl', { class: 'datos consulta__datos' }, datos),
         dispEl,
         acciones);
       cont.append(art);
@@ -1182,8 +1204,8 @@
     $('[data-f-sale]').replaceChildren('—');
     $('[data-f-datos]').textContent = '';
     $('[data-f-vuelve]').hidden = true;
-    $('[data-f-ahora]').className = 'ahora ahora--gris';
-    $('[data-f-ahora]').replaceChildren(cargando('Cargando la reserva…'));
+    $('[data-f-ahora]').className = 'ahora';
+    $('[data-f-ahora]').replaceChildren();
     $$('[data-panel]').forEach((x) => x.replaceChildren());
     $('[data-f-historial]').replaceChildren();
   }
@@ -1257,12 +1279,11 @@
     const caja = $('[data-f-ahora]');
     caja.className = `ahora ahora--${paso.tono}`;
     const botones = paso.botones.map((b) => (b.href
-      ? el('a', { class: `btn ${b.clase || 'btn--line'}`, href: b.href, target: '_blank', rel: 'noopener', text: b.texto })
-      : el('button', { type: 'button', class: `btn ${b.clase || 'btn--line'}`, text: b.texto, onclick: (e) => b.accion(e) })));
+      ? el('a', { class: `btn btn--sm ${b.clase || 'btn--line'}`, href: b.href, target: '_blank', rel: 'noopener', text: b.texto })
+      : el('button', { type: 'button', class: `btn btn--sm ${b.clase || 'btn--line'}`, text: b.texto, onclick: (e) => b.accion(e) })));
     caja.replaceChildren(
-      el('p', { class: 'ahora__etq', text: 'Ahora' }),
-      el('h3', { text: paso.titulo }),
-      paso.texto ? el('p', { text: paso.texto }) : null,
+      el('p', { class: 'ahora__titulo', text: paso.titulo }),
+      paso.texto ? el('p', { class: 'ahora__texto', text: paso.texto }) : null,
       botones.length ? el('div', { class: 'acciones' }, botones) : null);
   }
 
@@ -1410,31 +1431,39 @@
     const h = r.huesped || {};
     const cont = $('[data-panel="huesped"]');
     const fila = (k, ...v) => el('div', {}, el('dt', { text: k }), el('dd', {}, ...v));
+    const sinCargar = () => el('span', { class: 'dato__falta', text: 'Sin cargar' });
     const filas = [];
     filas.push(fila('Nombre', h.nombre || nombreDe(r), h.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : ''));
-    if (h.telefono) {
-      const wa = linkWhatsApp(h.telefono);
-      filas.push(fila('Teléfono', el('a', { href: `tel:${h.telefono.replace(/[^\d+]/g, '')}`, text: h.telefono }),
-        wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
-    }
-    if (h.email) filas.push(fila('Mail', el('a', { href: `mailto:${h.email}`, text: h.email })));
-    if (h.dni) filas.push(fila('Documento', documentoTexto(h)));
-    if (h.patente) filas.push(fila('Patente', h.patente));
+    const wa = h.telefono && linkWhatsApp(h.telefono);
+    filas.push(fila('Teléfono', h.telefono ? el('a', { href: `tel:${h.telefono.replace(/[^\d+]/g, '')}`, text: h.telefono }) : sinCargar(),
+      wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
+    filas.push(fila('Mail', h.email ? el('a', { href: `mailto:${h.email}`, text: h.email }) : sinCargar()));
+    filas.push(fila('Documento', h.dni ? documentoTexto(h) : sinCargar()));
+    filas.push(fila('Patente', h.patente || sinCargar()));
     if (info.conDatos && info.conDatos.horaLlegada) filas.push(fila('Llega a las', info.conDatos.horaLlegada));
     if (info.conDatos && info.conDatos.normasAceptadas) filas.push(fila('Normas', `Las aceptó el ${cuando(info.conDatos.normasAceptadas)}`));
 
     const partes = [];
     partes.push(el('dl', { class: 'datos' }, filas));
-    const falta = [];
-    if (!h.telefono) falta.push('teléfono');
-    if (!h.email) falta.push('mail');
-    if (!h.dni) falta.push('DNI');
-    if (falta.length && r.estado !== 'cancelada') partes.push(el('p', { class: 'ayuda', text: `Falta: ${falta.join(', ')}.` }));
+    // Abajo de sus datos: modificarlos y, si corresponde, ver su ficha
+    const yaVino = (d.antecedentes || []).some((a) => a.clave === claveDe(h));
+    let verMas = null;
+    if (r.estado !== 'cancelada' && r.llegada <= hoy()) {
+      verMas = el('button', { type: 'button', class: 'btn-texto', text: 'Ver quién vino', onclick: () => abrirEstadia(r.id) });
+    } else if (h.id && !yaVino) {
+      verMas = el('button', { type: 'button', class: 'btn-texto', text: 'Ver su ficha', onclick: () => abrirExpediente(claveDe(h)) });
+    }
+    partes.push(el('div', { class: 'acciones datos__editar' },
+      el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Modificar datos', onclick: () => editarDesdeFicha({ huesped: true }) }),
+      verMas));
 
     const acomp = d.acompanantes || [];
+    if (acomp.length || r.estado !== 'cancelada') {
+      partes.push(el('h3', { class: 'sub sub--seccion', text: acomp.length ? 'Vienen con ' + (primerNombre(h.nombre || nombreDe(r)) || 'el huésped') : 'Quiénes vienen' }));
+    }
     if (acomp.length) {
       const antes = new Map((d.antecedentes || []).map((a) => [a.clave, a]));
-      partes.push(el('h3', { class: 'sub', text: 'Vienen con ' + (primerNombre(h.nombre || nombreDe(r)) || 'el huésped') }),
+      partes.push(
         el('ol', { class: 'personas' }, acomp.map((x) => {
           const a = antes.get(claveDe(x));
           const cx = claveDe(x);
@@ -1447,7 +1476,7 @@
       const total = Math.max(r.personas || 0, 1 + acomp.length);
       const cargadas = (h.dni ? 1 : 0) + acomp.length;
       partes.push(el('button', {
-        type: 'button', class: cargadas < total ? 'btn btn--gold btn--sm' : 'btn btn--line btn--sm', style: 'margin-top:14px',
+        type: 'button', class: cargadas < total ? 'btn btn--gold btn--sm' : 'btn btn--line btn--sm', style: acomp.length ? 'margin-top:12px' : '',
         text: cargadas < total ? 'Cargar los DNI de quienes vienen' : 'Cambiar quiénes vienen', onclick: abrirPersonas,
       }));
     }
@@ -1460,13 +1489,6 @@
     // Si la caja "Ahora" ya se ocupa del link, acá no se repiten sus botones
     const bloque = bloqueLink(r, d, info, Boolean(proximoPaso(r, d, info).link));
     if (bloque) partes.push(bloque);
-    // Si ya vino antes, el link a su historia está arriba de todo
-    const yaVino = (d.antecedentes || []).some((a) => a.clave === claveDe(h));
-    if (r.estado !== 'cancelada' && r.llegada <= hoy()) {
-      partes.push(el('button', { type: 'button', class: 'btn-texto', text: 'Ver quién vino', onclick: () => abrirEstadia(r.id) }));
-    } else if (h.id && !yaVino) {
-      partes.push(el('button', { type: 'button', class: 'btn-texto', text: 'Ver su ficha', onclick: () => abrirExpediente(claveDe(h)) }));
-    }
     cont.replaceChildren(...partes);
   }
 
@@ -1992,12 +2014,17 @@
 
   // --- Acciones de la ficha
 
-  function editarDesdeFicha() {
+  // Desde "Modificar datos" del huésped, el formulario se abre en sus datos
+  function editarDesdeFicha({ huesped = false } = {}) {
     const r = ficha.r;
     dlgF.close();
     editarReserva(r, { volver: true });
+    if (huesped) {
+      $('[data-ficha-extra]').open = true;
+      requestAnimationFrame(() => $('[data-paso="2"]', dlg).scrollIntoView({ block: 'start' }));
+    }
   }
-  $('[data-f-editar]').addEventListener('click', editarDesdeFicha);
+  $('[data-f-editar]').addEventListener('click', () => editarDesdeFicha());
 
   // Cambia el estado sin tocar el resto de los datos
   function cambiarEstado(r, nuevo) {
@@ -2369,16 +2396,21 @@
   // Huéspedes: todos los que se alojaron, hayan reservado o venido de acompañantes
   async function verHuespedes() {
     const q = $('[data-buscar-huesped]').value.trim();
-    const ul = $('[data-lista-huespedes]');
-    ul.replaceChildren(el('li', {}, cargando(q ? 'Buscando…' : 'Cargando…')));
+    const tb = $('[data-lista-huespedes]');
+    const vacio = $('[data-huespedes-vacio]');
+    vacio.hidden = true;
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '5' }, cargando(q ? 'Buscando…' : 'Cargando…'))));
     const { personas } = await api('GET', `/personas?q=${encodeURIComponent(q)}`);
-    ul.replaceChildren(...personas.map((p) => el('li', {}, el('button', { type: 'button', class: 'item', onclick: () => abrirExpediente(p.clave) },
-      el('div', {},
-        el('div', { class: 'item__titulo', text: p.nombre }),
-        el('div', { class: 'item__sub', text: [documentoTexto(p), p.ultima ? `última vez: ${mesAnio(p.ultima)}` : (p.proxima ? `viene en ${mesAnio(p.proxima)}` : '')].filter(Boolean).join(', ') || 'Sin documento' }),
-        el('div', { class: 'item__sub', text: `Teléfono: ${p.telefono || '—'}, mail: ${p.email || '—'}` })),
-      el('div', { class: 'item__lado' }, el('span', { class: 'small muted', text: p.veces ? `vino ${vecesTexto(p.veces)}` : (p.proxima ? 'primera vez' : '') }))))));
-    if (!personas.length) ul.append(el('li', { class: 'vacio', text: q ? 'No encontramos a nadie con esa búsqueda.' : 'Todavía no hay huéspedes. Se agregan solos al cargar reservas.' }));
+    const celda = (v) => el('td', {}, v || el('span', { class: 'dato__falta', text: '—' }));
+    // Un renglón por persona; al tocarlo se abre su ficha
+    tb.replaceChildren(...personas.map((p) => el('tr', { onclick: () => abrirExpediente(p.clave) },
+      el('th', { scope: 'row' }, el('button', { type: 'button', class: 'tabla__abrir', text: p.nombre, onclick: (e) => { e.stopPropagation(); abrirExpediente(p.clave); } })),
+      celda(p.telefono),
+      celda(p.email),
+      celda(p.dni ? documentoTexto(p) : ''),
+      celda(p.veces ? vecesTexto(p.veces) : (p.proxima ? 'primera vez' : '')))));
+    vacio.textContent = q ? 'No encontramos a nadie con esa búsqueda.' : 'Todavía no hay huéspedes. Se agregan solos al cargar reservas.';
+    vacio.hidden = personas.length > 0;
   }
 
   const vecesTexto = (n) => (n === 1 ? '1 vez' : `${n} veces`);

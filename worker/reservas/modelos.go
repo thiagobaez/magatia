@@ -58,6 +58,9 @@ type Reserva struct {
 	Pagos        []Pago   `json:"pagos,omitempty"`
 	// Se marca desde el expediente de la estadía (no se cambia al editar)
 	TitularNoVino bool `json:"titularNoVino,omitempty"`
+	// Solo en la lista del panel: en qué quedó el link del huésped
+	// ("enviado", "completado" o "comprobante" si subió uno sin registrar)
+	LinkEstado string `json:"linkEstado,omitempty"`
 }
 
 // Ocupa dice si la reserva bloquea fechas (todas menos las canceladas).

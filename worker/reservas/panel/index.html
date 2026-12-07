@@ -129,7 +129,15 @@
           <label for="buscar-huesped">Buscar</label>
           <input id="buscar-huesped" type="search" placeholder="Nombre, DNI, pasaporte, mail o teléfono" data-buscar-huesped autocomplete="off">
         </div>
-        <ul class="lista" data-lista-huespedes></ul>
+        <div class="tabla-wrap">
+          <table class="tabla tabla--personas">
+            <thead>
+              <tr><th scope="col">Nombre</th><th scope="col">Teléfono</th><th scope="col">Mail</th><th scope="col">Documento</th><th scope="col">Vino</th></tr>
+            </thead>
+            <tbody data-lista-huespedes></tbody>
+          </table>
+        </div>
+        <p class="vacio" data-huespedes-vacio hidden></p>
       </div>
     </section>
 
@@ -415,11 +423,10 @@
       </div>
       <p class="ficha__datos" data-f-datos></p>
       <button class="ficha__vuelve" type="button" data-f-vuelve hidden></button>
+      <section class="ahora" data-f-ahora aria-live="polite"></section>
     </div>
 
     <div class="ficha__cuerpo">
-      <section class="ahora" data-f-ahora aria-live="polite"></section>
-
       <div class="solapas" role="tablist" aria-label="Partes de la reserva" data-f-solapas>
         <button type="button" role="tab" id="sol-huesped" aria-controls="pan-huesped" data-solapa="huesped">Huésped</button>
         <button type="button" role="tab" id="sol-pagos" aria-controls="pan-pagos" data-solapa="pagos">Pagos</button>
@@ -436,7 +443,7 @@
 
     <div class="hoja__foot">
       <button class="btn btn--danger btn--sm" type="button" data-f-cancelar>Cancelar reserva</button>
-      <button class="btn btn--dark" type="button" data-f-editar>Cambiar datos</button>
+      <button class="btn btn--dark" type="button" data-f-editar>Fechas y precio</button>
     </div>
   </dialog>
 
