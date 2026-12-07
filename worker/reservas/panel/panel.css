@@ -464,7 +464,7 @@ table.tabla--personas { min-width: 700px; }
 .tabla--personas thead th:first-child { text-transform: none; }
 .tabla--personas tbody tr { cursor: pointer; }
 .tabla--personas tbody tr:hover { background: rgba(215, 173, 94, .1); }
-.tabla--personas tbody th { position: sticky; left: 0; background: var(--papel); font-weight: 650; }
+.tabla--personas tbody th { position: sticky; left: 0; background: var(--papel); font-size: inherit; color: var(--tinta); font-weight: 650; }
 .tabla--personas tbody tr:hover th { background: #f6efe0; }
 .tabla__abrir { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .tabla__abrir:hover { text-decoration: underline; text-decoration-color: var(--dorado); text-underline-offset: 3px; }
@@ -719,10 +719,14 @@ input.monto { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabula
 .hoja__foot [data-atras] + span { flex: 1; }
 
 /* Botón que se lee como un link */
-.btn-texto { display: inline-block; margin: 14px 0 0; padding: 4px 0; border: 0; background: none; font: 600 .95rem var(--fuente); color: #7a5d12; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.btn-texto { display: inline-block; margin: 0; padding: 4px 0; vertical-align: middle; border: 0; background: none; font: 600 .95rem var(--fuente); color: #7a5d12; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* Al lado de un botón, con aire entre los dos */
 .btn + .btn-texto { margin-left: 18px; }
 .btn-texto:hover { color: var(--tinta); }
+/* Solo, debajo de una lista: separado de lo de arriba */
+.btn-texto--aparte { margin-top: 14px; }
+/* La persona de la reserva y la de "Modificar datos" van sin recuadro */
+[data-r-persona] .persona, [data-h-persona] .persona { padding: 0; border: 0; }
 
 /* Link del huésped: lo que se le pide, en una lista corta */
 .l-resumen__titulo { margin: 0 0 8px; font-weight: 600; }

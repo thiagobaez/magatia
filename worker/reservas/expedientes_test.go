@@ -348,3 +348,14 @@ func TestCorregirPersona(t *testing.T) {
 		t.Fatalf("persona que no existe: %d", code)
 	}
 }
+
+// Un documento extranjero con puntos o guiones es el mismo sin ellos: si no,
+// la persona no aparece en la lista de huéspedes.
+func TestClaveDocumentoExtranjero(t *testing.T) {
+	if c := claveDoc("CL", "15.888.999-k"); c != "doc:CL:15888999K" {
+		t.Fatalf("clave = %q", c)
+	}
+	if c := claveDoc("", "30.123.456"); c != "doc:AR:30123456" {
+		t.Fatalf("clave = %q", c)
+	}
+}

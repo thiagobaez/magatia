@@ -135,7 +135,7 @@
         <div class="tabla-wrap">
           <table class="tabla tabla--personas">
             <thead>
-              <tr><th scope="col">Nombre</th><th scope="col">Teléfono</th><th scope="col">Mail</th><th scope="col">Documento</th><th scope="col">Vino</th><th scope="col"><span class="visually-hidden">Modificar</span></th></tr>
+              <tr><th scope="col">Nombre</th><th scope="col">DNI</th><th scope="col">Teléfono</th><th scope="col">Mail</th><th scope="col">Vino</th><th scope="col"><span class="visually-hidden">Modificar</span></th></tr>
             </thead>
             <tbody data-lista-huespedes></tbody>
           </table>
@@ -340,12 +340,9 @@
         <div data-paso="2">
           <div data-solo-reserva>
             <h3 class="paso__preg">¿Quién viene?</h3>
-            <div class="campo" style="position:relative">
-              <label for="r-nombre" class="obligatorio">Nombre</label>
-              <input id="r-nombre" name="nombre" type="text" maxlength="80" autocomplete="off" required>
-              <ul class="sugerencias" data-sugerencias hidden></ul>
-              <p class="ayuda" data-ficha-ayuda hidden></p>
-            </div>
+            <div data-r-persona></div>
+            <ul class="sugerencias" data-sugerencias hidden></ul>
+            <p class="ayuda" data-ficha-ayuda hidden></p>
             <div class="campo">
               <label for="r-tel">Teléfono</label>
               <input id="r-tel" name="telefono" type="tel" maxlength="40" autocomplete="off">
@@ -361,17 +358,10 @@
               </select>
             </div>
             <details class="seccion" data-ficha-extra>
-              <summary>DNI, patente y notas</summary>
-              <div class="fila fila--2" style="margin-top:12px">
-                <div class="campo">
-                  <label for="r-dni">DNI</label>
-                  <input id="r-dni" name="dni" type="text" maxlength="20" autocomplete="off" data-dni-padron="r">
-                  <p class="ayuda" data-dni-ayuda="r" hidden></p>
-                </div>
-                <div class="campo">
-                  <label for="r-patente">Patente <span class="opcional">(cochera)</span></label>
-                  <input id="r-patente" name="patente" type="text" maxlength="20" autocomplete="off" style="text-transform:uppercase">
-                </div>
+              <summary>Patente y notas</summary>
+              <div class="campo" style="margin-top:12px;max-width:220px">
+                <label for="r-patente">Patente <span class="opcional">(cochera)</span></label>
+                <input id="r-patente" name="patente" type="text" maxlength="20" autocomplete="off" style="text-transform:uppercase">
               </div>
               <div class="campo">
                 <label for="r-notas-huesped">Notas sobre el huésped</label>
@@ -550,7 +540,7 @@
           <p class="l-resumen__titulo" data-l-intro></p>
           <ul class="tildes" data-l-lista></ul>
           <p class="small muted" data-l-al-texto></p>
-          <button class="btn-texto" type="button" data-l-cambiar>Cambiar lo que le pido</button>
+          <button class="btn-texto btn-texto--aparte" type="button" data-l-cambiar>Cambiar lo que le pido</button>
           <div class="campo" data-l-mail-campo hidden>
             <label for="l-mail" class="obligatorio">Su mail</label>
             <input id="l-mail" type="email" maxlength="120" autocomplete="off" data-l-mail>
@@ -602,7 +592,7 @@
         <div data-pe-paso-lista>
           <p class="small muted" data-pe-ayuda></p>
           <div data-pe-lista></div>
-          <button class="btn-texto" type="button" data-pe-agregar>Agregar otra persona</button>
+          <button class="btn-texto btn-texto--aparte" type="button" data-pe-agregar>Agregar otra persona</button>
         </div>
         <!-- Si ahora vienen más personas, antes de guardar se pregunta por el precio -->
         <div data-pe-paso-precio hidden>
@@ -682,11 +672,7 @@
         <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
       </div>
       <div class="hoja__body">
-        <div class="campo">
-          <label for="h-nombre" class="obligatorio">Nombre</label>
-          <input id="h-nombre" name="nombre" type="text" maxlength="80" required>
-        </div>
-        <div class="campo"><label for="h-dni" data-h-doc>DNI</label><input id="h-dni" name="dni" type="text" maxlength="20" data-dni-padron="h"><p class="ayuda" data-dni-ayuda="h" hidden></p></div>
+        <div data-h-persona></div>
         <div class="campo"><label for="h-tel">Teléfono</label><input id="h-tel" name="telefono" type="tel" maxlength="40"></div>
         <div class="campo"><label for="h-email">Mail</label><input id="h-email" name="email" type="email" maxlength="120"></div>
         <div class="campo"><label for="h-patente">Patente</label><input id="h-patente" name="patente" type="text" maxlength="20" style="text-transform:uppercase"></div>

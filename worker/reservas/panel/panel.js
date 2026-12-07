@@ -800,7 +800,6 @@
     $$('[data-tipo]', dlg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tipo === tipo)));
     $$('[data-solo-reserva]', dlg).forEach((x) => { x.hidden = tipo !== 'reserva'; });
     $$('[data-solo-bloqueo]', dlg).forEach((x) => { x.hidden = tipo !== 'bloqueo'; });
-    campo('nombre').required = false;
     const ex = estado.editando;
     $('[data-dr-titulo]').textContent = ex
       ? (tipo === 'bloqueo' ? 'Bloqueo de fechas' : 'Editar reserva')
@@ -851,7 +850,11 @@
       if (!campo('llegada').value || !campo('salida').value) return mal('Elegí el día que llega y el día que se va.', campo('llegada'));
       if (campo('salida').value <= campo('llegada').value) return mal('El día que se va tiene que ser después del día que llega.', campo('salida'));
     }
-    if ((todo || n === 2) && estado.tipo === 'reserva' && !campo('nombre').value.trim()) return mal('Escribí el nombre del huésped.', campo('nombre'));
+    if ((todo || n === 2) && estado.tipo === 'reserva') {
+      filaR.leer();
+      const problema = problemaPersona(estado.persona, 'del huésped', { docOpcional: true, sexoObligatorio: false });
+      if (problema) return mal(problema, filaR.nombre.closest('.campo').hidden ? null : filaR.nombre);
+    }
     return true;
   }
 
@@ -866,9 +869,8 @@
     form.reset();
     estado.forzar = false;
     estado.huespedId = 0;
-    estado.huespedDoc = {};
     estado.consultaId = 0;
-    $$('[data-dni-ayuda]').forEach((x) => { x.hidden = true; });
+    pintarPersonaR({});
     $('[data-choques]').hidden = true;
     $('[data-error-reserva]').hidden = true;
     $('[data-sugerencias]').hidden = true;
@@ -876,22 +878,47 @@
     $('[data-ficha-extra]').open = false;
   }
 
+  // El huésped de la reserva: los mismos campos que en el link
+  let filaR = null;
+  function pintarPersonaR(h) {
+    estado.persona = { nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado };
+    filaR = campoPersona(estado.persona, { id: 'r', docOpcional: true, alCambiarDoc: yaVino, conNombre: [$('[data-sugerencias]')] });
+    filaR.nombre.addEventListener('input', sugerirFichas);
+    $('[data-r-persona]').replaceChildren(filaR.caja);
+  }
+
+  // ¿Ya vino antes con ese documento? Entonces es su misma ficha: se
+  // completan los datos que falten
+  async function yaVino(p) {
+    const ayuda = $('[data-ficha-ayuda]');
+    if (estado.huespedId || estado.editando) return;
+    ayuda.hidden = true;
+    if (!p.dni || (esAR(p) && !dniValido(p.dni))) return;
+    try {
+      const ex = await api('GET', `/expediente?clave=${encodeURIComponent(claveDe(p))}`);
+      const x = ex.persona;
+      for (const k of ['email', 'telefono']) if (!campo(k).value && x[k]) campo(k).value = x[k];
+      if (!p.nombre) filaR.ponerNombre(x.nombre);
+      ayuda.textContent = `★ Ya la conocemos: ${x.nombre}${x.veces ? `, vino ${vecesTexto(x.veces)}` : ''}. Esta reserva se suma a su ficha.`;
+      ayuda.hidden = false;
+      actualizarAvisoMail();
+    } catch { /* no vino nunca */ }
+  }
+
   function llenarHuesped(h) {
-    campo('nombre').value = h.nombre || '';
     campo('email').value = h.email || '';
     campo('telefono').value = h.telefono || '';
-    campo('dni').value = h.dni || '';
     campo('patente').value = h.patente || '';
     campo('notasHuesped').value = h.notas || '';
     estado.huespedId = h.id || 0;
-    estado.huespedDoc = { nacionalidad: h.nacionalidad || '', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '' };
+    pintarPersonaR(h);
     const ayuda = $('[data-ficha-ayuda]');
     if (h.id) {
       ayuda.replaceChildren(
         `Ficha de ${h.nombre}${h.estadias ? ` (${plural(h.estadias, 'estadía', 'estadías')})` : ''}. Si cambiás sus datos se actualiza la ficha. `,
         el('a', { href: '#', text: 'Es otra persona', onclick: (e) => { e.preventDefault(); estado.huespedId = 0; ayuda.hidden = true; } }));
       ayuda.hidden = false;
-      if (h.dni || h.patente || h.notas) $('[data-ficha-extra]').open = true;
+      if (h.patente || h.notas) $('[data-ficha-extra]').open = true;
     }
   }
 
@@ -988,9 +1015,9 @@
 
   // Sugerencias de fichas existentes al escribir el nombre
   let buscarTimer;
-  campo('nombre').addEventListener('input', () => {
+  function sugerirFichas() {
     clearTimeout(buscarTimer);
-    const q = campo('nombre').value.trim();
+    const q = filaR.nombre.value.trim();
     const ul = $('[data-sugerencias]');
     if (q.length < 2 || estado.editando) { ul.hidden = true; return; }
     buscarTimer = setTimeout(async () => {
@@ -1004,7 +1031,7 @@
         ul.hidden = !lista.length;
       } catch { ul.hidden = true; }
     }, 250);
-  });
+  }
 
   function datosReserva() {
     const tipo = estado.tipo;
@@ -1024,17 +1051,19 @@
     } else {
       body.personas = Number(campo('personas').value) || 0;
       body.precio = Math.round(Number(campo('precio').value) || 0);
+      filaR.leer();
+      const p = estado.persona;
       body.huesped = {
         id: estado.huespedId || undefined,
-        nombre: campo('nombre').value,
+        nombre: p.nombre,
         email: campo('email').value,
         telefono: campo('telefono').value,
-        dni: campo('dni').value,
+        dni: p.dni,
         patente: campo('patente').value,
         notas: campo('notasHuesped').value,
-        nacionalidad: (estado.huespedDoc || {}).nacionalidad || '',
-        tipoDoc: (estado.huespedDoc || {}).tipoDoc || '',
-        sexo: (estado.huespedDoc || {}).sexo || '',
+        nacionalidad: p.nacionalidad,
+        tipoDoc: p.tipoDoc,
+        sexo: p.sexo,
       };
     }
     return body;
@@ -1042,6 +1071,8 @@
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    // Si se acaba de escribir un documento, primero se termina de buscar
+    if (estado.tipo === 'reserva' && (estado.paso === 2 || estado.editando)) await filaR.listo();
     if (!pasoCompleto(estado.paso)) return;
     // Antes de seguir, avisa si esas fechas ya están ocupadas
     if (!estado.editando && estado.paso === 1 && !estado.forzar) {
@@ -1055,7 +1086,7 @@
     }
     if (estado.paso < totalPasos()) {
       irAPaso(estado.paso + 1);
-      if (estado.paso === 2 && !campo('nombre').value) setTimeout(() => campo('nombre').focus(), 50);
+      if (estado.paso === 2 && !estado.persona.nombre) setTimeout(() => filaR.foco(), 50);
       return;
     }
     await guardarReserva();
@@ -1580,7 +1611,7 @@
     if ((n.match(/\p{L}/gu) || []).length < 2) return 'es demasiado corto';
     return '';
   }
-  const claveDocumento = (p) => `${p.nacionalidad || 'AR'}:${esAR(p) ? soloNumeros(p.dni).replace(/^0+/, '') : String(p.dni).toUpperCase()}`;
+  const claveDocumento = (p) => `${p.nacionalidad || 'AR'}:${esAR(p) ? soloNumeros(p.dni).replace(/^0+/, '') : soloNumeros(p.dni).toUpperCase()}`;
   const conPuntos = (d) => soloNumeros(d).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   function documentoTexto(p) {
     if (!p.dni) return '';
@@ -1628,54 +1659,6 @@
       }));
   }
 
-  // En los formularios de la reserva y de la ficha: al poner un DNI, el nombre del padrón
-  $$('[data-dni-padron]').forEach((input) => input.addEventListener('change', async () => {
-    const cual = input.dataset.dniPadron;
-    const f = input.form;
-    const doc = cual === 'r' ? (estado.huespedDoc || {}) : (huespedActual || {});
-    const ayuda = $(`[data-dni-ayuda="${cual}"]`);
-    ayuda.hidden = true;
-    if (!esAR(doc) || !dniValido(input.value)) return;
-    ayuda.textContent = 'Buscando…';
-    ayuda.hidden = false;
-    const textos = [];
-    // ¿Ya vino antes? Entonces es su misma ficha: se completan los datos que falten
-    if (cual === 'r') {
-      try {
-        const ex = await api('GET', `/expediente?clave=${encodeURIComponent(claveDe({ dni: input.value, nacionalidad: 'AR' }))}`);
-        const p = ex.persona;
-        for (const k of ['email', 'telefono']) if (!f.elements[k].value && p[k]) f.elements[k].value = p[k];
-        if (!f.elements.nombre.value) f.elements.nombre.value = p.nombre;
-        textos.push(`★ Ya la conocemos: ${p.nombre}${p.veces ? `, vino ${vecesTexto(p.veces)}` : ''}. Esta reserva se suma a su ficha.`);
-      } catch { /* no vino nunca */ }
-    }
-    const r = await nombreDeAFIP(input.value);
-    const q = r && r.opciones ? quienEs(r.opciones, doc.sexo) : null;
-    if (q && q.nombre) {
-      f.elements.nombre.value = q.nombre;
-      if (!doc.sexo && q.sexo) doc.sexo = q.sexo; // AFIP dice el sexo
-      textos.push(`✓ Según AFIP es ${q.nombre}. Ya lo pusimos en el nombre.`);
-    } else if (q && q.otroSexo) {
-      textos.push(`En AFIP ese DNI es de sexo ${sexoTexto(q.otroSexo)}. Revisalo, o dejá el nombre como está.`);
-    } else if (q && q.elegir) {
-      // Se elige y el nombre se pone solo
-      const pintar = (elegido) => {
-        ayuda.replaceChildren(...textos.map((t) => `${t} `), 'Con ese DNI hay dos personas en AFIP. ¿De qué sexo es?',
-          elegirSexo(r.opciones, elegido && elegido.sexo, (o) => { f.elements.nombre.value = o.nombre; doc.sexo = o.sexo; pintar(o); }),
-          elegido ? `✓ Según AFIP es ${elegido.nombre}. Ya lo pusimos en el nombre.` : '');
-      };
-      const ya = r.opciones.find((o) => o.sexo === doc.sexo) || r.opciones.find((o) => o.nombre === f.elements.nombre.value);
-      if (ya) f.elements.nombre.value = ya.nombre;
-      pintar(ya);
-      ayuda.hidden = false;
-      return;
-    } else if (r && r.noEsta) {
-      textos.push('Ese DNI no está en AFIP. Revisalo, o dejá el nombre como está.');
-    }
-    ayuda.textContent = textos.join(' ');
-    ayuda.hidden = !textos.length;
-  }));
-
   const dlgPe = $('[data-dialogo-personas]');
   const formPe = $('[data-form-personas]');
   let pe = []; // personas en la ventana
@@ -1699,34 +1682,48 @@
     return ops;
   }
 
+  let filasPe = [];
   function pintarPe() {
-    $('[data-pe-lista]').replaceChildren(...pe.map(filaPe));
+    filasPe = pe.map((p, n) => campoPersona(p, {
+      id: `pe-${n}`,
+      titulo: n === 0 ? 'Quien reservó' : `Persona ${n + 1}`,
+      quitar: n > 0 ? () => { leerPe(); pe.splice(n, 1); pintarPe(); } : null,
+    }));
+    $('[data-pe-lista]').replaceChildren(...filasPe.map((f) => f.caja));
     $('[data-pe-agregar]').hidden = pe.length >= 6;
   }
 
-  function filaPe(p, n) {
-    const id = (c) => `pe-${n}-${c}`;
+  // Una persona, igual que en el link del huésped: nacionalidad, documento
+  // (DNI si es argentino; si no, pasaporte o documento de su país), sexo y
+  // nombre. Con un DNI se busca el nombre en AFIP; si no está, se escribe.
+  // p se mantiene al día con lo que se escribe. Opciones:
+  //   id: prefijo único para los campos
+  //   titulo, quitar: encabezado y botón para sacarla de la lista
+  //   docOpcional: se puede dejar sin documento (entonces el nombre se escribe)
+  //   alCambiarDoc(p): después de buscar un documento nuevo
+  //   conNombre: elementos que van debajo del campo del nombre
+  function campoPersona(p, { id: pre, titulo = '', quitar = null, docOpcional = false, alCambiarDoc = null, conNombre = [] } = {}) {
+    const id = (c) => `${pre}-${c}`;
+    const oblig = docOpcional ? '' : 'obligatorio';
+    p.nacionalidad = p.nacionalidad || 'AR';
     const nac = el('select', { id: id('nac') }, opcionesPais());
-    nac.value = p.nacionalidad || 'AR';
-    const dni = el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30123456', value: esAR(p) ? p.dni : '' });
+    nac.value = p.nacionalidad;
+    const dni = el('input', { id: id('dni'), type: 'text', inputmode: 'numeric', maxlength: 12, autocomplete: 'off', placeholder: '30123456', value: esAR(p) ? p.dni || '' : '' });
     const tipo = el('select', { id: id('tipo') }, el('option', { value: 'pasaporte', text: 'Pasaporte' }), el('option', { value: 'cedula', text: 'Documento de su país' }));
     tipo.value = p.tipoDoc === 'cedula' ? 'cedula' : 'pasaporte';
-    const doc = el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', value: esAR(p) ? '' : p.dni, style: 'text-transform:uppercase' });
-    const nombre = el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: p.nombre });
-    const nombreEtq = el('label', { class: 'obligatorio', for: id('nombre'), text: 'Nombre y apellido' });
-    const nombreCampo = el('div', { class: 'campo' }, nombreEtq, nombre);
+    const doc = el('input', { id: id('doc'), type: 'text', maxlength: 20, autocomplete: 'off', value: esAR(p) ? '' : p.dni || '', style: 'text-transform:uppercase' });
+    const nombre = el('input', { id: id('nombre'), type: 'text', maxlength: 80, autocomplete: 'off', value: p.nombre || '' });
+    const nombreCampo = el('div', { class: 'campo', style: 'position:relative' }, el('label', { class: 'obligatorio', for: id('nombre'), text: 'Nombre y apellido' }), nombre, ...conNombre);
     const afip = el('p', { class: 'persona__afip' });
-    const quitar = n > 0 ? el('button', { type: 'button', class: 'btn-texto persona__quitar', text: 'Quitar', onclick: () => { leerPe(); pe.splice(n, 1); pintarPe(); } }) : null;
-    const filaAR = el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('dni'), text: 'DNI' }), dni);
-    const filaTipo = el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('tipo'), text: 'Documento' }), tipo);
-    const filaDoc = el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('doc'), text: 'Número' }), doc);
+    const filaAR = el('div', { class: 'campo' }, el('label', { class: oblig, for: id('dni'), text: 'DNI' }), dni);
+    const filaTipo = el('div', { class: 'campo' }, el('label', { class: oblig, for: id('tipo'), text: 'Documento' }), tipo);
+    const filaDoc = el('div', { class: 'campo' }, el('label', { class: oblig, for: id('doc'), text: 'Número' }), doc);
     // Sexo. Si el DNI es de dos personas (documentos viejos), dice cuál
     const sexo = el('div', { class: 'segmento segmento--chico segmento--sexo', role: 'group', 'aria-labelledby': id('sexo') },
       ...[['F', 'Femenino'], ['M', 'Masculino']].map(([valor, texto]) => el('button', {
-        type: 'button', text: texto, 'aria-pressed': String(p.sexo === valor),
-        onclick: (e) => {
+        type: 'button', text: texto,
+        onclick: () => {
           p.sexo = valor;
-          e.target.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.target)));
           if (p.opciones) aplicarAFIP();
           ver();
         },
@@ -1748,20 +1745,20 @@
       nombre.value = p.nombre;
     };
     const caja = el('div', { class: 'persona' },
-      el('div', { class: 'persona__head' }, el('b', { text: n === 0 ? 'Quien reservó' : `Persona ${n + 1}` }), quitar),
+      titulo || quitar ? el('div', { class: 'persona__head' }, el('b', { text: titulo }), quitar ? el('button', { type: 'button', class: 'btn-texto persona__quitar', text: 'Quitar', onclick: quitar }) : null) : null,
       el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo),
       filaDoc,
-      el('div', { class: 'campo' }, el('span', { class: 'etiqueta obligatorio', id: id('sexo'), text: 'Sexo' }), sexo),
+      el('div', { class: 'campo' }, el('span', { class: `etiqueta ${oblig}`, id: id('sexo'), text: 'Sexo' }), sexo),
       afip, nombreCampo);
 
     // Qué se ve: argentino con nombre de AFIP, argentino sin encontrar, o de otro país
     const ver = () => {
-      const ar = nac.value === 'AR';
+      const ar = esAR(p);
       filaAR.hidden = !ar;
       filaTipo.hidden = ar;
       filaDoc.hidden = ar;
       sexo.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(p.sexo === (i === 0 ? 'F' : 'M'))));
-      if (!ar) { afip.hidden = true; nombreCampo.hidden = false; nombreEtq.textContent = 'Nombre y apellido'; return; }
+      if (!ar) { afip.hidden = true; nombreCampo.hidden = false; return; }
       if (p.elegir) {
         // El número es de dos personas de distinto sexo: el sexo dice cuál
         afip.textContent = 'Con ese DNI hay dos personas en AFIP: elegí el sexo.';
@@ -1782,50 +1779,86 @@
       } else {
         afip.hidden = !p.noEsta;
         afip.textContent = p.noEsta ? 'Ese DNI no está en AFIP. Revisalo, o escribí el nombre:' : '';
-        nombreCampo.hidden = !p.noEsta && !p.sinAFIP && !(p.nombre && !p.verificado && p.dni);
-        nombreEtq.textContent = 'Nombre y apellido';
+        // Sin DNI todavía: el nombre se escribe (si se puede dejar sin documento)
+        // o se completa con AFIP al poner el DNI
+        nombreCampo.hidden = !p.noEsta && !p.sinAFIP && !(p.nombre && !p.verificado && p.dni) && !(docOpcional && !dniValido(p.dni));
       }
     };
-    nac.addEventListener('change', () => { p.nacionalidad = nac.value; p.verificado = false; ver(); });
-    dni.addEventListener('change', async () => {
-      p.dni = soloNumeros(dni.value).replace(/^0+/, '');
+
+    // Busca el DNI en AFIP (una vez por número)
+    let buscado = esAR(p) && p.verificado ? p.dni : null;
+    let busqueda = null;
+    const buscar = () => {
+      buscado = p.dni;
       p.verificado = false;
       p.noEsta = false;
       p.sinAFIP = false;
       p.opciones = null;
       p.elegir = false;
       p.otroSexo = '';
-      if (!dniValido(p.dni)) { ver(); return; }
+      if (!esAR(p) || !dniValido(p.dni)) { ver(); busqueda = alCambiarDoc ? alCambiarDoc(p) : null; return busqueda; }
       p.buscando = true;
       ver();
-      const r = await nombreDeAFIP(p.dni);
-      p.buscando = false;
-      if (r && r.opciones) {
-        p.opciones = r.opciones;
-        aplicarAFIP();
-      } else if (r) p.noEsta = true; else p.sinAFIP = true;
-      ver();
-    });
+      busqueda = (async () => {
+        const r = await nombreDeAFIP(p.dni);
+        p.buscando = false;
+        if (r && r.opciones) {
+          p.opciones = r.opciones;
+          aplicarAFIP();
+        } else if (r) p.noEsta = true; else p.sinAFIP = true;
+        ver();
+        if (alCambiarDoc) await alCambiarDoc(p);
+      })();
+      return busqueda;
+    };
+    // Lee lo escrito en p
+    const leer = () => {
+      p.nacionalidad = nac.value;
+      if (esAR(p)) {
+        p.dni = soloNumeros(dni.value).replace(/^0+/, '');
+        p.tipoDoc = p.dni ? 'dni' : '';
+      } else {
+        p.dni = doc.value.trim().toUpperCase();
+        p.tipoDoc = p.dni ? tipo.value : '';
+        p.verificado = false;
+      }
+      if (!(esAR(p) && p.verificado)) p.nombre = nombre.value.trim();
+    };
+    nac.addEventListener('change', () => { leer(); p.verificado = false; buscar(); });
+    dni.addEventListener('change', () => { leer(); buscar(); });
+    doc.addEventListener('change', () => { leer(); buscar(); });
+    tipo.addEventListener('change', leer);
     nombre.addEventListener('input', () => { p.nombre = nombre.value; });
     ver();
-    return caja;
+    return {
+      caja, nombre, leer, ver,
+      // Cuando se termina de buscar el documento que está escrito
+      listo: async () => {
+        leer();
+        if (p.dni !== buscado) await buscar(); else await busqueda;
+        leer();
+      },
+      // Para cambiar el nombre desde afuera
+      ponerNombre: (n) => { p.nombre = n; nombre.value = n; ver(); },
+      foco: () => (esAR(p) ? dni : doc).focus(),
+    };
+  }
+
+  // Revisa el documento y el nombre de una persona ya leída. Devuelve qué está
+  // mal (o ''). de: "del huésped", "de la persona 2"…
+  function problemaPersona(p, de, { docOpcional = false, sexoObligatorio = true } = {}) {
+    if (sexoObligatorio && !p.sexo) return `Elegí el sexo ${de}.`;
+    if (esAR(p) && p.dni && !dniValido(p.dni)) return `Revisá el DNI ${de}.`;
+    if (esAR(p) && !p.dni && !docOpcional) return `Falta el DNI ${de}.`;
+    if (!esAR(p) && p.dni && p.dni.length < 6) return `Revisá el número de documento ${de}.`;
+    if (!esAR(p) && !p.dni && !docOpcional) return `Falta el número de documento ${de}.`;
+    if (!p.nombre) return `Escribí el nombre y apellido ${de}.`;
+    if (!(esAR(p) && p.verificado) && problemaNombre(p.nombre)) return `Revisá el nombre ${de}: ${problemaNombre(p.nombre)}.`;
+    return '';
   }
 
   function leerPe() {
-    $$('[data-pe-lista] .persona').forEach((caja, n) => {
-      const p = pe[n];
-      const [nac, , ] = $$('select', caja);
-      p.nacionalidad = nac.value;
-      if (esAR(p)) {
-        p.dni = soloNumeros($(`#pe-${n}-dni`).value).replace(/^0+/, '');
-        p.tipoDoc = 'dni';
-      } else {
-        p.dni = $(`#pe-${n}-doc`).value.trim().toUpperCase();
-        p.tipoDoc = $(`#pe-${n}-tipo`).value;
-        p.verificado = false;
-      }
-      if (!(esAR(p) && p.verificado)) p.nombre = $(`#pe-${n}-nombre`).value.trim();
-    });
+    filasPe.forEach((f) => f.leer());
   }
 
   // La ventana tiene dos pasos: la lista de personas y, si ahora son más, el precio
@@ -1845,12 +1878,12 @@
     leerPe();
     pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '', sexo: '' });
     pintarPe();
-    $(`#pe-${pe.length - 1}-dni`).focus();
+    filasPe[pe.length - 1].foco();
   });
 
   formPe.addEventListener('submit', async (e) => {
     e.preventDefault();
-    leerPe();
+    await Promise.all(filasPe.map((f) => f.listo()));
     const err = $('[data-pe-error]');
     err.hidden = true;
     const quien = (n) => (n === 0 ? 'quien reservó' : `la persona ${n + 1}`);
@@ -1858,18 +1891,10 @@
     // Las filas vacías de acompañantes no se guardan
     const lista = pe.filter((p, n) => n === 0 || p.dni || p.nombre);
     for (const [n, p] of lista.entries()) {
-      if (!p.sexo) return mal(`Elegí el sexo de ${quien(n)}.`);
-      if (esAR(p) && !dniValido(p.dni)) return mal(p.dni ? `Revisá el DNI de ${quien(n)}.` : `Falta el DNI de ${quien(n)}.`);
-      if (!esAR(p) && p.dni.length < 6) return mal(`Revisá el número de documento de ${quien(n)}.`);
+      const problema = problemaPersona(p, `de ${quien(n)}`);
+      if (problema) return mal(problema);
       const igual = lista.slice(0, n).findIndex((o) => claveDocumento(o) === claveDocumento(p));
       if (igual >= 0) return mal(`${quien(n)[0].toUpperCase()}${quien(n).slice(1)} tiene el mismo documento que ${quien(igual)}: cada persona va una sola vez.`);
-      if (p.nombre && problemaNombre(p.nombre)) return mal(`Revisá el nombre de ${quien(n)}: ${problemaNombre(p.nombre)}.`);
-      if (!p.nombre && !(esAR(p) && p.verificado)) {
-        // Puede que todavía no se haya buscado: se busca ahora
-        const r = esAR(p) ? await nombreDeAFIP(p.dni) : null;
-        const q = r && r.opciones ? quienEs(r.opciones, p.sexo) : {};
-        if (q.nombre) { p.nombre = q.nombre; p.verificado = true; } else return mal(`Escribí el nombre y apellido de ${quien(n)}.`);
-      }
     }
     const limpia = (p) => ({ nombre: p.nombre, dni: p.dni, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc, sexo: p.sexo });
     const body = { titular: limpia(lista[0]), acompanantes: lista.slice(1).map(limpia) };
@@ -2445,10 +2470,10 @@
     // Un renglón por persona; al tocarlo se abre su ficha
     tb.replaceChildren(...personas.map((p) => el('tr', { onclick: () => abrirExpediente(p.clave) },
       el('th', { scope: 'row' }, el('button', { type: 'button', class: 'tabla__abrir', text: p.nombre, onclick: (e) => { e.stopPropagation(); abrirExpediente(p.clave); } })),
+      celda(p.dni ? documentoTexto(p) : ''),
       celda(p.telefono),
       celda(p.email),
-      celda(p.dni ? documentoTexto(p) : ''),
-      celda(p.veces ? vecesTexto(p.veces) : (p.proxima ? 'primera vez' : '')),
+      celda(vinoTexto(p)),
       el('td', {}, el('button', {
         type: 'button', class: 'btn-texto', text: 'Editar', 'aria-label': `Modificar los datos de ${p.nombre}`,
         onclick: (e) => { e.stopPropagation(); abrirHuesped(p); },
@@ -2458,13 +2483,15 @@
   }
 
   const vecesTexto = (n) => (n === 1 ? '1 vez' : `${n} veces`);
+  // Cuántas veces vino: lo mismo en la planilla y en su ficha
+  const vinoTexto = (p) => (p.veces ? vecesTexto(p.veces) : 'Todavía no');
   const mesAnio = (s) => { const d = aFecha(s); return `${MESES[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
   // La clave de una persona: su documento o, si no tiene, su ficha
   function claveDe(p) {
     if (p.dni) {
       const nac = p.nacionalidad || 'AR';
-      const doc = nac === 'AR' && dniValido(p.dni) ? soloNumeros(p.dni).replace(/^0+/, '') : String(p.dni).toUpperCase().trim();
+      const doc = nac === 'AR' && dniValido(p.dni) ? soloNumeros(p.dni).replace(/^0+/, '') : soloNumeros(p.dni).toUpperCase().trim();
       return `doc:${nac}:${doc}`;
     }
     return p.id ? `h:${p.id}` : '';
@@ -2530,7 +2557,7 @@
     filas.push(filaX('Mail', p.email ? el('a', { href: `mailto:${p.email}`, text: p.email }) : '—'));
     filas.push(filaX('Patente', p.patente || '—'));
     filas.push(filaX('Notas', p.notas || '—'));
-    filas.push(filaX('Vino', p.veces ? vecesTexto(p.veces) : 'Todavía no'));
+    filas.push(filaX('Vino', vinoTexto(p)));
     const estadias = ex.estadias.map((e) => {
       const tags = [];
       if (e.estado === 'cancelada') tags.push(el('span', { class: 'tag tag--cancelada', text: 'Cancelada' }));
@@ -2628,21 +2655,27 @@
   // Todos tienen los mismos datos, hayan reservado o venido de acompañante.
   // alGuardar recibe la clave nueva (cambia si se corrige el documento).
   function abrirHuesped(p, alGuardar) {
-    huespedActual = { ...p, alGuardar };
-    for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) formH.elements[k].value = p[k] || '';
-    $('[data-h-doc]').textContent = esAR(p) ? 'DNI' : 'Documento';
+    huespedActual = { clave: p.clave, alGuardar, persona: { nombre: p.nombre || '', dni: p.dni || '', nacionalidad: p.nacionalidad || 'AR', tipoDoc: p.tipoDoc || '', sexo: p.sexo || '', verificado: !!p.verificado } };
+    huespedActual.fila = campoPersona(huespedActual.persona, { id: 'h', docOpcional: true });
+    $('[data-h-persona]').replaceChildren(huespedActual.fila.caja);
+    for (const k of ['email', 'telefono', 'patente', 'notas']) formH.elements[k].value = p[k] || '';
     $('[data-error-huesped]').hidden = true;
-    $('[data-dni-ayuda="h"]').hidden = true;
     dlgH.showModal();
   }
 
   formH.addEventListener('submit', async (e) => {
     e.preventDefault();
     const p = huespedActual;
-    const body = { clave: p.clave, nacionalidad: p.nacionalidad || '', tipoDoc: p.tipoDoc || '', sexo: p.sexo || '' };
-    for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) body[k] = formH.elements[k].value;
+    const x = $('[data-error-huesped]');
+    x.hidden = true;
     const listo = ocupado(e.submitter || formH.querySelector('[type=submit]'), 'Guardando…');
     try {
+      await p.fila.listo();
+      const d = p.persona;
+      const problema = problemaPersona(d, 'de esta persona', { docOpcional: true, sexoObligatorio: false });
+      if (problema) throw new Error(problema);
+      const body = { clave: p.clave, nacionalidad: d.nacionalidad, tipoDoc: d.tipoDoc, sexo: d.sexo, nombre: d.nombre, dni: d.dni };
+      for (const k of ['email', 'telefono', 'patente', 'notas']) body[k] = formH.elements[k].value;
       const out = await api('PUT', '/personas', body);
       dlgH.close();
       toast('Datos guardados.');
@@ -2650,7 +2683,6 @@
       if (!$('[data-vista="huespedes"]').hidden) verHuespedes().catch(() => {});
       if (p.alGuardar) p.alGuardar(out.clave);
     } catch (err) {
-      const x = $('[data-error-huesped]');
       x.textContent = err.message;
       x.hidden = false;
     }

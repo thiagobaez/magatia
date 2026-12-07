@@ -27,6 +27,9 @@ func claveDoc(nacionalidad, dni string) string {
 			dni = d
 		}
 	}
+	// Sin puntos, espacios ni guiones, igual que docSQL: "15.888.999-K" es
+	// el mismo documento que "15888999K"
+	dni = strings.NewReplacer(".", "", " ", "", "-", "").Replace(dni)
 	return "doc:" + nacionalidad + ":" + strings.ToUpper(dni)
 }
 
