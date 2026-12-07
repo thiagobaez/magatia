@@ -114,11 +114,14 @@
 
     <!-- Más: lo que se usa poco -->
     <section class="vista" data-vista="mas" hidden>
-      <nav class="mas" aria-label="Más secciones">
-        <a class="mas__item card" href="#huespedes"><b>Huéspedes</b><span>Buscar a alguien y ver cuándo vino y con quién</span></a>
-        <a class="mas__item card" href="#numeros"><b>Números</b><span>Ocupación, lo cobrado y lo que falta cobrar</span></a>
-        <a class="mas__item card" href="#ajustes"><b>Ajustes</b><span>Horarios, datos para la seña, normas y mails</span></a>
-      </nav>
+      <div class="card">
+        <div class="card__head"><h2>Más</h2></div>
+        <nav class="renglones" aria-label="Más secciones">
+          <a class="renglon" href="#huespedes"><span class="renglon__txt">Huéspedes<small>Buscar a alguien y ver cuándo vino y con quién</small></span></a>
+          <a class="renglon" href="#numeros"><span class="renglon__txt">Números<small>Ocupación, lo cobrado y lo que falta cobrar</small></span></a>
+          <a class="renglon" href="#ajustes"><span class="renglon__txt">Ajustes<small>Horarios, datos para la seña, normas y mails</small></span></a>
+        </nav>
+      </div>
     </section>
 
     <!-- Huéspedes -->
@@ -151,29 +154,35 @@
             <button class="btn btn--line btn--icon" type="button" data-anio-mover="1" aria-label="Año siguiente">›</button>
           </div>
         </div>
-        <div class="kpis" data-kpis></div>
-        <p class="por-metodo" data-por-metodo hidden></p>
-        <div class="tabla-wrap" style="margin-top:16px">
-          <table class="tabla">
-            <thead>
-              <tr><th>Mes</th><th>Ocupación</th><th>Directas</th><th>Airbnb</th><th>Bloqueadas</th><th>Ingresos directos</th><th>Cobrado</th></tr>
-            </thead>
-            <tbody data-tabla-meses></tbody>
-            <tfoot data-tabla-total></tfoot>
-          </table>
+        <dl class="datos datos--numeros" data-kpis></dl>
+        <div class="renglones renglones--abajo">
+          <details class="renglon" name="numeros">
+            <summary><span class="renglon__txt">Mes por mes</span></summary>
+            <div class="renglon__cuerpo">
+              <div class="tabla-wrap">
+                <table class="tabla">
+                  <thead>
+                    <tr><th>Mes</th><th>Ocupación</th><th>Directas</th><th>Airbnb</th><th>Bloqueadas</th><th>Ingresos directos</th><th>Cobrado</th></tr>
+                  </thead>
+                  <tbody data-tabla-meses></tbody>
+                  <tfoot data-tabla-total></tfoot>
+                </table>
+              </div>
+              <p class="ayuda" data-nota-numeros></p>
+            </div>
+          </details>
+          <details class="renglon" name="numeros">
+            <summary><span class="renglon__txt">Descargar en Excel</span></summary>
+            <div class="renglon__cuerpo">
+              <p class="muted small">Todas las reservas (directas y de Airbnb) en un archivo que abre Excel o Google Sheets.</p>
+              <a class="btn btn--dark btn--sm" href="exportar.csv" download>Descargar Excel</a>
+            </div>
+          </details>
+          <details class="renglon" name="numeros">
+            <summary><span class="renglon__txt">Historial de cambios</span></summary>
+            <div class="renglon__cuerpo"><ul class="historial" data-historial></ul></div>
+          </details>
         </div>
-        <p class="ayuda" data-nota-numeros></p>
-      </div>
-      <div class="card">
-        <div class="card__head">
-          <h2>Exportar</h2>
-        </div>
-        <p class="muted small">Todas las reservas (directas y de Airbnb) en un archivo que abre Excel o Google Sheets.</p>
-        <a class="btn btn--dark" href="exportar.csv" download>Descargar Excel</a>
-      </div>
-      <div class="card">
-        <div class="card__head"><h2>Historial de cambios</h2></div>
-        <ul class="historial" data-historial></ul>
       </div>
     </section>
 
@@ -253,7 +262,9 @@
         </div>
       </form>
 
-      <details class="card ajuste ajuste--card" data-card-airbnb>
+      <div class="card">
+      <div class="card__head"><h2>Conexiones</h2></div>
+      <details class="ajuste" data-card-airbnb>
         <summary>Conexión con Airbnb</summary>
         <p class="muted small" data-airbnb-detalle></p>
         <div data-link-export hidden>
@@ -271,16 +282,17 @@
         </div>
       </details>
 
-      <details class="card ajuste ajuste--card" data-card-arca>
+      <details class="ajuste" data-card-arca>
         <summary>Nombres desde el DNI (AFIP)</summary>
         <p class="muted small" data-arca-estado>Cargando…</p>
       </details>
 
-      <details class="card ajuste ajuste--card">
+      <details class="ajuste">
         <summary>Usar como app en el celular</summary>
         <p class="muted small">En el celular, abrí este panel y elegí "Agregar a la pantalla de inicio" (en iPhone, desde el botón Compartir de Safari). Queda con el ícono de Magatia.</p>
         <button class="btn btn--line btn--sm" type="button" data-instalar hidden>Instalar en este dispositivo</button>
       </details>
+      </div>
     </section>
   </main>
 
@@ -429,18 +441,34 @@
       </section>
     </div>
 
-    <div class="ficha__cuerpo">
-      <div class="solapas" role="tablist" aria-label="Partes de la reserva" data-f-solapas>
-        <button type="button" role="tab" id="sol-huesped" aria-controls="pan-huesped" data-solapa="huesped">Huésped</button>
-        <button type="button" role="tab" id="sol-pagos" aria-controls="pan-pagos" data-solapa="pagos">Pagos</button>
-        <button type="button" role="tab" id="sol-mensajes" aria-controls="pan-mensajes" data-solapa="mensajes">Mensajes</button>
-      </div>
-      <div class="panel-solapa" role="tabpanel" id="pan-huesped" aria-labelledby="sol-huesped" data-panel="huesped"></div>
-      <div class="panel-solapa" role="tabpanel" id="pan-pagos" aria-labelledby="sol-pagos" data-panel="pagos" hidden></div>
-      <div class="panel-solapa" role="tabpanel" id="pan-mensajes" aria-labelledby="sol-mensajes" data-panel="mensajes" hidden></div>
-      <details class="seccion historial-plegado">
-        <summary>Historial de cambios</summary>
-        <ul class="historial" data-f-historial></ul>
+    <div class="ficha__cuerpo renglones" data-f-secciones>
+      <details class="renglon" name="ficha" data-seccion="huesped">
+        <summary><span class="renglon__txt">Huésped</span><span class="renglon__valor" data-valor="huesped"></span></summary>
+        <div class="renglon__cuerpo" data-panel="huesped"></div>
+      </details>
+      <details class="renglon" name="ficha" data-seccion="vienen">
+        <summary><span class="renglon__txt">Quiénes vienen</span><span class="renglon__valor" data-valor="vienen"></span></summary>
+        <div class="renglon__cuerpo" data-panel="vienen"></div>
+      </details>
+      <details class="renglon" name="ficha" data-seccion="pagos">
+        <summary><span class="renglon__txt">Pagos</span><span class="renglon__valor" data-valor="pagos"></span></summary>
+        <div class="renglon__cuerpo" data-panel="pagos"></div>
+      </details>
+      <details class="renglon" name="ficha" data-seccion="link">
+        <summary><span class="renglon__txt">Link para el huésped</span><span class="renglon__valor" data-valor="link"></span></summary>
+        <div class="renglon__cuerpo" data-panel="link"></div>
+      </details>
+      <details class="renglon" name="ficha" data-seccion="mensajes">
+        <summary><span class="renglon__txt">Mensajes por WhatsApp</span><span class="renglon__valor" data-valor="mensajes"></span></summary>
+        <div class="renglon__cuerpo" data-panel="mensajes"></div>
+      </details>
+      <details class="renglon" name="ficha" data-seccion="notas">
+        <summary><span class="renglon__txt">Notas</span><span class="renglon__valor" data-valor="notas"></span></summary>
+        <div class="renglon__cuerpo" data-panel="notas"></div>
+      </details>
+      <details class="renglon" name="ficha" data-seccion="historial">
+        <summary><span class="renglon__txt">Historial de cambios</span><span class="renglon__valor" data-valor="historial"></span></summary>
+        <div class="renglon__cuerpo"><ul class="historial" data-f-historial></ul></div>
       </details>
     </div>
 

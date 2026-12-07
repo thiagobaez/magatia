@@ -452,26 +452,6 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 }
 .filtros button[aria-pressed="true"] { background: var(--carbon); color: #fff; border-color: var(--carbon); }
 
-/* Consultas */
-.consulta { padding: 14px 0; border-top: 1px solid var(--linea); }
-.consulta:first-child { border-top: 0; padding-top: 0; }
-.consulta.is-destacada { background: var(--dorado-suave); margin: 0 -10px; padding: 14px 10px; border-radius: 6px; }
-.consulta__head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-.consulta__head h3 { font-size: 1.1rem; }
-.datos.consulta__datos { margin: 10px 0 8px; }
-.datos.consulta__datos > div { grid-template-columns: 90px minmax(0, 1fr); padding: 7px 0; }
-.datos.consulta__datos > div:first-child { border-top: 1px solid var(--linea); padding-top: 7px; }
-.consulta__msg { display: block; font-weight: 400; white-space: pre-wrap; }
-.consulta__libre { margin: 4px 0; font-size: .9rem; font-weight: 600; color: var(--verde); }
-
-/* Números */
-.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 760px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.kpi { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 14px; container-type: inline-size; min-width: 0; }
-.kpi__valor { font-size: 1.55rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-/* Los montos largos se achican con la tarjeta para que "$ 1.170.000" entre en el celular */
-.kpi__valor--largo { font-size: clamp(1.05rem, 14cqi, 1.55rem); }
-.kpi__etq { font-size: .82rem; color: var(--tinta-suave); }
 .tabla-wrap { overflow-x: auto; margin: 0 -4px; }
 table.tabla { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; min-width: 560px; }
 .tabla th, .tabla td { padding: 8px 6px; border-bottom: 1px solid var(--linea); text-align: right; white-space: nowrap; }
@@ -658,11 +638,6 @@ dialog.hoja--ficha { width: min(720px, 100%); max-height: min(94dvh, 980px); }
 .ahora--alerta { --tono: #ff8a80; }
 .ahora--gris { --tono: #a3a39e; }
 
-/* Pestañas de la ficha */
-.solapas { position: sticky; top: 0; z-index: 3; display: flex; margin: -16px -16px 0; padding: 0 8px; background: var(--papel); border-bottom: 1px solid var(--linea); overflow-x: auto; scrollbar-width: none; }
-.solapas button { flex: 1 0 auto; padding: 12px 10px 10px; border: 0; border-bottom: 3px solid transparent; background: none; font: 600 .95rem var(--fuente); color: var(--tinta-suave); cursor: pointer; }
-.solapas button[aria-selected="true"] { color: var(--tinta); border-bottom-color: var(--dorado); }
-.panel-solapa { padding: 16px 0 8px; min-height: 220px; }
 .sub { margin: 20px 0 8px; font-size: .95rem; }
 
 .datos { display: grid; margin: 0; }
@@ -680,21 +655,10 @@ dialog.hoja--ficha { width: min(720px, 100%); max-height: min(94dvh, 980px); }
 .personas { margin: 0; padding-left: 1.3rem; }
 .personas li { padding: 3px 0; }
 .cita { margin: 0; padding: 8px 12px; background: #fff; border-left: 3px solid var(--dorado); white-space: pre-wrap; font-size: .93rem; }
-.bloque { margin-top: 20px; padding: 14px; background: #fff; border: 1px solid var(--linea); border-radius: 8px; }
-.bloque h3 { margin-bottom: 8px; }
-.bloque .acciones { margin-top: 10px; }
 .acciones--pie { margin-top: 18px; }
 .acciones--fila { flex-wrap: nowrap; }
 
 /* Pagos */
-.cuenta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.cuenta div { padding: 10px; background: #fff; border: 1px solid var(--linea); border-radius: 8px; }
-.cuenta span { display: block; font-size: .8rem; color: var(--tinta-suave); }
-.cuenta b { display: block; font-weight: 700; font-size: clamp(1rem, 4.2vw, 1.3rem); letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cuenta .is-falta b { color: var(--rojo); }
-.cuenta .is-ok b { color: #1d5235; }
-.progreso { height: 8px; margin: 10px 0; border-radius: 999px; background: var(--linea); overflow: hidden; }
-.progreso i { display: block; height: 100%; background: #2e7d4f; }
 .comprobante-suelto { margin-top: 12px; }
 .comprobante-suelto p { margin-bottom: 8px; }
 .pagos-lista { margin: 0; padding: 0; list-style: none; }
@@ -711,11 +675,6 @@ dialog.hoja--ficha { width: min(720px, 100%); max-height: min(94dvh, 980px); }
 .btn--ancho { width: 100%; margin-top: 16px; }
 
 /* Mensajes de WhatsApp */
-.mensajes { margin: 10px 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
-.mensajes a { display: grid; gap: 2px; padding: 12px 14px; background: #fff; border: 1px solid var(--linea); border-left: 4px solid #1f8f4e; border-radius: 8px; color: var(--tinta); text-decoration: none; }
-.mensajes a:hover { border-color: #1f8f4e; }
-.mensajes b::after { content: "  Abrir en WhatsApp"; font-size: .8rem; font-weight: 600; color: #1f8f4e; }
-.mensaje__texto { font-size: .86rem; color: var(--tinta-suave); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Ventanas chicas: pago y link */
 dialog.hoja--chica { width: min(540px, 100%); }
@@ -773,14 +732,7 @@ input.monto { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabula
 .envio__preg { flex-basis: 100%; margin: 0; font-weight: 600; font-size: .92rem; }
 
 /* Más */
-.mas { display: grid; gap: 12px; }
-.mas__item { display: grid; gap: 4px; text-decoration: none; color: var(--tinta); }
-.mas__item b { font-size: 1.15rem; }
-.mas__item span { color: var(--tinta-suave); font-size: .95rem; }
-.mas__item:hover { border-color: var(--dorado); }
 
-/* Historial plegado al pie de la reserva */
-.historial-plegado { margin-top: 22px; }
 
 /* Ajustes: cada parte se abre al tocarla */
 .ajuste { border-top: 1px solid var(--linea); }
@@ -793,9 +745,6 @@ input.monto { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabula
 .ajuste > summary::after { content: "›"; font-size: 1.5rem; line-height: 1; color: var(--tinta-suave); transition: transform .2s ease; }
 .ajuste[open] > summary::after { transform: rotate(90deg); }
 .ajuste[open] { padding-bottom: 14px; }
-.ajuste--card { border-top: 0; padding-top: 4px; padding-bottom: 4px; }
-.ajuste--card[open] { padding-bottom: 18px; }
-.ajuste--card > summary { font-size: 1.15rem; }
 /* Donde está el botón "+ Nueva reserva": lugar para que no tape lo último de
    la lista, y en el celular el pie se corre a la izquierda para no quedar abajo
    del botón. El pie sigue pegado abajo de todo. */
@@ -849,3 +798,41 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
   background: none; color: #7a5d12; font: 600 .9rem var(--fuente); cursor: pointer;
 }
 .clave__ver:focus-visible { outline: 2px solid var(--dorado); outline-offset: 1px; }
+
+/* Renglones: el mismo formato en todo el panel. Cada renglón dice qué es y,
+   a la derecha, un resumen; al tocarlo se abre (o lleva a otra parte) */
+.renglones { display: grid; }
+.renglon { border-top: 1px solid var(--linea); }
+.renglones > .renglon:first-child { border-top: 0; }
+.renglones--abajo { margin-top: 8px; border-top: 1px solid var(--linea); }
+.renglones--abajo > .renglon:first-child { border-top: 0; }
+.renglon > summary, a.renglon {
+  display: flex; align-items: center; gap: 12px;
+  padding: 15px 2px; list-style: none; cursor: pointer;
+  color: inherit; text-decoration: none;
+}
+.renglon > summary::-webkit-details-marker { display: none; }
+.renglon > summary::after, a.renglon::after { content: "›"; flex: none; font-size: 1.5rem; line-height: 1; color: var(--tinta-suave); transition: transform .2s ease; }
+.renglon[open] > summary::after { transform: rotate(90deg); }
+.renglon > summary:hover .renglon__txt, a.renglon:hover .renglon__txt { text-decoration: underline; text-decoration-color: var(--dorado); text-underline-offset: 3px; }
+.renglon__txt { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 650; font-size: 1.04rem; }
+.renglon__txt small { font-weight: 400; font-size: .88rem; color: var(--tinta-suave); }
+.renglon__corto { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.renglon__valor { flex: none; max-width: 50%; text-align: right; font-size: .9rem; color: var(--tinta-suave); }
+.renglon__valor:empty { display: none; }
+.renglon__valor--falta { color: var(--rojo); font-weight: 600; }
+.renglon__valor--ok { color: var(--verde); font-weight: 600; }
+.renglon__cuerpo { padding: 0 2px 18px; }
+.renglones--dentro { margin-top: 6px; }
+.renglones--dentro a.renglon { padding: 12px 2px; }
+.renglones--dentro .renglon__txt { font-size: .98rem; }
+.ficha__cuerpo.renglones { padding-top: 4px; }
+.ajuste > summary { font-weight: 650; font-size: 1.04rem; }
+.dato--falta { color: var(--rojo); }
+.dato--ok { color: var(--verde); }
+.datos dd small { display: block; font-weight: 400; font-size: .86rem; color: var(--tinta-suave); }
+.datos--numeros > div { grid-template-columns: 140px minmax(0, 1fr); }
+.consulta__datos { margin: 0 0 8px; }
+.consulta__msg { display: block; font-weight: 400; white-space: pre-wrap; }
+.consulta__libre { margin: 4px 0; font-size: .9rem; font-weight: 600; color: var(--verde); }
+.item__flecha { font-size: 1.5rem; line-height: 1; color: var(--tinta-suave); }

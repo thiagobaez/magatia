@@ -594,7 +594,7 @@
       el('div', {},
         el('div', { class: 'item__titulo' }, a.reserva ? (a.nombre || a.detalle) : a.detalle, ' ', el('span', { class: `tag tag--${a.reserva ? 'airbnb' : 'bloqueo'}`, text: 'Airbnb' })),
         el('div', { class: 'item__sub', text: sub.join(', ') })),
-      el('div', { class: 'item__lado' })));
+      el('span', { class: 'item__flecha', 'aria-hidden': 'true', text: '›' })));
     }
     const tags = [];
     if (r.tipo === 'bloqueo') tags.push(el('span', { class: 'tag tag--bloqueo', text: 'Bloqueo' }));
@@ -608,7 +608,7 @@
         el('div', { class: 'item__titulo' }, nombreDe(r), ' ', tags),
         el('div', { class: 'item__sub', text: sub.join(', ') }),
         falta ? el('div', { class: `item__falta item__falta--${falta.tono}`, text: falta.texto }) : null),
-      el('div', { class: 'item__lado' })));
+      el('span', { class: 'item__flecha', 'aria-hidden': 'true', text: '›' })));
   }
 
   // Lo que falta de una reserva, para verlo en la lista sin abrirla (lo
@@ -697,6 +697,8 @@
       cont.append(el('p', { class: 'vacio', text: textos[estado.filtroConsultas] }));
       return;
     }
+    const caja = el('div', { class: 'renglones' });
+    cont.append(caja);
     for (const c of lista) {
       const fila = (k, ...v) => el('div', {}, el('dt', { text: k }), el('dd', {}, ...v));
       const nada = () => el('span', { class: 'dato__falta', text: 'No lo dijo' });
@@ -709,6 +711,7 @@
         fila('Mail', c.email ? el('a', { href: `mailto:${c.email}?subject=${encodeURIComponent('Tu consulta en Magatia')}`, text: c.email }) : nada()),
       ];
       if (c.mensaje) datos.push(fila('Mensaje', el('span', { class: 'consulta__msg', text: c.mensaje })));
+      datos.push(fila('Llegó', cuando(c.creada)));
 
       const disp = disponibilidadConsulta(c);
       let dispEl = null;
@@ -733,12 +736,18 @@
         acciones.append(el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Volver a sin responder', onclick: () => archivarConsulta(c, true) }));
       }
 
-      const art = el('article', { class: `consulta${c.id === estado.destacarConsulta ? ' is-destacada' : ''}`, id: `consulta-${c.id}` },
-        el('div', { class: 'consulta__head' }, el('h3', { text: c.nombre }), el('span', { class: 'small muted', text: `Llegó el ${cuando(c.creada)}` })),
-        el('dl', { class: 'datos consulta__datos' }, datos),
-        dispEl,
-        acciones);
-      cont.append(art);
+      const sub = [];
+      if (c.llegada) sub.push(`${fechaCorta(c.llegada)}${c.salida ? ` → ${fechaCorta(c.salida)}` : ''}`);
+      if (c.personas) sub.push(plural(c.personas, 'persona', 'personas'));
+      const art = el('details', { class: 'renglon consulta', name: 'consultas', id: `consulta-${c.id}`, open: c.id === estado.destacarConsulta },
+        el('summary', {},
+          el('span', { class: 'renglon__txt' }, c.nombre, el('small', { text: sub.join(', ') || 'Sin fechas' })),
+          el('span', { class: 'renglon__valor', text: haceCuanto(c.creada) })),
+        el('div', { class: 'renglon__cuerpo' },
+          el('dl', { class: 'datos consulta__datos' }, datos),
+          dispEl,
+          acciones));
+      caja.append(art);
     }
     if (estado.destacarConsulta) {
       const d = document.getElementById(`consulta-${estado.destacarConsulta}`);
@@ -1141,6 +1150,17 @@
   // pestañas (huésped, pagos, mensajes, historial).
 
   // "2 dic a las 13:17" (y el año si no es este)
+  // "hoy 06:02", "ayer" o "5 dic": cuándo llegó algo, en pocas letras
+  function haceCuanto(rfc) {
+    const d = new Date(rfc);
+    if (isNaN(d)) return '';
+    const dia = (x) => x.toLocaleDateString('en-CA');
+    const ayer = new Date(Date.now() - 864e5);
+    if (dia(d) === dia(new Date())) return `hoy ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+    if (dia(d) === dia(ayer)) return 'ayer';
+    return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
+  }
+
   function cuando(rfc) {
     const d = new Date(rfc);
     if (isNaN(d)) return '';
@@ -1151,7 +1171,7 @@
 
   const dlgF = $('[data-dialogo-ficha]');
   let ficha = null;      // { r: reserva, d: lo que devuelve GET /reservas/{id} }
-  let solapa = 'huesped';
+  let solapa = null;     // sección de la ficha que está abierta
 
   const METODOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', mercadopago: 'Mercado Pago', otro: 'Otro' };
   const ESTADOS = { pendiente: 'Pendiente', confirmada: 'Confirmada', cancelada: 'Cancelada' };
@@ -1188,7 +1208,7 @@
       if (recien) dlgF.close();
       return editarReserva(r);
     }
-    if (recien || (ficha && ficha.r.id !== r.id)) solapa = 'huesped';
+    if (recien || (ficha && ficha.r.id !== r.id)) solapa = null;
     if (ver) solapa = ver;
     ficha = { r, d: data };
     renderFicha();
@@ -1207,6 +1227,8 @@
     $('[data-f-ahora]').className = '';
     $('[data-f-ahora]').replaceChildren();
     $$('[data-panel]').forEach((x) => x.replaceChildren());
+    $$('[data-valor]', dlgF).forEach((x) => { x.textContent = ''; });
+    $$('[data-seccion]', dlgF).forEach((x) => { x.open = false; });
     $('[data-f-historial]').replaceChildren();
   }
 
@@ -1262,10 +1284,13 @@
 
     renderAhora(r, d, info);
     renderPanelHuesped(r, d, info);
+    renderPanelVienen(r, d);
     renderPanelPagos(r, info);
+    renderPanelLink(r, d, info);
     renderPanelMensajes(r, d, info);
+    renderPanelNotas(r, info);
     renderHistorial($('[data-f-historial]'), d.historial);
-    $('[data-solapa="pagos"]').textContent = r.pagos && r.pagos.length ? `Pagos (${r.pagos.length})` : 'Pagos';
+    valorSeccion('historial', d.historial.length ? plural(d.historial.length, 'cambio', 'cambios') : '');
 
     const cancelar = $('[data-f-cancelar]');
     cancelar.textContent = r.estado === 'cancelada' ? 'Volver a activarla' : 'Cancelar reserva';
@@ -1390,29 +1415,23 @@
     return { tono: 'ok', titulo: `Todo listo. Llega ${llega}`, texto, botones: [] };
   }
 
-  // Pestañas
+  // Secciones de la ficha: renglones que se abren de a uno
   function mostrarSolapa(nombre) {
-    if (!$(`[data-panel="${nombre}"]`)) nombre = 'huesped';
-    solapa = nombre;
-    $$('[data-solapa]').forEach((b) => {
-      const activa = b.dataset.solapa === nombre;
-      b.setAttribute('aria-selected', String(activa));
-      b.tabIndex = activa ? 0 : -1;
-    });
-    $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== nombre; });
+    const d = nombre && $(`[data-seccion="${nombre}"]`, dlgF);
+    solapa = d && !d.hidden ? nombre : null;
+    $$('[data-seccion]', dlgF).forEach((x) => { x.open = x.dataset.seccion === solapa; });
   }
-  $('[data-f-solapas]').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-solapa]');
-    if (b) mostrarSolapa(b.dataset.solapa);
-  });
-  $('[data-f-solapas]').addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const botones = $$('[data-solapa]');
-    const i = botones.findIndex((b) => b.dataset.solapa === solapa);
-    const sig = botones[(i + (e.key === 'ArrowRight' ? 1 : botones.length - 1)) % botones.length];
-    mostrarSolapa(sig.dataset.solapa);
-    sig.focus();
-  });
+  $$('[data-seccion]', dlgF).forEach((x) => x.addEventListener('toggle', () => {
+    if (x.open) solapa = x.dataset.seccion;
+    else if (solapa === x.dataset.seccion) solapa = null;
+  }));
+  // El resumen que se ve a la derecha de cada renglón
+  function valorSeccion(nombre, texto, tono = '') {
+    const v = $(`[data-valor="${nombre}"]`, dlgF);
+    v.textContent = texto;
+    v.className = `renglon__valor${tono ? ` renglon__valor--${tono}` : ''}`;
+  }
+  const verSeccion = (nombre, ver) => { $(`[data-seccion="${nombre}"]`, dlgF).hidden = !ver; };
 
   async function copiar(texto, aviso) {
     try {
@@ -1457,44 +1476,68 @@
       el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Modificar datos', onclick: () => editarDesdeFicha({ huesped: true }) }),
       verMas));
 
+    const falta = [];
+    if (!h.telefono) falta.push('teléfono');
+    if (!h.email) falta.push('mail');
+    if (!h.dni) falta.push('documento');
+    valorSeccion('huesped', falta.length ? `Falta ${falta.join(', ')}` : 'Completo', falta.length ? '' : 'ok');
+    cont.replaceChildren(...partes);
+  }
+
+  // --- Quiénes vienen: quien reservó y sus acompañantes, con su documento
+  function renderPanelVienen(r, d) {
+    const h = r.huesped || {};
+    const cont = $('[data-panel="vienen"]');
     const acomp = d.acompanantes || [];
-    if (acomp.length || r.estado !== 'cancelada') {
-      partes.push(el('h3', { class: 'sub sub--seccion', text: acomp.length ? 'Vienen con ' + (primerNombre(h.nombre || nombreDe(r)) || 'el huésped') : 'Quiénes vienen' }));
-    }
-    if (acomp.length) {
-      const antes = new Map((d.antecedentes || []).map((a) => [a.clave, a]));
-      partes.push(
-        el('ol', { class: 'personas' }, acomp.map((x) => {
-          const a = antes.get(claveDe(x));
-          const cx = claveDe(x);
-          return el('li', {}, cx ? el('button', { type: 'button', class: 'persona-x__nombre', text: x.nombre, onclick: () => abrirExpediente(cx) }) : el('b', { text: x.nombre }), `, ${documentoTexto(x)}`,
-            x.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : '',
-            a ? el('button', { type: 'button', class: 'vuelve', text: `ya vino ${vecesTexto(a.veces)}`, onclick: () => abrirExpediente(a.clave) }) : '');
-        })));
-    }
+    verSeccion('vienen', acomp.length || r.estado !== 'cancelada');
+    const total = Math.max(r.personas || 0, 1 + acomp.length);
+    const cargadas = (h.dni ? 1 : 0) + acomp.length;
+    valorSeccion('vienen', `${cargadas} de ${total} con documento`, cargadas >= total ? 'ok' : '');
+    const antes = new Map((d.antecedentes || []).map((a) => [a.clave, a]));
+    const persona = (x, extra) => {
+      const a = antes.get(claveDe(x));
+      const cx = claveDe(x);
+      return el('li', {}, cx ? el('button', { type: 'button', class: 'persona-x__nombre', text: x.nombre, onclick: () => abrirExpediente(cx) }) : el('b', { text: x.nombre }),
+        x.dni ? `, ${documentoTexto(x)}` : ', sin documento', extra || '',
+        x.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : '',
+        a && extra === undefined ? el('button', { type: 'button', class: 'vuelve', text: `ya vino ${vecesTexto(a.veces)}`, onclick: () => abrirExpediente(a.clave) }) : '');
+    };
+    const partes = [el('ol', { class: 'personas' }, persona({ ...h, nombre: h.nombre || nombreDe(r) }, ' (reservó)'), acomp.map((x) => persona(x)))];
     if (r.estado !== 'cancelada') {
-      const total = Math.max(r.personas || 0, 1 + acomp.length);
-      const cargadas = (h.dni ? 1 : 0) + acomp.length;
       partes.push(el('button', {
-        type: 'button', class: cargadas < total ? 'btn btn--gold btn--sm' : 'btn btn--line btn--sm', style: acomp.length ? 'margin-top:12px' : '',
+        type: 'button', class: cargadas < total ? 'btn btn--gold btn--sm' : 'btn btn--line btn--sm', style: 'margin-top:12px',
         text: cargadas < total ? 'Cargar los DNI de quienes vienen' : 'Cambiar quiénes vienen', onclick: abrirPersonas,
       }));
     }
-    if (info.conDatos && info.conDatos.comentarios) {
-      partes.push(el('h3', { class: 'sub', text: 'Lo que te comentó' }), el('p', { class: 'cita', text: info.conDatos.comentarios }));
-    }
-    if (h.notas) partes.push(el('h3', { class: 'sub', text: 'Notas sobre el huésped' }), el('p', { class: 'cita', text: h.notas }));
-    if (r.nota) partes.push(el('h3', { class: 'sub', text: 'Nota de la reserva' }), el('p', { class: 'cita', text: r.nota }));
-
-    // Si la caja "Ahora" ya se ocupa del link, acá no se repiten sus botones
-    const bloque = bloqueLink(r, d, info, Boolean(proximoPaso(r, d, info).link));
-    if (bloque) partes.push(bloque);
     cont.replaceChildren(...partes);
+  }
+
+  // --- Link para el huésped (si el renglón de arriba ya lo ofrece, acá no se repite)
+  function renderPanelLink(r, d, info) {
+    const bloque = bloqueLink(r, d, info, Boolean(proximoPaso(r, d, info).link));
+    verSeccion('link', Boolean(bloque));
+    const inv = info.inv;
+    if (inv) valorSeccion('link', inv.completada ? 'Lo completó' : 'Sin completar', inv.completada ? 'ok' : '');
+    else valorSeccion('link', 'Sin mandar');
+    $('[data-panel="link"]').replaceChildren(bloque || '');
+  }
+
+  // --- Notas: lo que comentó el huésped y lo que anotaste vos
+  function renderPanelNotas(r, info) {
+    const h = r.huesped || {};
+    const partes = [];
+    const nota = (titulo, texto) => partes.push(el('h3', { class: 'sub', text: titulo }), el('p', { class: 'cita', text: texto }));
+    if (info.conDatos && info.conDatos.comentarios) nota('Lo que te comentó', info.conDatos.comentarios);
+    if (h.notas) nota('Notas sobre el huésped', h.notas);
+    if (r.nota) nota('Nota de la reserva', r.nota);
+    verSeccion('notas', partes.length > 0);
+    valorSeccion('notas', partes.length ? plural(partes.length / 2, 'nota', 'notas') : '');
+    $('[data-panel="notas"]').replaceChildren(...partes);
   }
 
   // El link que completa el huésped: cómo está y qué se puede hacer
   function bloqueLink(r, d, info, enAhora) {
-    const caja = el('section', { class: 'bloque' }, el('h3', { text: 'Link para completar sus datos' }));
+    const caja = el('div', {});
     const activa = r.estado !== 'cancelada' && r.llegada >= hoy();
     const inv = info.inv;
     if (!inv) {
@@ -1858,7 +1901,7 @@
       else if (body.personas && body.personas !== r.personas) msg = `Listo: ahora son ${body.personas} personas.`;
       if (out.mail === 'enviado') msg += ` Le avisamos a ${r.huesped.email}.`;
       toast(msg, { error: out.mail === 'error' });
-      refrescar('huesped');
+      refrescar('vienen');
     } catch (e2) {
       mal(e2.message);
     } finally {
@@ -1871,24 +1914,21 @@
   function renderPanelPagos(r, info) {
     const cont = $('[data-panel="pagos"]');
     const partes = [];
+    if (!r.precio) valorSeccion('pagos', r.cobrado ? `Pagó ${pesos(r.cobrado)}` : 'Sin precio');
+    else if (saldo(r)) valorSeccion('pagos', `Falta ${pesos(saldo(r))}`, r.estado === 'cancelada' ? '' : 'falta');
+    else valorSeccion('pagos', 'Pagada', 'ok');
     const nombre = primerNombre(nombreDe(r)) || 'El huésped';
     if (r.precio) {
-      const pct = Math.min(100, Math.round(((r.cobrado || 0) / r.precio) * 100));
-      const caja = (etq, valor, clase = '') => el('div', { class: clase }, el('span', { text: etq }), el('b', { text: valor }));
-      partes.push(el('div', { class: 'cuenta' },
-        caja('Total', pesos(r.precio)),
-        caja('Pagó', pesos(r.cobrado)),
-        caja('Falta', saldo(r) ? pesos(saldo(r)) : 'Nada', saldo(r) ? 'is-falta' : 'is-ok')));
-      partes.push(el('div', { class: 'progreso', role: 'img', 'aria-label': `Pagó el ${pct}% del total` }, el('i', { style: `width:${pct}%` })));
+      const fila = (k, v, clase = '') => el('div', {}, el('dt', { text: k }), el('dd', { class: clase, text: v }));
+      const filas = [fila('Total', pesos(r.precio)), fila('Pagó', pesos(r.cobrado)),
+        fila('Falta', saldo(r) ? pesos(saldo(r)) : 'Nada', saldo(r) ? 'dato--falta' : 'dato--ok')];
       if (info.sena && r.estado !== 'cancelada') {
-        partes.push(el('p', { class: 'small', text: (r.cobrado || 0) >= info.sena
-          ? `✓ La seña de ${pesos(info.sena)} está paga.`
-          : `Seña: ${pesos(info.sena)}${r.cobrado ? `. Pagó ${pesos(r.cobrado)}, faltan ${pesos(info.sena - r.cobrado)}` : ''}.` }));
+        filas.push(fila('Seña', (r.cobrado || 0) >= info.sena ? `${pesos(info.sena)}, pagada` : `${pesos(info.sena)}, sin pagar`));
       }
+      partes.push(el('dl', { class: 'datos' }, filas));
     } else {
-      partes.push(el('div', { class: 'aviso aviso--info' },
-        el('p', { text: 'No cargaste el precio total, así que no podemos calcular cuánto falta.' }),
-        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Cargar el precio', onclick: editarDesdeFicha })));
+      partes.push(el('p', { class: 'muted', text: 'No cargaste el precio total, así que no podemos calcular cuánto falta.' }),
+        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Cargar el precio', onclick: () => editarDesdeFicha() }));
     }
 
     // Si la caja "Ahora" ya muestra el comprobante, acá no se repite
@@ -1989,7 +2029,7 @@
     const partes = [];
     if (!linkWhatsApp(h.telefono)) {
       partes.push(el('p', { class: 'muted', text: 'Cargá su teléfono para escribirle por WhatsApp con los mensajes ya armados.' }),
-        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Cargar teléfono', onclick: editarDesdeFicha }));
+        el('button', { type: 'button', class: 'btn btn--line btn--sm', text: 'Cargar teléfono', onclick: () => editarDesdeFicha({ huesped: true }) }));
     } else {
       const mensajes = [];
       if (info.inv && !info.inv.completada && d.mensajeLink) mensajes.push(['El link para completar sus datos', d.mensajeLink]);
@@ -1999,10 +2039,10 @@
         if (r.estado === 'confirmada' && saldo(r) > 0) mensajes.push(['Pedir el saldo', mensajeWhatsApp(r, 'saldo')]);
         mensajes.push(['Recordatorio de la llegada', mensajeWhatsApp(r, 'recordatorio')]);
       }
-      partes.push(el('p', { class: 'small muted', text: 'Tocá uno y se abre WhatsApp con el mensaje escrito, para revisarlo y mandarlo.' }));
-      partes.push(el('ul', { class: 'mensajes' }, mensajes.map(([titulo, texto]) => el('li', {},
-        el('a', { href: linkWhatsApp(h.telefono, texto), target: '_blank', rel: 'noopener' },
-          el('b', { text: titulo }), el('span', { class: 'mensaje__texto', text: texto }))))));
+      partes.push(el('p', { class: 'ayuda', text: 'Tocá uno y se abre WhatsApp con el mensaje escrito, para revisarlo y mandarlo.' }));
+      partes.push(el('div', { class: 'renglones renglones--dentro' }, mensajes.map(([titulo, texto]) =>
+        el('a', { class: 'renglon', href: linkWhatsApp(h.telefono, texto), target: '_blank', rel: 'noopener' },
+          el('span', { class: 'renglon__txt' }, titulo, el('small', { class: 'renglon__corto', text: texto }))))));
     }
     const a = estado.ajustes || {};
     partes.push(el('h3', { class: 'sub', text: 'Mails' }));
@@ -2679,16 +2719,16 @@
     $('[data-kpis]').replaceChildren(cargando());
     $('[data-tabla-meses]').replaceChildren();
     $('[data-tabla-total]').replaceChildren();
-    $('[data-por-metodo]').hidden = true;
     const [st, hist] = await Promise.all([api('GET', `/estadisticas?anio=${estado.anio}`), api('GET', '/historial')]);
     const pct = (x) => `${Math.round(x * 100)}%`;
     const t = st.total;
-    const kpi = (valor, etq) => el('div', { class: 'kpi' }, el('div', { class: String(valor).length > 8 ? 'kpi__valor kpi__valor--largo' : 'kpi__valor', text: valor }), el('div', { class: 'kpi__etq', text: etq }));
-    $('[data-kpis]').replaceChildren(
-      kpi(pct(t.ocupacion), 'Ocupación del año'),
-      kpi(String(t.directas + t.airbnb), `Noches vendidas (${plural(t.directas, 'directa', 'directas')}, ${t.airbnb} de Airbnb)`),
-      kpi(pesos(t.ingresos), 'Ingresos de reservas directas'),
-      kpi(pesos(st.saldoPendiente), `Por cobrar (${plural(st.conSaldo, 'reserva', 'reservas')})`));
+    const kpi = (etq, valor, detalle) => el('div', {}, el('dt', { text: etq }), el('dd', {}, valor, detalle ? el('small', { text: detalle }) : ''));
+    const kpis = [
+      kpi('Ocupación', pct(t.ocupacion)),
+      kpi('Noches vendidas', String(t.directas + t.airbnb), `${plural(t.directas, 'directa', 'directas')}, ${t.airbnb} de Airbnb`),
+      kpi('Ingresos', pesos(t.ingresos), 'de reservas directas'),
+      kpi('Por cobrar', pesos(st.saldoPendiente), plural(st.conSaldo, 'reserva', 'reservas')),
+    ];
     const fila = (m, tag = 'td') => el('tr', {},
       el(tag, { text: m.nombre }),
       el(tag, {}, el('span', { class: 'barra' }, el('i', { style: `width:${Math.round(m.ocupacion * 100)}%` })), pct(m.ocupacion)),
@@ -2697,8 +2737,8 @@
     const pm = st.porMetodo || {};
     const nombresMetodo = { transferencia: 'transferencia', efectivo: 'efectivo', mercadopago: 'Mercado Pago', otro: 'otras formas', '': 'sin forma de pago cargada' };
     const partesMetodo = Object.keys(nombresMetodo).filter((k) => pm[k]).map((k) => `${pesos(pm[k])} por ${nombresMetodo[k]}`);
-    $('[data-por-metodo]').textContent = partesMetodo.length ? `Cobrado en ${estado.anio}: ${partesMetodo.join(', ')}.` : '';
-    $('[data-por-metodo]').hidden = !partesMetodo.length;
+    if (partesMetodo.length) kpis.push(kpi('Cobrado', partesMetodo.join(', ')));
+    $('[data-kpis]').replaceChildren(...kpis);
     $('[data-tabla-meses]').replaceChildren(...st.meses.map((m) => fila(m)));
     $('[data-tabla-total]').replaceChildren(fila(t));
     $('[data-nota-numeros]').textContent = 'Directas, Airbnb y bloqueadas son noches. Los ingresos son solo de reservas directas confirmadas (Airbnb no comparte precios en su calendario) y se reparten por noche. '
