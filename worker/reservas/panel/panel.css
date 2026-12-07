@@ -459,7 +459,7 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .9rem; font-var
 .tabla th { font-size: .8rem; color: var(--tinta-suave); font-weight: 650; }
 .tabla tfoot td { font-weight: 700; border-bottom: 0; }
 /* Huéspedes: planilla, un renglón por persona */
-table.tabla--personas { min-width: 640px; }
+table.tabla--personas { min-width: 700px; }
 .tabla--personas th, .tabla--personas td { text-align: left; text-transform: none; }
 .tabla--personas thead th:first-child { text-transform: none; }
 .tabla--personas tbody tr { cursor: pointer; }

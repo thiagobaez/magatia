@@ -2439,7 +2439,7 @@
     const tb = $('[data-lista-huespedes]');
     const vacio = $('[data-huespedes-vacio]');
     vacio.hidden = true;
-    tb.replaceChildren(el('tr', {}, el('td', { colspan: '5' }, cargando(q ? 'Buscando…' : 'Cargando…'))));
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '6' }, cargando(q ? 'Buscando…' : 'Cargando…'))));
     const { personas } = await api('GET', `/personas?q=${encodeURIComponent(q)}`);
     const celda = (v) => el('td', {}, v || el('span', { class: 'dato__falta', text: '—' }));
     // Un renglón por persona; al tocarlo se abre su ficha
@@ -2448,7 +2448,11 @@
       celda(p.telefono),
       celda(p.email),
       celda(p.dni ? documentoTexto(p) : ''),
-      celda(p.veces ? vecesTexto(p.veces) : (p.proxima ? 'primera vez' : '')))));
+      celda(p.veces ? vecesTexto(p.veces) : (p.proxima ? 'primera vez' : '')),
+      el('td', {}, el('button', {
+        type: 'button', class: 'btn-texto', text: 'Editar', 'aria-label': `Modificar los datos de ${p.nombre}`,
+        onclick: (e) => { e.stopPropagation(); abrirHuesped(p); },
+      })))));
     vacio.textContent = q ? 'No encontramos a nadie con esa búsqueda.' : 'Todavía no hay huéspedes. Se agregan solos al cargar reservas.';
     vacio.hidden = personas.length > 0;
   }
@@ -2542,16 +2546,14 @@
       el('dl', { class: 'datos' }, filas),
       el('h3', { class: 'sub', text: 'Sus estadías' }),
       el('ul', { class: 'lista' }, estadias));
-    if (p.huespedId) {
-      $('[data-x-pie]').append(el('span'), el('button', {
-        type: 'button', class: 'btn btn--line', text: 'Corregir sus datos',
-        onclick: () => {
-          dlgX.close();
-          abrirHuesped({ id: p.huespedId, nombre: p.nombre, email: p.email, telefono: p.telefono, dni: p.dni, patente: p.patente, nacionalidad: p.nacionalidad, tipoDoc: p.tipoDoc });
-        },
-      }));
-      $('[data-x-pie]').hidden = false;
-    }
+    $('[data-x-pie]').append(el('span'), el('button', {
+      type: 'button', class: 'btn btn--line', text: 'Modificar datos',
+      onclick: () => {
+        dlgX.close();
+        abrirHuesped(p, (clave) => abrirExpediente(clave));
+      },
+    }));
+    $('[data-x-pie]').hidden = false;
   }
 
   // Una estadía: cómo está, quién la reservó (con su contacto) y quiénes vinieron
@@ -2622,47 +2624,41 @@
   const formH = $('[data-form-huesped]');
   let huespedActual = null;
 
-  async function abrirHuesped(h) {
-    huespedActual = h;
-    for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) formH.elements[k].value = h[k] || '';
+  // Modificar los datos de una persona (desde Huéspedes o desde su ficha).
+  // Quien solo vino de acompañante tiene nombre y documento, sin contacto.
+  // alGuardar recibe la clave nueva (cambia si se corrige el documento).
+  function abrirHuesped(p, alGuardar) {
+    huespedActual = { ...p, alGuardar };
+    for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) formH.elements[k].value = p[k] || '';
+    const soloAcomp = !p.huespedId;
+    $('[data-h-contacto]').hidden = soloAcomp;
+    $('[data-h-solo-acomp]').hidden = !soloAcomp;
+    $('[data-h-doc]').textContent = esAR(p) ? 'DNI' : 'Documento';
     $('[data-error-huesped]').hidden = true;
     $('[data-dni-ayuda="h"]').hidden = true;
-    const wa = linkWhatsApp(h.telefono);
-    $('[data-wa-huesped]').replaceChildren(...(wa ? [el('a', { class: 'btn btn--wa btn--sm', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' })] : []));
-    const ul = $('[data-estadias]');
-    ul.replaceChildren(el('li', { class: 'vacio', text: 'Cargando…' }));
     dlgH.showModal();
-    try {
-      const { reservas } = await api('GET', `/huespedes/${h.id}`);
-      ul.replaceChildren(...reservas.map((r) => itemEstadia({ r })));
-      if (!reservas.length) ul.replaceChildren(el('li', { class: 'vacio', text: 'Sin estadías.' }));
-    } catch (err) {
-      ul.replaceChildren(el('li', { class: 'vacio', text: err.message }));
-    }
   }
 
   formH.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const body = {};
+    const p = huespedActual;
+    const body = { clave: p.clave, nacionalidad: p.nacionalidad || '', tipoDoc: p.tipoDoc || '', sexo: p.sexo || '' };
     for (const k of ['nombre', 'email', 'telefono', 'dni', 'patente', 'notas']) body[k] = formH.elements[k].value;
-    body.nacionalidad = huespedActual.nacionalidad || '';
-    body.tipoDoc = huespedActual.tipoDoc || '';
-    body.sexo = huespedActual.sexo || '';
     const listo = ocupado(e.submitter || formH.querySelector('[type=submit]'), 'Guardando…');
     try {
-      await api('PUT', `/huespedes/${huespedActual.id}`, body);
+      const out = await api('PUT', '/personas', body);
       dlgH.close();
-      toast('Ficha guardada.');
-      await Promise.all([verHuespedes(), cargarReservas(estado.cargadoDesde)]);
+      toast('Datos guardados.');
+      cargarReservas(estado.cargadoDesde).catch(() => {});
+      if (!$('[data-vista="huespedes"]').hidden) verHuespedes().catch(() => {});
+      if (p.alGuardar) p.alGuardar(out.clave);
     } catch (err) {
-      const p = $('[data-error-huesped]');
-      p.textContent = err.message;
-      p.hidden = false;
+      const x = $('[data-error-huesped]');
+      x.textContent = err.message;
+      x.hidden = false;
     }
     listo();
   });
-  // Al abrir una estadía desde la ficha, se cierra la ficha
-  $('[data-estadias]').addEventListener('click', (e) => { if (e.target.closest('.item')) dlgH.close(); });
 
   // ---------------------------------------------------------------------------
   // Reserva de Airbnb: datos que agrega el dueño

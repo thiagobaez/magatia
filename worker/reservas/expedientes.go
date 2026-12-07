@@ -446,3 +446,125 @@ func (s *Server) verExpediente(w http.ResponseWriter, r *http.Request, _ Config,
 	}
 	writeJSON(w, http.StatusOK, ex)
 }
+
+// editarPersona atiende PUT /api/admin/personas: corrige los datos de una
+// persona desde Huéspedes. Si alguna vez reservó, se corrige su ficha (nombre,
+// contacto, documento, patente y notas). En las reservas donde vino de
+// acompañante se corrigen su nombre y su documento, para que siga siendo la
+// misma persona en todos lados. No se borra nada: ninguna reserva queda sin
+// su huésped.
+func (s *Server) editarPersona(w http.ResponseWriter, r *http.Request, cfg Config, db DB) {
+	ctx := r.Context()
+	var in struct {
+		Clave string `json:"clave"`
+		Huesped
+	}
+	if !leerJSON(w, r, &in) {
+		return
+	}
+	clave := in.Clave
+	if len(clave) > 60 || (!strings.HasPrefix(clave, "doc:") && !strings.HasPrefix(clave, "h:")) {
+		writeJSON(w, http.StatusBadRequest, apiError{"Persona no válida."})
+		return
+	}
+	ap, err := db.apariciones(ctx, clave)
+	if err == nil && len(ap) == 0 {
+		err = errNoExiste
+	}
+	if errors.Is(err, errNoExiste) {
+		writeJSON(w, http.StatusNotFound, apiError{"No encontramos a esa persona."})
+		return
+	}
+	if err != nil {
+		errorDB(w, "editar persona", err)
+		return
+	}
+
+	// Su ficha, si alguna vez reservó
+	var ficha Huesped
+	if id, ok := strings.CutPrefix(clave, "h:"); ok {
+		n, _ := strconv.ParseInt(id, 10, 64)
+		ficha, err = db.Huesped(ctx, n)
+	} else {
+		ficha, err = db.fichaPorDocumento(ctx, clave)
+	}
+	if err != nil && !errors.Is(err, errNoExiste) {
+		errorDB(w, "editar persona", err)
+		return
+	}
+	tieneFicha := err == nil
+
+	nuevo := in.Huesped
+	if nuevo.Sexo == "" {
+		nuevo.Sexo = ficha.Sexo
+	}
+	if !tieneFicha {
+		// Solo vino de acompañante: de esa persona se guardan el nombre y el documento
+		nuevo.Email, nuevo.Telefono, nuevo.Patente, nuevo.Notas = "", "", "", ""
+	}
+	if msg := limpiarHuesped(&nuevo); msg != "" {
+		writeJSON(w, http.StatusBadRequest, apiError{strings.Replace(msg, "del huésped", "de esta persona", 1)})
+		return
+	}
+	comoAcomp := false
+	for _, titular := range ap {
+		comoAcomp = comoAcomp || !titular
+	}
+	if comoAcomp && nuevo.DNI == "" {
+		writeJSON(w, http.StatusBadRequest, apiError{"Falta el documento: con él la reconocemos en las reservas donde vino de acompañante."})
+		return
+	}
+	if !tieneFicha && nuevo.DNI == "" {
+		writeJSON(w, http.StatusBadRequest, apiError{"Falta el documento: quienes vienen de acompañantes se guardan con su documento."})
+		return
+	}
+	// El nuevo documento no puede ser el de otra persona de la misma reserva
+	if nueva := claveDoc(nuevo.Nacionalidad, nuevo.DNI); nueva != "" && nueva != clave {
+		otras, err := db.apariciones(ctx, nueva)
+		if err != nil && !errors.Is(err, errNoExiste) {
+			errorDB(w, "editar persona", err)
+			return
+		}
+		for rid := range otras {
+			if _, esta := ap[rid]; esta {
+				writeJSON(w, http.StatusBadRequest, apiError{"Ese documento ya es de otra persona que vino en la misma reserva."})
+				return
+			}
+		}
+	}
+	var antes *Huesped
+	if tieneFicha {
+		nuevo.ID = ficha.ID
+		antes = &ficha
+	}
+	s.padronAlHuesped(ctx, cfg, db, &nuevo, antes)
+
+	if tieneFicha {
+		if nuevo, err = db.guardarFicha(ctx, &ficha, nuevo, true, 0, s.now()); err != nil {
+			errorDB(w, "editar persona", err)
+			return
+		}
+	}
+	// Donde vino de acompañante (se la reconoce por su documento de antes)
+	if partes := strings.SplitN(strings.TrimPrefix(clave, "doc:"), ":", 2); strings.HasPrefix(clave, "doc:") && len(partes) == 2 {
+		q := `UPDATE acompanantes SET nombre = ?, verificado = ?`
+		args := []any{nuevo.Nombre, nuevo.Verificado}
+		if nuevo.DNI != "" {
+			q += `, dni = ?, nacionalidad = ?, tipo_doc = ?`
+			args = append(args, nuevo.DNI, nuevo.Nacionalidad, nuevo.TipoDoc)
+		}
+		q += ` WHERE ` + docCol("dni") + ` = ? AND COALESCE(NULLIF(nacionalidad, ''), 'AR') = ?`
+		args = append(args, partes[1], partes[0])
+		if _, err := db.SQL.ExecContext(ctx, q, args...); err != nil {
+			errorDB(w, "editar persona", err)
+			return
+		}
+	}
+	s.registrar(ctx, db, 0, "Datos corregidos", nuevo.Nombre)
+
+	nuevaClave := claveDoc(nuevo.Nacionalidad, nuevo.DNI)
+	if nuevaClave == "" {
+		nuevaClave = "h:" + strconv.FormatInt(nuevo.ID, 10)
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"clave": nuevaClave, "nombre": nuevo.Nombre})
+}

@@ -143,6 +143,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/padron", s.conSesion(s.padronPanel))
 	mux.HandleFunc("GET /api/admin/arca", s.conSesion(s.estadoARCA))
 	mux.HandleFunc("GET /api/admin/personas", s.conSesion(s.listarPersonas))
+	mux.HandleFunc("PUT /api/admin/personas", s.conSesion(s.editarPersona))
 	mux.HandleFunc("GET /api/admin/expediente", s.conSesion(s.verExpediente))
 	mux.HandleFunc("GET /api/admin/huespedes", s.conSesion(s.listarHuespedes))
 	mux.HandleFunc("GET /api/admin/huespedes/{id}", s.conSesion(s.verHuesped))

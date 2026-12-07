@@ -135,7 +135,7 @@
         <div class="tabla-wrap">
           <table class="tabla tabla--personas">
             <thead>
-              <tr><th scope="col">Nombre</th><th scope="col">Teléfono</th><th scope="col">Mail</th><th scope="col">Documento</th><th scope="col">Vino</th></tr>
+              <tr><th scope="col">Nombre</th><th scope="col">Teléfono</th><th scope="col">Mail</th><th scope="col">Documento</th><th scope="col">Vino</th><th scope="col"><span class="visually-hidden">Modificar</span></th></tr>
             </thead>
             <tbody data-lista-huespedes></tbody>
           </table>
@@ -678,7 +678,7 @@
   <dialog class="hoja" data-dialogo-huesped aria-labelledby="dh-titulo">
     <form method="dialog" data-form-huesped>
       <div class="hoja__head">
-        <h2 id="dh-titulo">Ficha del huésped</h2>
+        <h2 id="dh-titulo">Modificar datos</h2>
         <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
       </div>
       <div class="hoja__body">
@@ -686,22 +686,19 @@
           <label for="h-nombre" class="obligatorio">Nombre</label>
           <input id="h-nombre" name="nombre" type="text" maxlength="80" required>
         </div>
-        <div class="fila fila--2">
-          <div class="campo"><label for="h-email">Mail</label><input id="h-email" name="email" type="email" maxlength="120"></div>
+        <div class="campo"><label for="h-dni" data-h-doc>DNI</label><input id="h-dni" name="dni" type="text" maxlength="20" data-dni-padron="h"><p class="ayuda" data-dni-ayuda="h" hidden></p></div>
+        <div data-h-contacto>
           <div class="campo"><label for="h-tel">Teléfono</label><input id="h-tel" name="telefono" type="tel" maxlength="40"></div>
-          <div class="campo"><label for="h-dni">DNI</label><input id="h-dni" name="dni" type="text" maxlength="20" data-dni-padron="h"><p class="ayuda" data-dni-ayuda="h" hidden></p></div>
+          <div class="campo"><label for="h-email">Mail</label><input id="h-email" name="email" type="email" maxlength="120"></div>
           <div class="campo"><label for="h-patente">Patente</label><input id="h-patente" name="patente" type="text" maxlength="20" style="text-transform:uppercase"></div>
+          <div class="campo"><label for="h-notas">Notas</label><textarea id="h-notas" name="notas" maxlength="1000" rows="3"></textarea></div>
         </div>
-        <div class="campo"><label for="h-notas">Notas</label><textarea id="h-notas" name="notas" maxlength="1000" rows="3"></textarea></div>
+        <p class="ayuda" data-h-solo-acomp hidden>Vino solo como acompañante: de esta persona se guardan el nombre y el documento.</p>
         <p class="aviso aviso--error" role="alert" data-error-huesped hidden></p>
-        <div class="seccion">
-          <h3>Estadías</h3>
-          <ul class="lista" data-estadias></ul>
-        </div>
       </div>
       <div class="hoja__foot">
-        <div class="acciones" data-wa-huesped></div>
-        <button class="btn btn--gold" type="submit">Guardar ficha</button>
+        <span></span>
+        <button class="btn btn--gold" type="submit">Guardar cambios</button>
       </div>
     </form>
   </dialog>

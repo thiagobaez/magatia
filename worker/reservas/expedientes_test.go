@@ -1,6 +1,7 @@
 package reservas
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
@@ -295,4 +296,48 @@ func TestValidaciones(t *testing.T) {
 		"personas": 2, "huesped": otra["huesped"], "forzar": true}, &g2)
 	mal("misma persona en dos reservas a la vez", "PUT", "/api/admin/reservas/"+itoa(g2.Reserva.ID)+"/personas",
 		map[string]any{"titular": map[string]string{"nombre": "Pepe Ruiz", "sexo": "M", "dni": "28111222"}, "acompanantes": []map[string]string{{"nombre": "Leo Pérez", "sexo": "M", "dni": "50222333"}}}, "ya está en otra reserva")
+}
+
+// Desde Huéspedes se corrigen los datos de una persona: su ficha y, donde vino
+// de acompañante, su nombre y documento. Nada queda sin su huésped.
+func TestCorregirPersona(t *testing.T) {
+	e := nuevoEntorno(t)
+	e.ingresar()
+	r := map[string]any{"tipo": "reserva", "estado": "pendiente", "llegada": "2027-02-10", "salida": "2027-02-12", "personas": 2,
+		"huesped": map[string]any{"nombre": "Ana Gómez", "sexo": "F", "dni": "30111222"}}
+	var g respuestaGuardado
+	e.pedir("POST", "/api/admin/reservas", r, &g)
+	e.pedir("PUT", "/api/admin/reservas/"+itoa(g.Reserva.ID)+"/personas", map[string]any{"titular": map[string]string{"nombre": "Ana Gómez", "sexo": "F", "dni": "30111222"},
+		"acompanantes": []map[string]string{{"nombre": "Leo Peres", "sexo": "M", "dni": "50222333"}}}, nil)
+
+	// Leo solo vino de acompañante: se corrige su nombre y su DNI
+	var out map[string]string
+	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:50222333", "nombre": "Leo Pérez", "dni": "50.222.334"}, &out); code != 200 || out["clave"] != "doc:AR:50222334" {
+		t.Fatalf("corregir a Leo: %d %v", code, out)
+	}
+	var ex Expediente
+	if code := e.pedir("GET", "/api/admin/expediente?clave=doc:AR:50222334", nil, &ex); code != 200 || ex.Persona.Nombre != "Leo Pérez" || len(ex.Estadias) != 1 {
+		t.Fatalf("Leo después: %d %+v", code, ex)
+	}
+	// Sin documento no se lo puede reconocer en la reserva
+	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:50222334", "nombre": "Leo Pérez", "dni": ""}, nil); code != http.StatusBadRequest {
+		t.Fatalf("sin documento: %d", code)
+	}
+	// No puede tomar el documento de Ana, que vino en la misma reserva
+	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:50222334", "nombre": "Leo Pérez", "dni": "30111222"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("documento de otra: %d", code)
+	}
+
+	// Ana reservó: se corrige su ficha (contacto incluido) y la reserva sigue siendo de ella
+	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:30111222", "nombre": "Ana María Gómez", "dni": "30111222",
+		"telefono": "343 412-3456", "email": "ana@example.com", "patente": "ab123cd"}, &out); code != 200 {
+		t.Fatalf("corregir a Ana: %d", code)
+	}
+	res, err := e.db.Reserva(context.Background(), g.Reserva.ID)
+	if err != nil || res.Huesped == nil || res.Huesped.Nombre != "Ana María Gómez" || res.Huesped.Email != "ana@example.com" || res.Huesped.Patente != "AB123CD" {
+		t.Fatalf("reserva de Ana: %v %+v", err, res.Huesped)
+	}
+	if code := e.pedir("PUT", "/api/admin/personas", map[string]any{"clave": "doc:AR:99999999", "nombre": "Nadie"}, nil); code != http.StatusNotFound {
+		t.Fatalf("persona que no existe: %d", code)
+	}
 }
