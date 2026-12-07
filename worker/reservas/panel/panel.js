@@ -805,6 +805,7 @@
       ? (tipo === 'bloqueo' ? 'Bloqueo de fechas' : 'Editar reserva')
       : (tipo === 'bloqueo' ? 'Bloquear fechas' : 'Nueva reserva');
     actualizarAvisoMail();
+    aplicarCarga();
     irAPaso(Math.min(estado.paso || 1, totalPasos()));
   }
   $$('[data-tipo]', dlg).forEach((b) => b.addEventListener('click', () => setTipo(b.dataset.tipo)));
@@ -852,7 +853,9 @@
     }
     if ((todo || n === 2) && estado.tipo === 'reserva') {
       filaR.leer();
-      const problema = problemaPersona(estado.persona, 'del huésped', { docOpcional: true, sexoObligatorio: false });
+      const problema = cargaHuesped()
+        ? (estado.persona.nombre ? '' : 'Escribí el nombre del huésped.')
+        : problemaPersona(estado.persona, 'del huésped', { docOpcional: true, sexoObligatorio: false });
       if (problema) return mal(problema, filaR.nombre.closest('.campo').hidden ? null : filaR.nombre);
     }
     return true;
@@ -885,7 +888,18 @@
     filaR = campoPersona(estado.persona, { id: 'r', docOpcional: true, alCambiarDoc: yaVino, conNombre: [$('[data-sugerencias]')] });
     filaR.nombre.addEventListener('input', sugerirFichas);
     $('[data-r-persona]').replaceChildren(filaR.caja);
+    aplicarCarga();
   }
+
+  // ¿Quién carga los datos? Si los carga el huésped, acá va solo su nombre y
+  // su teléfono, y al guardar se arma el link
+  const cargaHuesped = () => !estado.editando && estado.tipo === 'reserva' && campo('carga').value === 'huesped';
+  function aplicarCarga() {
+    const huesped = cargaHuesped();
+    if (filaR) filaR.soloNombre(huesped);
+    $$('[data-carga-yo]', dlg).forEach((x) => { x.hidden = huesped; });
+  }
+  $$('[name=carga]', dlg).forEach((x) => x.addEventListener('change', aplicarCarga));
 
   // ¿Ya vino antes con ese documento? Entonces es su misma ficha: se
   // completan los datos que falten
@@ -972,8 +986,11 @@
   // reserva), se abre la ficha
   dlg.addEventListener('close', () => {
     const id = estado.volverAFicha;
+    const link = estado.pedirLink;
     estado.volverAFicha = 0;
-    if (id) abrirReserva(id);
+    estado.pedirLink = false;
+    // Si los datos los carga el huésped, se abre directamente el link
+    if (id) abrirReserva(id).then(() => { if (link && ficha && ficha.r.id === id) abrirLink(); });
   });
 
   $$('[data-cerrar]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -1072,7 +1089,7 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     // Si se acaba de escribir un documento, primero se termina de buscar
-    if (estado.tipo === 'reserva' && (estado.paso === 2 || estado.editando)) await filaR.listo();
+    if (estado.tipo === 'reserva' && (estado.paso === 2 || estado.editando) && !cargaHuesped()) await filaR.listo();
     if (!pasoCompleto(estado.paso)) return;
     // Antes de seguir, avisa si esas fechas ya están ocupadas
     if (!estado.editando && estado.paso === 1 && !estado.forzar) {
@@ -1105,8 +1122,10 @@
     const listo = ocupado(btn, 'Guardando…');
     try {
       const ex = estado.editando;
+      const pedirLink = cargaHuesped();
       const res = ex ? await api('PUT', `/reservas/${ex.id}`, datosReserva()) : await api('POST', '/reservas', datosReserva());
       estado.volverAFicha = res.reserva.tipo === 'reserva' ? res.reserva.id : 0;
+      estado.pedirLink = pedirLink && res.reserva.tipo === 'reserva';
       dlg.close();
       let base = ex ? 'Cambios guardados.' : (estado.tipo === 'bloqueo' ? 'Fechas bloqueadas.' : 'Reserva guardada.');
       const ahora = res.reserva.estado;
@@ -1704,6 +1723,7 @@
   //   conNombre: elementos que van debajo del campo del nombre
   function campoPersona(p, { id: pre, titulo = '', quitar = null, docOpcional = false, alCambiarDoc = null, conNombre = [] } = {}) {
     const id = (c) => `${pre}-${c}`;
+    let soloNombre = false; // cuando los datos los completa el huésped en el link
     const oblig = docOpcional ? '' : 'obligatorio';
     p.nacionalidad = p.nacionalidad || 'AR';
     const nac = el('select', { id: id('nac') }, opcionesPais());
@@ -1744,15 +1764,17 @@
       }
       nombre.value = p.nombre;
     };
+    const filaNac = el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo);
+    const filaSexo = el('div', { class: 'campo' }, el('span', { class: `etiqueta ${oblig}`, id: id('sexo'), text: 'Sexo' }), sexo);
     const caja = el('div', { class: 'persona' },
       titulo || quitar ? el('div', { class: 'persona__head' }, el('b', { text: titulo }), quitar ? el('button', { type: 'button', class: 'btn-texto persona__quitar', text: 'Quitar', onclick: quitar }) : null) : null,
-      el('div', { class: 'fila fila--2' }, el('div', { class: 'campo' }, el('label', { class: 'obligatorio', for: id('nac'), text: 'Nacionalidad' }), nac), filaAR, filaTipo),
-      filaDoc,
-      el('div', { class: 'campo' }, el('span', { class: `etiqueta ${oblig}`, id: id('sexo'), text: 'Sexo' }), sexo),
-      afip, nombreCampo);
+      filaNac, filaDoc, filaSexo, afip, nombreCampo);
 
     // Qué se ve: argentino con nombre de AFIP, argentino sin encontrar, o de otro país
     const ver = () => {
+      filaNac.hidden = soloNombre;
+      filaSexo.hidden = soloNombre;
+      if (soloNombre) { filaDoc.hidden = true; afip.hidden = true; nombreCampo.hidden = false; return; }
       const ar = esAR(p);
       filaAR.hidden = !ar;
       filaTipo.hidden = ar;
@@ -1840,6 +1862,8 @@
       },
       // Para cambiar el nombre desde afuera
       ponerNombre: (n) => { p.nombre = n; nombre.value = n; ver(); },
+      // Solo el nombre: el resto lo completa el huésped en el link
+      soloNombre: (si) => { soloNombre = si; ver(); },
       foco: () => (esAR(p) ? dni : doc).focus(),
     };
   }
