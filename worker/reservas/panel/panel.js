@@ -459,16 +459,21 @@
   // Calendario
 
   // Todas las estadías (directas y de Airbnb) como eventos del calendario
+  // En el calendario va "Laura Gómez +3": el nombre y cuántos vienen con ella
+  const acompanantesDe = (personas) => (personas > 1 ? personas - 1 : 0);
+  const nombreConMas = (e) => (e.mas ? `${e.nombre} +${e.mas}` : e.nombre);
+
   function eventos() {
     const out = [];
     for (const r of estado.reservas) {
       if (!ocupa(r)) continue;
       const clase = r.tipo === 'bloqueo' ? 'bloqueo' : (r.estado === 'pendiente' ? 'pendiente' : 'manual');
-      out.push({ clase, nombre: nombreDe(r), desde: r.llegada, hasta: r.salida, reserva: r });
+      const mas = r.tipo === 'bloqueo' ? 0 : acompanantesDe(r.personas);
+      out.push({ clase, nombre: nombreDe(r), mas, desde: r.llegada, hasta: r.salida, reserva: r });
     }
     for (const a of estado.airbnb) {
       const nombre = a.reserva ? (a.nombre || 'Airbnb') : 'Bloqueado en Airbnb';
-      out.push({ clase: a.reserva ? 'airbnb' : 'bloqueo', nombre, desde: a.desde, hasta: a.hasta, airbnb: a });
+      out.push({ clase: a.reserva ? 'airbnb' : 'bloqueo', nombre, mas: a.reserva ? acompanantesDe(a.personas) : 0, desde: a.desde, hasta: a.hasta, airbnb: a });
     }
     return out;
   }
@@ -516,8 +521,7 @@
         fila.append(el('span', {
           class: `cal__nombre cal__nombre--${ev.clase}`,
           style: `left: calc(${ini ? 50 : 0}% + 6px); width: calc(${celdas} * (100% + var(--paso)) + ${medio}% - 12px)`,
-          text: ev.nombre,
-        }));
+        }, el('span', { class: 'cal__quien', text: ev.nombre }), ev.mas ? el('span', { class: 'cal__mas', text: `+${ev.mas}` }) : null));
       }
       filas.push(fila);
     }
@@ -546,7 +550,7 @@
     const mes = eventosDelMes(inicio, fin);
     for (let dia = inicio; dia < fin; dia = sumarDias(dia, 1)) {
       const evs = eventosDelDia(dia);
-      const etiqueta = evs.length ? `${fechaLarga(dia)}: ${evs.map((e) => e.nombre).join(', ')}` : `${fechaLarga(dia)}: libre`;
+      const etiqueta = evs.length ? `${fechaLarga(dia)}: ${evs.map(nombreConMas).join(', ')}` : `${fechaLarga(dia)}: libre`;
       const celda = el('button', {
         type: 'button',
         class: `cal__dia${dia < h ? ' is-pasado' : ''}${dia === h ? ' is-hoy' : ''}`,
@@ -1244,14 +1248,14 @@
   // Abre una reserva: las directas en su ficha, los bloqueos en el formulario
   async function abrirReserva(id, { ver } = {}) {
     const recien = !dlgF.open;
-    if (recien) {
-      fichaCargando();
-      dlgF.showModal();
-    }
+    // Mientras llegan los datos se ve solo "Cargando…" (si es otra reserva)
+    if (recien || !ficha || ficha.r.id !== id) fichaCargando(id);
+    if (recien) dlgF.showModal();
     let data;
     try {
       data = await api('GET', `/reservas/${id}`);
     } catch (err) {
+      dlgF.classList.remove('is-cargando');
       if (recien) dlgF.close();
       return toast(err.message, { error: true });
     }
@@ -1264,12 +1268,17 @@
     if (ver) solapa = ver;
     ficha = { r, d: data };
     renderFicha();
+    dlgF.classList.remove('is-cargando');
     if (!dlgF.open) dlgF.showModal();
   }
 
   // La ficha vacía con "Cargando…" mientras llegan los datos
-  function fichaCargando() {
-    $('[data-f-nombre]').textContent = 'Cargando…';
+  function fichaCargando(id) {
+    // El nombre ya se sabe por la lista; el resto se ve cuando llega
+    const r = (estado.reservas || []).find((x) => x.id === id);
+    $('[data-f-nombre]').textContent = r ? nombreDe(r) : '';
+    $('[data-f-cargando]').replaceChildren(cargando('Cargando la reserva…'));
+    dlgF.classList.add('is-cargando');
     $('[data-f-estado]').className = 'estado';
     $('[data-f-estado]').textContent = '';
     $('[data-f-llega]').replaceChildren('—');

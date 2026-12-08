@@ -399,9 +399,13 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
   line-height: var(--alto-barra);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
+  display: flex;
+  gap: 3px;
 }
+/* Si no entra, se achica el nombre; el "+3" queda siempre */
+.cal__quien { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cal__mas { flex: none; }
 @media (min-width: 700px) { .cal__nombre { font-size: .76rem; } }
 .cal__nombre--manual { color: var(--carbon); }
 .cal__nombre--pendiente { color: #7a5b00; }
@@ -619,6 +623,10 @@ dialog.hoja--ficha { width: min(720px, 100%); max-height: min(94dvh, 980px); }
 .ficha__fechas small { display: block; margin-top: 2px; font-family: var(--fuente); font-size: .82rem; font-weight: 400; color: #c9c8c3; }
 .ficha__datos { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--carbon-2); color: #d8d7d2; font-size: .92rem; }
 .ficha__cuerpo { padding: 16px 16px 8px; }
+/* Mientras carga: el nombre y "Cargando…", nada de datos a medias */
+.ficha__cargando { display: none; padding: 16px 20px 24px; }
+.hoja--ficha.is-cargando .ficha__cargando { display: block; }
+.hoja--ficha.is-cargando :is(.ficha__fechas, .ficha__datos, .ficha__vuelve, .ahora, [data-f-secciones], .hoja__foot) { display: none; }
 
 /* Cómo va: cuatro pasos en orden */
 
