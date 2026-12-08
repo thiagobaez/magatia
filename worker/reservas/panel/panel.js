@@ -673,16 +673,15 @@
     for (const x of lista) cuantas.set(tipoDe(x), (cuantas.get(tipoDe(x)) || 0) + 1);
     const hay = TIPOS_RESERVA.filter(([t]) => cuantas.has(t));
     if (!cuantas.has(estado.tipoReservas)) estado.tipoReservas = 'todas';
-    const caja = $('[data-tipo-reservas]');
-    caja.hidden = hay.length < 2;
-    caja.replaceChildren(...[['todas', 'Todas', lista.length], ...hay.map(([t, texto]) => [t, texto, cuantas.get(t)])].map(([t, texto, n]) =>
-      el('button', { type: 'button', 'data-tipo': t, 'aria-pressed': String(estado.tipoReservas === t) }, texto, el('span', { class: 'filtros__n', text: String(n) }))));
+    $('[data-tipo-caja]').hidden = hay.length < 2;
+    const sel = $('[data-tipo-reservas]');
+    sel.replaceChildren(...[['todas', 'Todas', lista.length], ...hay.map(([t, texto]) => [t, texto, cuantas.get(t)])].map(([t, texto, n]) =>
+      el('option', { value: t, text: `${texto} (${n})` })));
+    sel.value = estado.tipoReservas;
     return estado.tipoReservas === 'todas' ? lista : lista.filter((x) => tipoDe(x) === estado.tipoReservas);
   }
-  $('[data-tipo-reservas]').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    estado.tipoReservas = b.dataset.tipo;
+  $('[data-tipo-reservas]').addEventListener('change', (e) => {
+    estado.tipoReservas = e.target.value;
     renderReservas().catch((err) => toast(err.message, { error: true }));
   });
 

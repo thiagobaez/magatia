@@ -93,7 +93,10 @@
             <button type="button" data-filtro="canceladas" aria-pressed="false">Canceladas</button>
           </div>
         </div>
-        <div class="filtros filtros--tipo" data-tipo-reservas role="group" aria-label="Tipo" hidden></div>
+        <div class="filtro-tipo" data-tipo-caja hidden>
+          <label for="tipo-reservas">Mostrar</label>
+          <select id="tipo-reservas" data-tipo-reservas></select>
+        </div>
         <ul class="lista" data-lista-reservas></ul>
       </div>
     </section>
