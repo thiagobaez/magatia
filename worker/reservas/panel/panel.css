@@ -809,12 +809,16 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 
 /* Contraseña con botón para verla */
 .clave { position: relative; }
-.clave input { padding-right: 88px; }
+.clave input { padding-right: 52px; }
 .clave__ver {
-  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
-  min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px;
-  background: none; color: #7a5d12; font: 600 .9rem var(--fuente); cursor: pointer;
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: var(--tinta-suave); cursor: pointer;
 }
+/* Ojito: abierto para mostrarla; tachado cuando ya se ve (tocarlo la oculta) */
+.clave__ojo { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.clave__tachado { display: none; }
+.clave__ver[aria-pressed="true"] .clave__tachado { display: inline; }
 .clave__ver:focus-visible { outline: 2px solid var(--dorado); outline-offset: 1px; }
 
 /* Renglones: el mismo formato en todo el panel. Cada renglón dice qué es y,

@@ -44,10 +44,12 @@
     const antes = btn.textContent;
     btn.disabled = true;
     btn.classList.add('is-ocupado');
-    btn.replaceChildren(el('span', { class: 'girando', 'aria-hidden': 'true' }), texto);
+    btn.replaceChildren(el('span', { class: 'girando', 'aria-hidden': 'true' }), ...(texto ? [texto] : []));
+    if (!texto) btn.setAttribute('aria-busy', 'true');
     return () => {
       btn.disabled = false;
       btn.classList.remove('is-ocupado');
+      btn.removeAttribute('aria-busy');
       btn.textContent = antes;
     };
   }
@@ -334,7 +336,7 @@
     const input = $('#password');
     const ver = input.type === 'password';
     input.type = ver ? 'text' : 'password';
-    e.currentTarget.textContent = ver ? 'Ocultar' : 'Ver';
+    e.currentTarget.setAttribute('aria-label', ver ? 'Ocultar la contraseña' : 'Mostrar la contraseña');
     e.currentTarget.setAttribute('aria-pressed', String(ver));
     input.focus();
   });
@@ -342,9 +344,9 @@
   $('[data-login]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('[data-login-msg]');
-    const btn = e.target.querySelector('button');
+    const btn = e.target.querySelector('button[type="submit"]');
     msg.textContent = '';
-    const listo = ocupado(btn, 'Ingresando…');
+    const listo = ocupado(btn, ''); // solo la ruedita
     try {
       await api('POST', '/ingresar', { password: $('#password').value });
     } catch (err) {
@@ -354,7 +356,7 @@
     }
     $('#password').value = '';
     $('#password').type = 'password';
-    $('[data-ver-clave]').textContent = 'Ver';
+    $('[data-ver-clave]').setAttribute('aria-label', 'Mostrar la contraseña');
     $('[data-ver-clave]').setAttribute('aria-pressed', 'false');
     mostrarArranque();
     try {
