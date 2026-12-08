@@ -677,7 +677,7 @@ func TestDatosAirbnb(t *testing.T) {
 	if code := e.pedir("PUT", "/api/admin/airbnb/no%20vale", datos, nil); code != http.StatusBadRequest {
 		t.Fatalf("clave inválida: %d", code)
 	}
-	if code := e.pedir("PUT", "/api/admin/airbnb/HMABC123", DatosAirbnb{Personas: 9}, nil); code != http.StatusBadRequest {
+	if code := e.pedir("PUT", "/api/admin/airbnb/HMABC123", DatosAirbnb{Personas: maxPersonas + 1}, nil); code != http.StatusBadRequest {
 		t.Fatalf("personas de más: %d", code)
 	}
 	e.pedir("GET", "/api/admin/reservas", nil, &lista)

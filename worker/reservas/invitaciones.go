@@ -651,7 +651,7 @@ func (in *RespuestaHuesped) limpiar(inv Invitacion, res Reserva) string {
 		in.Acompanantes[n].NoVino = false
 	}
 	esperados := res.Personas - 1
-	if res.Personas == 0 && len(in.Acompanantes) <= 5 {
+	if res.Personas == 0 && len(in.Acompanantes) <= maxPersonas-1 {
 		esperados = len(in.Acompanantes)
 	}
 	if len(in.Acompanantes) != esperados {

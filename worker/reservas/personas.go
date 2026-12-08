@@ -25,7 +25,7 @@ const (
 	DocCedula    = "cedula" // documento de identidad de otro país
 )
 
-const maxPersonas = 6
+const maxPersonas = 10
 
 func esArgentino(nacionalidad string) bool { return nacionalidad == "" || nacionalidad == "AR" }
 

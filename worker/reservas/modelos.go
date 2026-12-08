@@ -367,8 +367,8 @@ func limpiarReserva(r *Reserva) string {
 	if n := r.Noches(); n > maxNoches {
 		return fmt.Sprintf("La reserva no puede tener más de %d noches.", maxNoches)
 	}
-	if r.Personas < 0 || r.Personas > 6 {
-		return "La cantidad de personas tiene que ser de 1 a 6."
+	if r.Personas < 0 || r.Personas > maxPersonas {
+		return fmt.Sprintf("La cantidad de personas tiene que ser de 1 a %d.", maxPersonas)
 	}
 	if r.Precio < 0 || r.Precio > 1_000_000_000 {
 		return "Revisá el precio."

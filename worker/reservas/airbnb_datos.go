@@ -208,8 +208,8 @@ func limpiarDatosAirbnb(x *DatosAirbnb) string {
 		return "El teléfono es muy largo."
 	case utf8.RuneCountInString(x.Nota) > 1000:
 		return "La nota es muy larga (máximo 1000 caracteres)."
-	case x.Personas < 0 || x.Personas > 6:
-		return "La cantidad de personas tiene que ser de 1 a 6."
+	case x.Personas < 0 || x.Personas > maxPersonas:
+		return fmt.Sprintf("La cantidad de personas tiene que ser de 1 a %d.", maxPersonas)
 	}
 	return ""
 }

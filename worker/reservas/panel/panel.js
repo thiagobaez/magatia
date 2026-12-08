@@ -65,6 +65,7 @@
     setTimeout(() => { a.hidden = true; a.classList.remove('is-saliendo'); }, 350);
   }
 
+  const MAX_PERSONAS = 10; // como mucho, igual que el servidor
   const DIRECCION = 'Ituzaingó 836, La Paz, Entre Ríos';
   const MAPA = 'https://maps.app.goo.gl/3a1MSE8tu7v3yhep8';
 
@@ -1688,7 +1689,7 @@
     const h = r.huesped || {};
     pe = [{ nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado }];
     for (const a of d.acompanantes || []) pe.push({ ...a, nacionalidad: a.nacionalidad || 'AR', verificado: !!a.verificado });
-    while (pe.length < Math.min(r.personas || 1, 6)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '', sexo: '' });
+    while (pe.length < Math.min(r.personas || 1, MAX_PERSONAS)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '', sexo: '' });
     $('[data-pe-ayuda]').textContent = 'De cada persona, elegí su nacionalidad, poné su DNI y elegí su sexo: el nombre se completa solo con el de AFIP.';
     $('[data-pe-error]').hidden = true;
     pasoPe('lista');
@@ -1710,7 +1711,7 @@
       quitar: n > 0 ? () => { leerPe(); pe.splice(n, 1); pintarPe(); } : null,
     }));
     $('[data-pe-lista]').replaceChildren(...filasPe.map((f) => f.caja));
-    $('[data-pe-agregar]').hidden = pe.length >= 6;
+    $('[data-pe-agregar]').hidden = pe.length >= MAX_PERSONAS;
   }
 
   // Una persona, igual que en el link del huésped: nacionalidad, documento

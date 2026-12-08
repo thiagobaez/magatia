@@ -624,7 +624,7 @@ type respuestaPadron struct {
 	Disponible bool              `json:"disponible"`
 }
 
-const maxDNIsPorPedido = 6
+const maxDNIsPorPedido = maxPersonas
 
 // padronPanel atiende POST /api/admin/padron (con sesión).
 func (s *Server) padronPanel(w http.ResponseWriter, r *http.Request, cfg Config, db DB) {
@@ -643,7 +643,7 @@ func (s *Server) padronPanel(w http.ResponseWriter, r *http.Request, cfg Config,
 // Límites de la consulta desde el link del huésped: alcanza de sobra para
 // corregir varias veces, pero no para usar el link como buscador de nombres.
 const (
-	maxPadronPorLink = 15 // pedidos por día (cada uno, hasta 6 DNI)
+	maxPadronPorLink = 15 // pedidos por día (cada uno, un DNI por persona)
 	maxPadronPorIP   = 30 // pedidos por hora
 )
 

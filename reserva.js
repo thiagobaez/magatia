@@ -349,7 +349,7 @@
       ? 'De cada persona, elegí su nacionalidad, poné su DNI y elegí su sexo: el nombre lo completamos nosotros.'
       : 'De cada persona, elegí su nacionalidad, poné su documento y elegí su sexo.';
     $('[data-personas]').replaceChildren(...personas.map(filaPersona));
-    $('[data-agregar-persona]').hidden = !tiene('acompanantes') || v.personas > 0 || personas.length >= 6;
+    $('[data-agregar-persona]').hidden = !tiene('acompanantes') || v.personas > 0 || personas.length >= 10; // como mucho 10 personas, igual que el servidor
   }
 
   // Lee lo que escribieron en las filas del paso 1
