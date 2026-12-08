@@ -287,7 +287,8 @@ func (d DB) buscarPersonas(ctx context.Context, q, hoy string, limite int) ([]Pe
 			if id, ok := strings.CutPrefix(c, "h:"); ok {
 				for _, h := range hs {
 					if strconv.FormatInt(h.ID, 10) == id {
-						out = append(out, PersonaResumen{Clave: c, Nombre: h.Nombre, Email: h.Email, Telefono: h.Telefono, HuespedID: h.ID})
+						out = append(out, PersonaResumen{Clave: c, Nombre: h.Nombre, Email: h.Email, Telefono: h.Telefono,
+							Nacimiento: h.Nacimiento, HuespedID: h.ID})
 					}
 				}
 			}

@@ -575,7 +575,7 @@ type VistaInvitacion struct {
 	Sexo            string        `json:"sexo"`
 	Verificado      bool          `json:"verificado"` // el nombre salió del padrón
 	Nacimiento      string        `json:"nacimiento,omitempty"`
-	Padron          bool          `json:"padron"`     // se puede buscar el nombre por DNI
+	Padron          bool          `json:"padron"` // se puede buscar el nombre por DNI
 	Patente         string        `json:"patente"`
 	Llegada         string        `json:"llegada"`
 	Salida          string        `json:"salida"`

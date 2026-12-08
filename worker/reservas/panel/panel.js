@@ -2536,9 +2536,9 @@
     tb.replaceChildren(...personas.map((p) => el('tr', { onclick: () => abrirExpediente(p.clave) },
       el('th', { scope: 'row' }, el('button', { type: 'button', class: 'tabla__abrir', text: p.nombre, onclick: (e) => { e.stopPropagation(); abrirExpediente(p.clave); } })),
       celda(p.dni ? documentoTexto(p) : ''),
+      celda(p.nacimiento ? nacimientoTexto(p.nacimiento) : ''),
       celda(p.telefono),
       celda(p.email),
-      celda(vinoTexto(p)),
       el('td', {}, el('button', {
         type: 'button', class: 'btn-texto', text: 'Editar', 'aria-label': `Modificar los datos de ${p.nombre}`,
         onclick: (e) => { e.stopPropagation(); abrirHuesped(p); },
