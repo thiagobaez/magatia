@@ -857,6 +857,7 @@
         ? (estado.persona.nombre ? '' : 'Escribí el nombre del huésped.')
         : problemaPersona(estado.persona, 'del huésped', { docOpcional: true, sexoObligatorio: false });
       if (problema) return mal(problema, filaR.nombre.closest('.campo').hidden ? null : filaR.nombre);
+      if (!Number(campo('personas').value)) return mal('Elegí cuántas personas vienen.', campo('personas'));
     }
     return true;
   }
@@ -2744,6 +2745,13 @@
   formA2.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = formA2.elements;
+    if (!Number(f.personas.value)) {
+      const p = $('[data-error-airbnb]');
+      p.textContent = 'Elegí cuántas personas vienen.';
+      p.hidden = false;
+      f.personas.focus();
+      return;
+    }
     const body = { nombre: f.nombre.value, personas: Number(f.personas.value) || 0, telefono: f.telefono.value, nota: f.nota.value };
     const listo = ocupado(e.submitter || formA2.querySelector('[type=submit]'), 'Guardando…');
     try {
