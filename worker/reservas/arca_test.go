@@ -6,7 +6,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
-	"encoding/json"
 	"encoding/pem"
 	"encoding/xml"
 	"html"
@@ -297,7 +296,7 @@ func TestPadronEnElLink(t *testing.T) {
 	p = respuestaPadron{}
 	e.pedir("POST", "/api/admin/padron", map[string]any{"dnis": []string{"5927214", "04234268", "6.111.222", "7333444"}}, &p)
 	if r := p.Resultados; len(r) != 4 || r[0].Nombre != "Oscar Alberto Gomez" || r[0].ElegirSexo || len(r[0].Opciones) != 1 || r[0].Opciones[0].Sexo != "M" || r[1].Encontrado ||
-		r[2].Encontrado || !r[2].ElegirSexo || len(r[2].Opciones) != 2 || r[2].Opciones[0] != (OpcionPadron{"F", "Elena Vera"}) ||
+		r[2].Encontrado || !r[2].ElegirSexo || len(r[2].Opciones) != 2 || r[2].Opciones[0] != (OpcionPadron{"F", "Elena Vera", "1952-07-08"}) ||
 		r[3].Encontrado || r[3].ElegirSexo {
 		t.Fatalf("documentos viejos: %+v", p.Resultados)
 	}
@@ -437,23 +436,39 @@ func TestNacimientoDelPadron(t *testing.T) {
 		t.Fatalf("expediente de una acompañante: %+v", ex.Persona)
 	}
 
-	// El link del huésped no muestra la fecha y lo que mande no cuenta
+	// El link del huésped muestra la fecha (para confirmar quién es) y lo que mande no cuenta
 	var creada respuestaInvitacion
 	e.pedir("POST", "/api/admin/reservas/"+id+"/invitacion", map[string]any{"secciones": []string{"acompanantes"}, "alCompletar": "pendiente", "enviarPor": "link"}, &creada)
 	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
-	var crudo map[string]any
-	e.pedir("GET", "/api/invitacion/"+token, nil, &crudo)
-	if b, _ := json.Marshal(crudo); strings.Contains(string(b), "nacimiento") || strings.Contains(string(b), "1981") {
-		t.Fatalf("el link muestra la fecha de nacimiento: %s", b)
+	var vl VistaInvitacion
+	e.pedir("GET", "/api/invitacion/"+token, nil, &vl)
+	if vl.Nacimiento != "1983-05-14" || len(vl.Acompanantes) != 3 || vl.Acompanantes[0].Nacimiento != "1981-11-02" {
+		t.Fatalf("el link: %+v", vl)
+	}
+	var pl respuestaPadron
+	e.pedir("POST", "/api/invitacion/"+token+"/padron", map[string]any{"dnis": []string{"6111222", "30123456"}, "sexos": []string{"F", "M"}}, &pl)
+	if r := pl.Resultados; r[0].Nacimiento != "1952-07-08" || r[1].Nacimiento != "1983-05-14" {
+		t.Fatalf("padrón en el link: %+v", r)
 	}
 	datos := map[string]any{"sexo": "M", "dni": "30123456", "nacionalidad": "AR", "telefono": "+54 343 4123456", "email": "juan@example.com",
 		"nacimiento": "1999-09-09",
 		"acompanantes": []map[string]string{{"sexo": "F", "dni": "28999111", "nacimiento": "1999-09-09"}, {"sexo": "F", "dni": "6111222"},
 			{"sexo": "F", "dni": "C1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva", "nacimiento": "1999-09-09"}}}
+	e.ultimosMails()
 	if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != 200 {
 		t.Fatalf("completar el link: %d", code)
 	}
 	revisar("desde el link")
+	// Los mails (al dueño y la copia al huésped) traen la fecha abajo del documento
+	mails := e.ultimosMails()
+	if len(mails) == 0 {
+		t.Fatal("no salió ningún mail")
+	}
+	for _, m := range mails {
+		if !strings.Contains(m.Text, "Fecha de nacimiento") || !strings.Contains(m.Text, "14/05/1983") || !strings.Contains(m.Text, "fecha de nacimiento 02/11/1981") {
+			t.Fatalf("mail %q sin las fechas:\n%s", m.Subject, m.Text)
+		}
+	}
 
 	// ARCA no responde: lo que ya estaba queda
 	arca.caido.Store(true)

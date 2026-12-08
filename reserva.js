@@ -217,6 +217,11 @@
     return '';
   }
   const conPuntos = (d) => soloNumeros(d).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  // Fecha de nacimiento: "1983-05-14" → "14/05/1983"
+  const fechaNacimiento = (s) => s.split('-').reverse().join('/');
+  // Nombre, documento y, abajo, la fecha de nacimiento (si se sabe)
+  const datosPersona = (p) => [el('strong', { text: p.nombre }), el('span', { text: documento(p) }),
+    p.nacimiento ? el('span', { text: `Fecha de nacimiento: ${fechaNacimiento(p.nacimiento)}` }) : null];
   const documento = (p) => (esAR(p)
     ? `DNI ${conPuntos(p.dni)}`
     : `${p.tipoDoc === 'cedula' ? 'Documento' : 'Pasaporte'} ${p.dni}${p.nacionalidad ? ` (${paisISO(p.nacionalidad).nombre})` : ''}`);
@@ -288,7 +293,7 @@
   // Las personas que ya están cargadas en la reserva
   function personasDeVista() {
     const v = vista;
-    personas = [{ nombre: v.nombre || '', dni: v.dni || '', nacionalidad: v.nacionalidad || 'AR', tipoDoc: v.tipoDoc || '', sexo: v.sexo || '', verificado: v.verificado }];
+    personas = [{ nombre: v.nombre || '', dni: v.dni || '', nacionalidad: v.nacionalidad || 'AR', tipoDoc: v.tipoDoc || '', sexo: v.sexo || '', verificado: v.verificado, nacimiento: v.nacimiento || '' }];
     if (tiene('acompanantes')) {
       for (const a of v.acompanantes) personas.push({ ...a, nacionalidad: a.nacionalidad || 'AR', verificado: !!a.verificado });
       const total = v.personas > 0 ? v.personas : personas.length;
@@ -361,7 +366,7 @@
       const dni = nac === 'AR' ? soloNumeros($('[data-p="dniAR"]', fila).value).replace(/^0+/, '') : $('[data-p="dniExt"]', fila).value.trim().toUpperCase();
       const elegido = fila.querySelector('[data-p="sexo"] [aria-pressed="true"]');
       const sexo = elegido ? elegido.dataset.sexo : '';
-      if (nac !== p.nacionalidad || dni !== p.dni || sexo !== p.sexo) p.verificado = false;
+      if (nac !== p.nacionalidad || dni !== p.dni || sexo !== p.sexo) { p.verificado = false; p.nacimiento = ''; }
       p.sexo = sexo;
       if (nac === 'AR' && (p.nacionalidad !== 'AR' || dni !== p.dni)) p.nombre = '';
       p.nacionalidad = nac;
@@ -412,7 +417,7 @@
         const r = await pedir('POST', '/padron', { dnis: buscar.map((p) => p.dni), sexos: buscar.map((p) => p.sexo) });
         disponible = r.disponible;
         r.resultados.forEach((x, i) => {
-          if (x.encontrado) { buscar[i].nombre = x.nombre; buscar[i].verificado = true; }
+          if (x.encontrado) { buscar[i].nombre = x.nombre; buscar[i].nacimiento = x.nacimiento || ''; buscar[i].verificado = true; }
           buscar[i].noCoincide = !!x.noCoincide; // el número es de una persona del otro sexo
         });
       } catch (err) {
@@ -436,7 +441,7 @@
     $('[data-error-confirmar]').hidden = true;
     $('[data-confirmar]').replaceChildren(...personas.map((p, n) => {
       if (p.verificado || !esAR(p)) {
-        return el('li', {}, el('strong', { text: p.nombre }), el('span', { text: documento(p) }));
+        return el('li', {}, ...datosPersona(p));
       }
       let aviso = `${documento(p)}. Nombre y apellido:`;
       if (vista.padron && disponible) aviso = `No encontramos el nombre del ${documento(p)}. Si el DNI está bien, escribí su nombre y apellido:`;
@@ -468,8 +473,7 @@
   // --- Paso 3: el resto. Arriba, quiénes vienen
 
   function pintarResumenPersonas() {
-    $('[data-resumen-personas]').replaceChildren(...personas.map((p) => el('li', {},
-      el('strong', { text: p.nombre }), el('span', { text: documento(p) }))));
+    $('[data-resumen-personas]').replaceChildren(...personas.map((p) => el('li', {}, ...datosPersona(p))));
   }
 
   $('[data-cambiar-personas]').addEventListener('click', () => { pintarPersonas(); etapa('personas'); });

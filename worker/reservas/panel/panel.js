@@ -145,13 +145,8 @@
     const d = aFecha(s);
     return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`;
   }
-  // Fecha de nacimiento (de AFIP) con la edad: "14 de mayo de 1983 (43 años)"
-  function nacimientoTexto(s) {
-    const [y, m, d] = s.split('-').map(Number);
-    const [hy, hm, hd] = hoy().split('-').map(Number);
-    const edad = hy - y - (hm < m || (hm === m && hd < d) ? 1 : 0);
-    return `${d} de ${MESES[m - 1]} de ${y} (${plural(edad, 'año', 'años').replace(' ', '\u00a0')})`;
-  }
+  // Fecha de nacimiento (de AFIP), igual en todos lados: "1983-05-14" → "14/05/1983"
+  const nacimientoTexto = (s) => s.split('-').reverse().join('/');
   function momento(rfc) {
     const d = new Date(rfc);
     if (isNaN(d)) return '';
@@ -897,7 +892,7 @@
   // El huésped de la reserva: los mismos campos que en el link
   let filaR = null;
   function pintarPersonaR(h) {
-    estado.persona = { nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado };
+    estado.persona = { nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado, nacimiento: h.nacimiento || '' };
     filaR = campoPersona(estado.persona, { id: 'r', docOpcional: true, alCambiarDoc: yaVino, conNombre: [$('[data-sugerencias]')] });
     filaR.nombre.addEventListener('input', sugerirFichas);
     $('[data-r-persona]').replaceChildren(filaR.caja);
@@ -1526,7 +1521,7 @@
       wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
     filas.push(fila('Mail', h.email ? el('a', { href: `mailto:${h.email}`, text: h.email }) : sinCargar()));
     filas.push(fila('Documento', h.dni ? documentoTexto(h) : sinCargar()));
-    if (h.nacimiento) filas.push(fila('Nacimiento', nacimientoTexto(h.nacimiento)));
+    if (h.nacimiento) filas.push(fila('Fecha de nacimiento', nacimientoTexto(h.nacimiento)));
     filas.push(fila('Patente', h.patente || sinCargar()));
     if (info.conDatos && info.conDatos.horaLlegada) filas.push(fila('Llega a las', info.conDatos.horaLlegada));
     if (info.conDatos && info.conDatos.normasAceptadas) filas.push(fila('Normas', `Las aceptó el ${cuando(info.conDatos.normasAceptadas)}`));
@@ -1569,7 +1564,8 @@
       return el('li', {}, cx ? el('button', { type: 'button', class: 'persona-x__nombre', text: x.nombre, onclick: () => abrirExpediente(cx) }) : el('b', { text: x.nombre }),
         x.dni ? `, ${documentoTexto(x)}` : ', sin documento', extra || '',
         x.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : '',
-        a && extra === undefined ? el('button', { type: 'button', class: 'vuelve', text: `ya vino ${vecesTexto(a.veces)}`, onclick: () => abrirExpediente(a.clave) }) : '');
+        a && extra === undefined ? el('button', { type: 'button', class: 'vuelve', text: `ya vino ${vecesTexto(a.veces)}`, onclick: () => abrirExpediente(a.clave) }) : '',
+        x.nacimiento ? el('span', { class: 'persona__nac', text: `Fecha de nacimiento: ${nacimientoTexto(x.nacimiento)}` }) : '');
     };
     const partes = [el('ol', { class: 'personas' }, persona({ ...h, nombre: h.nombre || nombreDe(r) }, ' (reservó)'), acomp.map((x) => persona(x)))];
     if (r.estado !== 'cancelada') {
@@ -1704,7 +1700,7 @@
   function abrirPersonas() {
     const { r, d } = ficha;
     const h = r.huesped || {};
-    pe = [{ nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado }];
+    pe = [{ nombre: h.nombre || '', dni: h.dni || '', nacionalidad: h.nacionalidad || 'AR', tipoDoc: h.tipoDoc || '', sexo: h.sexo || '', verificado: !!h.verificado, nacimiento: h.nacimiento || '' }];
     for (const a of d.acompanantes || []) pe.push({ ...a, nacionalidad: a.nacionalidad || 'AR', verificado: !!a.verificado });
     while (pe.length < Math.min(r.personas || 1, MAX_PERSONAS)) pe.push({ nombre: '', dni: '', nacionalidad: 'AR', tipoDoc: '', sexo: '' });
     $('[data-pe-ayuda]').textContent = 'De cada persona, elegí su nacionalidad, poné su DNI y elegí su sexo: el nombre se completa solo con el de AFIP.';
@@ -1776,9 +1772,11 @@
         // Si no se había elegido el sexo y AFIP lo sabe, queda puesto
         if (!p.sexo && q.sexo) p.sexo = q.sexo;
         p.nombre = q.nombre;
+        p.nacimiento = q.nacimiento || '';
         p.verificado = true;
       } else if (p.verificado) {
         p.nombre = '';
+        p.nacimiento = '';
         p.verificado = false;
       }
       nombre.value = p.nombre;
@@ -1810,7 +1808,8 @@
         afip.hidden = false;
         nombreCampo.hidden = false;
       } else if (p.verificado && p.nombre) {
-        afip.replaceChildren(el('span', { class: 'afip', text: 'según AFIP' }), ' ', el('b', { text: p.nombre }));
+        afip.replaceChildren(el('span', { class: 'afip', text: 'según AFIP' }), ' ', el('b', { text: p.nombre }),
+          p.nacimiento ? el('span', { class: 'persona__nac', text: `Fecha de nacimiento: ${nacimientoTexto(p.nacimiento)}` }) : '');
         afip.hidden = false;
         nombreCampo.hidden = true;
       } else if (p.buscando) {
@@ -1832,6 +1831,7 @@
     const buscar = () => {
       buscado = p.dni;
       p.verificado = false;
+      p.nacimiento = '';
       p.noEsta = false;
       p.sinAFIP = false;
       p.opciones = null;
@@ -2590,7 +2590,7 @@
     // Siempre los mismos datos; lo que no se cargó (por ejemplo, el mail de
     // un acompañante) aparece con un guion
     const filas = [filaX('Nacionalidad', nacionalidadTexto(p)), filaX('Documento', p.dni ? documentoTexto(p) : '—'),
-      filaX('Nacimiento', p.nacimiento ? nacimientoTexto(p.nacimiento) : '—')];
+      filaX('Fecha de nacimiento', p.nacimiento ? nacimientoTexto(p.nacimiento) : '—')];
     if (p.telefono) {
       const wa = linkWhatsApp(p.telefono);
       filas.push(filaX('Teléfono', el('a', { href: `tel:${p.telefono.replace(/[^\d+]/g, '')}`, text: p.telefono }),
@@ -2699,7 +2699,7 @@
   // Todos tienen los mismos datos, hayan reservado o venido de acompañante.
   // alGuardar recibe la clave nueva (cambia si se corrige el documento).
   function abrirHuesped(p, alGuardar) {
-    huespedActual = { clave: p.clave, alGuardar, persona: { nombre: p.nombre || '', dni: p.dni || '', nacionalidad: p.nacionalidad || 'AR', tipoDoc: p.tipoDoc || '', sexo: p.sexo || '', verificado: !!p.verificado } };
+    huespedActual = { clave: p.clave, alGuardar, persona: { nombre: p.nombre || '', dni: p.dni || '', nacionalidad: p.nacionalidad || 'AR', tipoDoc: p.tipoDoc || '', sexo: p.sexo || '', verificado: !!p.verificado, nacimiento: p.nacimiento || '' } };
     huespedActual.fila = campoPersona(huespedActual.persona, { id: 'h', docOpcional: true });
     $('[data-h-persona]').replaceChildren(huespedActual.fila.caja);
     for (const k of ['email', 'telefono', 'patente', 'notas']) formH.elements[k].value = p[k] || '';

@@ -777,6 +777,8 @@ body:has(.fab:not([hidden])) main { padding-bottom: 84px; }
 /* Marca de que el nombre salió del padrón de AFIP */
 .afip { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #e6f2ea; color: #1d5235; font-size: .74rem; font-weight: 700; vertical-align: 2px; }
 .persona__afip .afip { margin-left: 0; }
+/* Fecha de nacimiento, abajo del nombre y el documento */
+.persona__nac { display: block; color: var(--tinta-suave); font-size: .9rem; }
 
 /* "Ya vino antes" en la reserva y en el expediente */
 .ficha__vuelve { display: block; margin: 10px 0 0; padding: 0; border: 0; background: none; color: var(--dorado); font: 600 .92rem var(--fuente); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

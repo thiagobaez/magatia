@@ -260,10 +260,22 @@ func conPuntos(d string) string {
 }
 
 func (p Acompanante) texto() string {
-	if t := documentoTexto(p.Nacionalidad, p.TipoDoc, p.DNI); t != "" {
-		return p.Nombre + ", " + t
+	t := p.Nombre
+	if d := documentoTexto(p.Nacionalidad, p.TipoDoc, p.DNI); d != "" {
+		t += ", " + d
 	}
-	return p.Nombre
+	if p.Nacimiento != "" {
+		t += ", fecha de nacimiento " + fechaNacimiento(p.Nacimiento)
+	}
+	return t
+}
+
+// fechaNacimiento: "1983-05-14" → "14/05/1983".
+func fechaNacimiento(s string) string {
+	if len(s) != 10 {
+		return s
+	}
+	return s[8:10] + "/" + s[5:7] + "/" + s[0:4]
 }
 
 // ---------------------------------------------------------------------------

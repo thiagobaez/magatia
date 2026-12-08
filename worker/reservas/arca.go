@@ -54,6 +54,7 @@ var errPadronNoDisponible = errors.New("padrón no disponible")
 type ResultadoPadron struct {
 	DNI        string         `json:"dni"`
 	Nombre     string         `json:"nombre,omitempty"`
+	Nacimiento string         `json:"nacimiento,omitempty"` // AAAA-MM-DD, de la persona encontrada
 	Encontrado bool           `json:"encontrado"`
 	ElegirSexo bool           `json:"elegirSexo,omitempty"`
 	NoCoincide bool           `json:"noCoincide,omitempty"`
@@ -62,8 +63,9 @@ type ResultadoPadron struct {
 
 // OpcionPadron: una persona con ese número. Sexo: "F", "M" o "" (no se sabe).
 type OpcionPadron struct {
-	Sexo   string `json:"sexo"`
-	Nombre string `json:"nombre"`
+	Sexo       string `json:"sexo"`
+	Nombre     string `json:"nombre"`
+	Nacimiento string `json:"nacimiento,omitempty"` // AAAA-MM-DD
 }
 
 // datoPadron: lo que dice ARCA de un número. O una persona (con su sexo, si
@@ -110,9 +112,9 @@ func (d datoPadron) otroSexo(sexo string) bool {
 func (d datoPadron) opciones() []OpcionPadron {
 	switch {
 	case d.Nombre != "":
-		return []OpcionPadron{{d.Sexo, d.Nombre}}
+		return []OpcionPadron{{d.Sexo, d.Nombre, d.Nacimiento}}
 	case d.dosPersonas():
-		return []OpcionPadron{{"F", d.PorSexo["F"]}, {"M", d.PorSexo["M"]}}
+		return []OpcionPadron{{"F", d.PorSexo["F"], d.NacPorSexo["F"]}, {"M", d.PorSexo["M"], d.NacPorSexo["M"]}}
 	}
 	return nil
 }
@@ -560,6 +562,7 @@ func (s *Server) buscarVarios(ctx context.Context, cfg Config, db DB, dnis, sexo
 			}
 			r.Nombre = dato.nombreElegido(sexo)
 			r.Encontrado = r.Nombre != ""
+			r.Nacimiento = dato.nacimientoElegido(sexo)
 			r.ElegirSexo = dato.dosPersonas() && !r.Encontrado
 			r.NoCoincide = dato.otroSexo(sexo)
 			if conOpciones {

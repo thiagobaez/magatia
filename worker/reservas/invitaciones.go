@@ -134,7 +134,7 @@ type Acompanante struct {
 	TipoDoc      string `json:"tipoDoc,omitempty"`
 	Sexo         string `json:"sexo,omitempty"` // F | M
 	Verificado   string `json:"verificado,omitempty"`
-	Nacimiento   string `json:"nacimiento,omitempty"` // AAAA-MM-DD, del padrón de ARCA (el huésped no la ve)
+	Nacimiento   string `json:"nacimiento,omitempty"` // AAAA-MM-DD, del padrón de ARCA (lo que mande el huésped no cuenta)
 	NoVino       bool   `json:"noVino,omitempty"`     // se marcó que no vino
 }
 
@@ -574,6 +574,7 @@ type VistaInvitacion struct {
 	TipoDoc         string        `json:"tipoDoc"`
 	Sexo            string        `json:"sexo"`
 	Verificado      bool          `json:"verificado"` // el nombre salió del padrón
+	Nacimiento      string        `json:"nacimiento,omitempty"`
 	Padron          bool          `json:"padron"`     // se puede buscar el nombre por DNI
 	Patente         string        `json:"patente"`
 	Llegada         string        `json:"llegada"`
@@ -953,6 +954,7 @@ func (s *Server) responderVista(w http.ResponseWriter, ctx context.Context, db D
 	if h := res.Huesped; h != nil {
 		v.Nombre, v.Email, v.Telefono, v.DNI, v.Patente = h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente
 		v.Nacionalidad, v.TipoDoc, v.Sexo, v.Verificado = h.Nacionalidad, h.TipoDoc, h.Sexo, h.Verificado != ""
+		v.Nacimiento = h.Nacimiento
 	}
 	v.Padron = s.Config().PadronActivo()
 	if inv.Tiene(SeccionPago) {
@@ -963,10 +965,6 @@ func (s *Server) responderVista(w http.ResponseWriter, ctx context.Context, db D
 	}
 	if inv.Tiene(SeccionAcompanantes) {
 		if acomp, err := db.Acompanantes(ctx, res.ID); err == nil {
-			// La fecha de nacimiento sale de ARCA: el huésped no la ve
-			for n := range acomp {
-				acomp[n].Nacimiento = ""
-			}
 			v.Acompanantes = acomp
 		}
 	}
@@ -1138,7 +1136,11 @@ func bloquesDatos(r Reserva, inv Invitacion, acomp []Acompanante) []BloqueMail {
 	if r.Huesped != nil {
 		h = *r.Huesped
 	}
-	datos := []string{"Nombre: " + h.Nombre, "Documento: " + documentoTexto(h.Nacionalidad, h.TipoDoc, h.DNI), "Teléfono: " + h.Telefono, "Mail: " + h.Email}
+	datos := []string{"Nombre: " + h.Nombre, "Documento: " + documentoTexto(h.Nacionalidad, h.TipoDoc, h.DNI)}
+	if h.Nacimiento != "" {
+		datos = append(datos, "Fecha de nacimiento: "+fechaNacimiento(h.Nacimiento))
+	}
+	datos = append(datos, "Teléfono: "+h.Telefono, "Mail: "+h.Email)
 	if h.Patente != "" {
 		datos = append(datos, "Patente: "+h.Patente)
 	}
@@ -1219,9 +1221,11 @@ func mailDatosAlDueno(r Reserva, inv Invitacion, acomp []Acompanante, primera, c
 	m.Filas = []FilaMail{
 		{Etiqueta: "Estadía", Valor: fmt.Sprintf("%s al %s", fechaCorta(r.Llegada), fechaCorta(r.Salida))},
 		{Etiqueta: "Documento", Valor: documentoTexto(h.Nacionalidad, h.TipoDoc, h.DNI)},
-		{Etiqueta: "Teléfono", Valor: h.Telefono},
-		{Etiqueta: "Mail", Valor: h.Email},
 	}
+	if h.Nacimiento != "" {
+		m.Filas = append(m.Filas, FilaMail{Etiqueta: "Fecha de nacimiento", Valor: fechaNacimiento(h.Nacimiento)})
+	}
+	m.Filas = append(m.Filas, FilaMail{Etiqueta: "Teléfono", Valor: h.Telefono}, FilaMail{Etiqueta: "Mail", Valor: h.Email})
 	if h.Patente != "" {
 		m.Filas = append(m.Filas, FilaMail{Etiqueta: "Patente", Valor: h.Patente})
 	}
