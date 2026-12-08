@@ -1564,8 +1564,7 @@
       return el('li', {}, cx ? el('button', { type: 'button', class: 'persona-x__nombre', text: x.nombre, onclick: () => abrirExpediente(cx) }) : el('b', { text: x.nombre }),
         x.dni ? `, ${documentoTexto(x)}` : ', sin documento', extra || '',
         x.verificado ? el('span', { class: 'afip', text: 'según AFIP' }) : '',
-        a && extra === undefined ? el('button', { type: 'button', class: 'vuelve', text: `ya vino ${vecesTexto(a.veces)}`, onclick: () => abrirExpediente(a.clave) }) : '',
-        x.nacimiento ? el('span', { class: 'persona__nac', text: `Fecha de nacimiento: ${nacimientoTexto(x.nacimiento)}` }) : '');
+        a && extra === undefined ? el('button', { type: 'button', class: 'vuelve', text: `ya vino ${vecesTexto(a.veces)}`, onclick: () => abrirExpediente(a.clave) }) : '');
     };
     const partes = [el('ol', { class: 'personas' }, persona({ ...h, nombre: h.nombre || nombreDe(r) }, ' (reservó)'), acomp.map((x) => persona(x)))];
     if (r.estado !== 'cancelada') {
