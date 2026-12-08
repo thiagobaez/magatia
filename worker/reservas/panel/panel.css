@@ -455,6 +455,10 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
   font: 600 .85rem var(--fuente); color: var(--tinta-suave); cursor: pointer; min-height: 34px;
 }
 .filtros button[aria-pressed="true"] { background: var(--carbon); color: #fff; border-color: var(--carbon); }
+/* Por tipo, abajo de Próximas / Pasadas / Canceladas */
+.filtros--tipo { margin: -4px 0 14px; }
+.filtros--tipo button { min-height: 30px; font-size: .8rem; }
+.filtros__n { margin-left: 5px; font-weight: 500; opacity: .75; }
 
 .tabla-wrap { overflow-x: auto; margin: 0 -4px; }
 table.tabla { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; min-width: 560px; }

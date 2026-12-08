@@ -79,6 +79,7 @@
     mes: null,            // AAAA-MM-01 del mes que muestra el calendario
     anio: null,
     filtroReservas: 'proximas',
+    tipoReservas: 'todas',
     filtroConsultas: 'nueva',
     destacarConsulta: null,
     // Editor de reserva
@@ -657,10 +658,33 @@
     if (estado.filtroReservas === 'proximas') lista = lista.filter(({ r, hasta }) => hasta >= h && (!r || ocupa(r)));
     if (estado.filtroReservas === 'pasadas') lista = lista.filter(({ r, hasta }) => hasta < h && (!r || ocupa(r))).reverse();
     if (estado.filtroReservas === 'canceladas') lista = lista.filter(({ r }) => r && !ocupa(r)).reverse();
+    lista = filtrarPorTipo(lista);
     const ul = $('[data-lista-reservas]');
     ul.replaceChildren(...lista.map(itemEstadia));
     if (!lista.length) ul.append(el('li', { class: 'vacio', text: 'No hay reservas para mostrar.' }));
   }
+
+  // Por tipo, según la etiqueta de cada una (las confirmadas no llevan). Solo
+  // se ofrecen los tipos que hay en la lista, con cuántas son
+  const TIPOS_RESERVA = [['pendiente', 'Pendientes'], ['confirmada', 'Confirmadas'], ['airbnb', 'Airbnb'], ['bloqueo', 'Bloqueos'], ['cancelada', 'Canceladas']];
+  const tipoDe = ({ r, a }) => (a ? 'airbnb' : r.estado === 'cancelada' ? 'cancelada' : r.tipo === 'bloqueo' ? 'bloqueo' : r.estado);
+  function filtrarPorTipo(lista) {
+    const cuantas = new Map();
+    for (const x of lista) cuantas.set(tipoDe(x), (cuantas.get(tipoDe(x)) || 0) + 1);
+    const hay = TIPOS_RESERVA.filter(([t]) => cuantas.has(t));
+    if (!cuantas.has(estado.tipoReservas)) estado.tipoReservas = 'todas';
+    const caja = $('[data-tipo-reservas]');
+    caja.hidden = hay.length < 2;
+    caja.replaceChildren(...[['todas', 'Todas', lista.length], ...hay.map(([t, texto]) => [t, texto, cuantas.get(t)])].map(([t, texto, n]) =>
+      el('button', { type: 'button', 'data-tipo': t, 'aria-pressed': String(estado.tipoReservas === t) }, texto, el('span', { class: 'filtros__n', text: String(n) }))));
+    return estado.tipoReservas === 'todas' ? lista : lista.filter((x) => tipoDe(x) === estado.tipoReservas);
+  }
+  $('[data-tipo-reservas]').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    estado.tipoReservas = b.dataset.tipo;
+    renderReservas().catch((err) => toast(err.message, { error: true }));
+  });
 
   $('[data-filtro-reservas]').addEventListener('click', (e) => {
     const b = e.target.closest('button');
