@@ -145,6 +145,13 @@
     const d = aFecha(s);
     return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`;
   }
+  // Fecha de nacimiento (de AFIP) con la edad: "14 de mayo de 1983 (43 años)"
+  function nacimientoTexto(s) {
+    const [y, m, d] = s.split('-').map(Number);
+    const [hy, hm, hd] = hoy().split('-').map(Number);
+    const edad = hy - y - (hm < m || (hm === m && hd < d) ? 1 : 0);
+    return `${d} de ${MESES[m - 1]} de ${y} (${plural(edad, 'año', 'años').replace(' ', '\u00a0')})`;
+  }
   function momento(rfc) {
     const d = new Date(rfc);
     if (isNaN(d)) return '';
@@ -1519,6 +1526,7 @@
       wa ? el('a', { class: 'dato__extra', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : ''));
     filas.push(fila('Mail', h.email ? el('a', { href: `mailto:${h.email}`, text: h.email }) : sinCargar()));
     filas.push(fila('Documento', h.dni ? documentoTexto(h) : sinCargar()));
+    if (h.nacimiento) filas.push(fila('Nacimiento', nacimientoTexto(h.nacimiento)));
     filas.push(fila('Patente', h.patente || sinCargar()));
     if (info.conDatos && info.conDatos.horaLlegada) filas.push(fila('Llega a las', info.conDatos.horaLlegada));
     if (info.conDatos && info.conDatos.normasAceptadas) filas.push(fila('Normas', `Las aceptó el ${cuando(info.conDatos.normasAceptadas)}`));
@@ -2581,7 +2589,8 @@
     $('[data-x-nombre]').textContent = p.nombre;
     // Siempre los mismos datos; lo que no se cargó (por ejemplo, el mail de
     // un acompañante) aparece con un guion
-    const filas = [filaX('Nacionalidad', nacionalidadTexto(p)), filaX('Documento', p.dni ? documentoTexto(p) : '—')];
+    const filas = [filaX('Nacionalidad', nacionalidadTexto(p)), filaX('Documento', p.dni ? documentoTexto(p) : '—'),
+      filaX('Nacimiento', p.nacimiento ? nacimientoTexto(p.nacimiento) : '—')];
     if (p.telefono) {
       const wa = linkWhatsApp(p.telefono);
       filas.push(filaX('Teléfono', el('a', { href: `tel:${p.telefono.replace(/[^\d+]/g, '')}`, text: p.telefono }),

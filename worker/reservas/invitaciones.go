@@ -134,7 +134,8 @@ type Acompanante struct {
 	TipoDoc      string `json:"tipoDoc,omitempty"`
 	Sexo         string `json:"sexo,omitempty"` // F | M
 	Verificado   string `json:"verificado,omitempty"`
-	NoVino       bool   `json:"noVino,omitempty"` // se marcó que no vino
+	Nacimiento   string `json:"nacimiento,omitempty"` // AAAA-MM-DD, del padrón de ARCA (el huésped no la ve)
+	NoVino       bool   `json:"noVino,omitempty"`     // se marcó que no vino
 }
 
 // Archivos guarda los comprobantes (en producción, un bucket de R2).
@@ -259,7 +260,7 @@ func (d DB) GuardarComprobante(ctx context.Context, id int64, clave, tipo string
 
 // Acompanantes devuelve las personas que vienen con el titular.
 func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, error) {
-	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni, nacionalidad, tipo_doc, verificado, no_vino, sexo FROM acompanantes
+	rows, err := d.SQL.QueryContext(ctx, `SELECT nombre, dni, nacionalidad, tipo_doc, verificado, no_vino, sexo, nacimiento FROM acompanantes
 		WHERE reserva_id = ? ORDER BY orden`, reservaID)
 	if err != nil {
 		return nil, err
@@ -268,7 +269,7 @@ func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, e
 	out := []Acompanante{}
 	for rows.Next() {
 		var a Acompanante
-		if err := rows.Scan(&a.Nombre, &a.DNI, &a.Nacionalidad, &a.TipoDoc, &a.Verificado, &a.NoVino, &a.Sexo); err != nil {
+		if err := rows.Scan(&a.Nombre, &a.DNI, &a.Nacionalidad, &a.TipoDoc, &a.Verificado, &a.NoVino, &a.Sexo, &a.Nacimiento); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -277,21 +278,31 @@ func (d DB) Acompanantes(ctx context.Context, reservaID int64) ([]Acompanante, e
 }
 
 // GuardarAcompanantes reemplaza la lista de acompañantes de la reserva. Quien
-// ya estaba marcado como que no vino lo sigue estando.
+// ya estaba marcado como que no vino lo sigue estando, y quien ya tenía su
+// fecha de nacimiento la conserva (si ARCA no respondió).
 func (d DB) GuardarAcompanantes(ctx context.Context, reservaID int64, lista []Acompanante) error {
 	antes, err := d.Acompanantes(ctx, reservaID)
 	if err != nil {
 		return err
 	}
 	noVino := map[string]bool{}
+	nacimiento := map[string]Acompanante{}
 	for _, a := range antes {
 		if c := claveDoc(a.Nacionalidad, a.DNI); c != "" && a.NoVino {
 			noVino[c] = true
 		}
+		if c := claveDoc(a.Nacionalidad, a.DNI); c != "" && a.Nacimiento != "" {
+			nacimiento[c] = a
+		}
 	}
 	for n := range lista {
-		if noVino[claveDoc(lista[n].Nacionalidad, lista[n].DNI)] {
-			lista[n].NoVino = true
+		x := &lista[n]
+		c := claveDoc(x.Nacionalidad, x.DNI)
+		if noVino[c] {
+			x.NoVino = true
+		}
+		if a, hay := nacimiento[c]; hay && x.Nacimiento == "" && mismaPersona(a.Nacionalidad, a.DNI, a.Sexo, x.Nacionalidad, x.DNI, x.Sexo) {
+			x.Nacimiento = a.Nacimiento
 		}
 	}
 	if _, err := d.SQL.ExecContext(ctx, `DELETE FROM acompanantes WHERE reserva_id = ?`, reservaID); err != nil {
@@ -299,8 +310,8 @@ func (d DB) GuardarAcompanantes(ctx context.Context, reservaID int64, lista []Ac
 	}
 	for n, a := range lista {
 		if _, err := d.SQL.ExecContext(ctx, `INSERT INTO acompanantes (reserva_id, orden, nombre, dni, nacionalidad,
-			tipo_doc, verificado, no_vino, sexo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			reservaID, n+1, a.Nombre, a.DNI, a.Nacionalidad, a.TipoDoc, a.Verificado, a.NoVino, a.Sexo); err != nil {
+			tipo_doc, verificado, no_vino, sexo, nacimiento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			reservaID, n+1, a.Nombre, a.DNI, a.Nacionalidad, a.TipoDoc, a.Verificado, a.NoVino, a.Sexo, a.Nacimiento); err != nil {
 			return err
 		}
 	}
@@ -738,7 +749,8 @@ func (s *Server) invitacionPublica(w http.ResponseWriter, r *http.Request) {
 	// Una persona, una ficha: si ya vino antes (o vino de acompañante y tiene
 	// ficha), sus datos nuevos se suman a esa ficha
 	h := Huesped{Nombre: titular.Nombre, Email: in.Email, Telefono: in.Telefono, DNI: titular.DNI, Patente: in.Patente,
-		Nacionalidad: titular.Nacionalidad, TipoDoc: titular.TipoDoc, Sexo: titular.Sexo, Verificado: titular.Verificado}
+		Nacionalidad: titular.Nacionalidad, TipoDoc: titular.TipoDoc, Sexo: titular.Sexo, Verificado: titular.Verificado,
+		Nacimiento: titular.Nacimiento}
 	if _, err := db.guardarFicha(ctx, res.Huesped, h, false, res.ID, now); err != nil {
 		errorDB(w, "link de reserva", err)
 		return
@@ -951,6 +963,10 @@ func (s *Server) responderVista(w http.ResponseWriter, ctx context.Context, db D
 	}
 	if inv.Tiene(SeccionAcompanantes) {
 		if acomp, err := db.Acompanantes(ctx, res.ID); err == nil {
+			// La fecha de nacimiento sale de ARCA: el huésped no la ve
+			for n := range acomp {
+				acomp[n].Nacimiento = ""
+			}
 			v.Acompanantes = acomp
 		}
 	}

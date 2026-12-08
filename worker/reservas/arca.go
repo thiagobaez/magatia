@@ -69,9 +69,11 @@ type OpcionPadron struct {
 // datoPadron: lo que dice ARCA de un número. O una persona (con su sexo, si
 // se sabe), o (documentos viejos) una mujer y un varón, o nada.
 type datoPadron struct {
-	Nombre  string            // una sola persona
-	Sexo    string            // su sexo: "F", "M" o "" si no se sabe
-	PorSexo map[string]string // dos personas: el nombre de la mujer ("F") y el del varón ("M")
+	Nombre     string            `json:"nombre,omitempty"`     // una sola persona
+	Sexo       string            `json:"sexo,omitempty"`       // su sexo: "F", "M" o "" si no se sabe
+	Nacimiento string            `json:"nacimiento,omitempty"` // su fecha de nacimiento (AAAA-MM-DD), si ARCA la tiene
+	PorSexo    map[string]string `json:"porSexo,omitempty"`    // dos personas: el nombre de la mujer ("F") y el del varón ("M")
+	NacPorSexo map[string]string `json:"nacPorSexo,omitempty"` // y la fecha de nacimiento de cada una
 }
 
 func (d datoPadron) dosPersonas() bool { return d.Nombre == "" && len(d.PorSexo) == 2 }
@@ -86,6 +88,17 @@ func (d datoPadron) nombreElegido(sexo string) string {
 		return d.Nombre
 	}
 	return d.PorSexo[sexo]
+}
+
+// nacimientoElegido: la fecha de nacimiento de la persona que da nombreElegido.
+func (d datoPadron) nacimientoElegido(sexo string) string {
+	if d.Nombre != "" {
+		if d.otroSexo(sexo) {
+			return ""
+		}
+		return d.Nacimiento
+	}
+	return d.NacPorSexo[sexo]
 }
 
 // otroSexo: el número es de una sola persona y es del otro sexo.
@@ -104,24 +117,24 @@ func (d datoPadron) opciones() []OpcionPadron {
 	return nil
 }
 
-// En la tabla padron se guarda el nombre o, si se sabe el sexo, en JSON el
-// nombre por sexo de cada persona: {"M":"..."} o {"F":"...","M":"..."}. Un
-// nombre nunca empieza con "{".
+// En la tabla padron se guarda, en JSON, lo que dijo ARCA; si no encontró a
+// nadie, nada. (Antes se guardaba el nombre o el nombre por sexo: se sigue
+// leyendo.)
 func (d datoPadron) guardado() string {
-	switch {
-	case d.dosPersonas():
-		b, _ := json.Marshal(d.PorSexo)
-		return string(b)
-	case d.Nombre != "" && d.Sexo != "":
-		b, _ := json.Marshal(map[string]string{d.Sexo: d.Nombre})
-		return string(b)
+	if d.Nombre == "" && !d.dosPersonas() {
+		return ""
 	}
-	return d.Nombre
+	b, _ := json.Marshal(d)
+	return string(b)
 }
 
 func leerDatoPadron(s string) datoPadron {
 	if !strings.HasPrefix(s, "{") {
 		return datoPadron{Nombre: s}
+	}
+	var d datoPadron
+	if json.Unmarshal([]byte(s), &d) == nil && (d.Nombre != "" || d.dosPersonas()) {
+		return d
 	}
 	var m map[string]string
 	if json.Unmarshal([]byte(s), &m) != nil {
@@ -136,6 +149,19 @@ func leerDatoPadron(s string) datoPadron {
 		return datoPadron{PorSexo: m}
 	}
 	return datoPadron{}
+}
+
+// fechaPadron: "1985-03-12T00:00:00-03:00" → "1985-03-12" ("" si no es una fecha).
+func fechaPadron(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) < 10 {
+		return ""
+	}
+	t, err := time.Parse("2006-01-02", s[:10])
+	if err != nil || t.Year() < 1900 {
+		return ""
+	}
+	return s[:10]
 }
 
 // sexoPadron: en los documentos viejos, la libreta de enrolamiento era de
@@ -358,6 +384,7 @@ type personaPadron struct {
 	Apellido           string `xml:"apellido"`
 	EstadoClave        string `xml:"estadoClave"`
 	FechaFallecimiento string `xml:"fechaFallecimiento"`
+	FechaNacimiento    string `xml:"fechaNacimiento"`
 	TipoDocumento      string `xml:"tipoDocumento"`
 }
 
@@ -387,6 +414,7 @@ func (s *Server) consultarPadron(ctx context.Context, cfg Config, db DB, dni str
 	// las claves activas (si no hay ninguna activa, todas).
 	type candidato struct {
 		nombre, sexo string
+		nacimiento   string
 		activo       bool
 		separado     bool // vino con el nombre aparte del apellido (queda en el orden de siempre)
 	}
@@ -413,7 +441,7 @@ func (s *Server) consultarPadron(ctx context.Context, cfg Config, db DB, dni str
 		if nombre == "" || strings.TrimSpace(p.Persona.FechaFallecimiento) != "" {
 			continue
 		}
-		todos = append(todos, candidato{nombre, sexoPadron(id, p.Persona.TipoDocumento),
+		todos = append(todos, candidato{nombre, sexoPadron(id, p.Persona.TipoDocumento), fechaPadron(p.Persona.FechaNacimiento),
 			p.Persona.EstadoClave == "" || strings.EqualFold(p.Persona.EstadoClave, "ACTIVO"),
 			strings.TrimSpace(p.Persona.Nombre) != ""})
 	}
@@ -433,31 +461,46 @@ func (s *Server) consultarPadron(ctx context.Context, cfg Config, db DB, dni str
 			if hay && c.sexo == "" {
 				c.sexo = ya.sexo
 			}
+			if hay && c.nacimiento == "" {
+				c.nacimiento = ya.nacimiento
+			}
 			elegido[k] = c
-		} else if ya.sexo == "" && c.sexo != "" {
-			ya.sexo = c.sexo
+		} else {
+			if ya.sexo == "" {
+				ya.sexo = c.sexo
+			}
+			if ya.nacimiento == "" {
+				ya.nacimiento = c.nacimiento
+			}
 			elegido[k] = ya
 		}
 	}
-	porNombre := map[string]string{}
+	porNombre := map[string]candidato{}
 	for _, c := range elegido {
-		porNombre[c.nombre] = c.sexo
+		porNombre[c.nombre] = c
 	}
 	switch len(porNombre) {
 	case 1:
-		for n, sx := range porNombre {
-			return datoPadron{Nombre: n, Sexo: sx}, nil
+		for n, c := range porNombre {
+			return datoPadron{Nombre: n, Sexo: c.sexo, Nacimiento: c.nacimiento}, nil
 		}
 	case 2:
 		// Un varón y una mujer con el mismo número: que elijan. Si no, no se adivina.
-		porSexo := map[string]string{}
-		for n, sx := range porNombre {
-			if sx != "" {
-				porSexo[sx] = n
+		porSexo, nac := map[string]string{}, map[string]string{}
+		for n, c := range porNombre {
+			if c.sexo != "" {
+				porSexo[c.sexo] = n
+				if c.nacimiento != "" {
+					nac[c.sexo] = c.nacimiento
+				}
 			}
 		}
 		if len(porSexo) == 2 {
-			return datoPadron{PorSexo: porSexo}, nil
+			d := datoPadron{PorSexo: porSexo}
+			if len(nac) > 0 {
+				d.NacPorSexo = nac
+			}
+			return d, nil
 		}
 	}
 	return datoPadron{}, nil

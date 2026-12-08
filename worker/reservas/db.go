@@ -21,7 +21,7 @@ const reservaCols = `r.id, r.tipo, r.estado, r.huesped_id, r.titulo, r.llegada, 
 	COALESCE((SELECT SUM(p.monto) FROM pagos p WHERE p.reserva_id = r.id), 0),
 	COALESCE(h.nombre, ''), COALESCE(h.email, ''), COALESCE(h.telefono, ''), COALESCE(h.dni, ''),
 	COALESCE(h.patente, ''), COALESCE(h.notas, ''), COALESCE(h.nacionalidad, ''), COALESCE(h.tipo_doc, ''),
-	COALESCE(h.verificado, ''), COALESCE(h.sexo, '')`
+	COALESCE(h.verificado, ''), COALESCE(h.sexo, ''), COALESCE(h.nacimiento, '')`
 
 const reservaFrom = ` FROM reservas r LEFT JOIN huespedes h ON h.id = r.huesped_id `
 
@@ -33,7 +33,7 @@ func scanReserva(s scanner) (Reserva, error) {
 	err := s.Scan(&r.ID, &r.Tipo, &r.Estado, &r.HuespedID, &r.Titulo, &r.Llegada, &r.Salida, &r.Personas,
 		&r.Precio, &r.Nota, &r.ConsultaID, &r.Recordatorio, &r.Resena, &r.Creada, &r.Actualizada, &r.TitularNoVino,
 		&r.Cobrado, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Nacionalidad, &h.TipoDoc,
-		&h.Verificado, &h.Sexo)
+		&h.Verificado, &h.Sexo, &h.Nacimiento)
 	if err != nil {
 		return r, err
 	}
@@ -210,8 +210,8 @@ func (d DB) MarcarEnviado(ctx context.Context, id int64, campo string, cuando ti
 func (d DB) GuardarHuesped(ctx context.Context, h *Huesped, ahora time.Time) error {
 	if h.ID != 0 {
 		res, err := d.SQL.ExecContext(ctx, `UPDATE huespedes SET nombre = ?, email = ?, telefono = ?, dni = ?,
-			patente = ?, notas = ?, nacionalidad = ?, tipo_doc = ?, verificado = ?, sexo = ? WHERE id = ?`,
-			h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.Nacionalidad, h.TipoDoc, h.Verificado, h.Sexo, h.ID)
+			patente = ?, notas = ?, nacionalidad = ?, tipo_doc = ?, verificado = ?, sexo = ?, nacimiento = ? WHERE id = ?`,
+			h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.Nacionalidad, h.TipoDoc, h.Verificado, h.Sexo, h.Nacimiento, h.ID)
 		if err != nil {
 			return err
 		}
@@ -222,8 +222,8 @@ func (d DB) GuardarHuesped(ctx context.Context, h *Huesped, ahora time.Time) err
 	}
 	h.Creado = ahora.UTC().Format(time.RFC3339)
 	res, err := d.SQL.ExecContext(ctx, `INSERT INTO huespedes (nombre, email, telefono, dni, patente, notas, creado,
-		nacionalidad, tipo_doc, verificado, sexo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.Creado, h.Nacionalidad, h.TipoDoc, h.Verificado, h.Sexo)
+		nacionalidad, tipo_doc, verificado, sexo, nacimiento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		h.Nombre, h.Email, h.Telefono, h.DNI, h.Patente, h.Notas, h.Creado, h.Nacionalidad, h.TipoDoc, h.Verificado, h.Sexo, h.Nacimiento)
 	if err != nil {
 		return err
 	}
@@ -233,7 +233,7 @@ func (d DB) GuardarHuesped(ctx context.Context, h *Huesped, ahora time.Time) err
 
 // Huespedes busca fichas por nombre, mail, teléfono, DNI o patente.
 func (d DB) Huespedes(ctx context.Context, buscar string, limite int) ([]Huesped, error) {
-	q := `SELECT h.id, h.nombre, h.email, h.telefono, h.dni, h.patente, h.notas, h.creado, h.nacionalidad, h.tipo_doc, h.verificado, h.sexo,
+	q := `SELECT h.id, h.nombre, h.email, h.telefono, h.dni, h.patente, h.notas, h.creado, h.nacionalidad, h.tipo_doc, h.verificado, h.sexo, h.nacimiento,
 		(SELECT COUNT(*) FROM reservas r WHERE r.huesped_id = h.id AND r.estado != 'cancelada')
 		FROM huespedes h`
 	var args []any
@@ -256,7 +256,7 @@ func (d DB) Huespedes(ctx context.Context, buscar string, limite int) ([]Huesped
 	for rows.Next() {
 		var h Huesped
 		if err := rows.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado,
-			&h.Nacionalidad, &h.TipoDoc, &h.Verificado, &h.Sexo, &h.Estadias); err != nil {
+			&h.Nacionalidad, &h.TipoDoc, &h.Verificado, &h.Sexo, &h.Nacimiento, &h.Estadias); err != nil {
 			return nil, err
 		}
 		out = append(out, h)

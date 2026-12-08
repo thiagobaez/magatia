@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"encoding/xml"
 	"html"
@@ -29,14 +30,14 @@ type arcaFalso struct {
 }
 
 // Personas del padrón falso: DNI → claves → nombre
-// (con fecha de fallecimiento si murió). En los documentos viejos, dos
+// (con fecha de fallecimiento si murió, y de nacimiento si se sabe). En los documentos viejos, dos
 // personas distintas pueden tener el mismo número.
-var padronFalso = map[string][][4]string{
-	"30123456": {{"20301234569", "JUAN CARLOS", "PEREZ"}},
-	"28999111": {{"27289991114", "MARIA DE LOS ANGELES", "RUIZ"}},
+var padronFalso = map[string][][5]string{
+	"30123456": {{"20301234569", "JUAN CARLOS", "PEREZ", "", "1983-05-14T00:00:00-03:00"}},
+	"28999111": {{"27289991114", "MARIA DE LOS ANGELES", "RUIZ", "", "1981-11-02T12:00:00-03:00"}},
 	"5927214":  {{"20059272145", "OSCAR ALBERTO", "GOMEZ"}, {"23059272144", "", "BENITEZ ROSA", "2019-03-02T00:00:00-03:00"}},
 	"4234268":  {{"20042342689", "", "SOSA PEDRO", "2001-05-01T00:00:00-03:00"}, {"27042342683", "ANA", "DIAZ", "2010-01-01T00:00:00-03:00"}},
-	"6111222":  {{"20061112225", "LUIS", "PAZ"}, {"27061112224", "ELENA", "VERA"}},
+	"6111222":  {{"20061112225", "LUIS", "PAZ", "", "1950-01-20T00:00:00-03:00"}, {"27061112224", "ELENA", "VERA", "", "1952-07-08T00:00:00-03:00"}},
 	"7333444":  {{"20073334445", "JOSE", "RIOS"}, {"20073334446", "MARCOS", "LUNA"}},
 	// La misma persona: la CUIL trae todo en el apellido, en otro orden y sin acento
 	"8444555": {{"23084445552", "", "DIAZ CARLOS ALBERTO"}, {"20084445551", "CARLOS ALBERTO", "DÍAZ"}},
@@ -116,7 +117,8 @@ func (a *arcaFalso) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					_, _ = io.WriteString(w, `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>`+
 						`<ns2:getPersonaResponse xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><personaReturn><persona>`+
 						`<apellido>`+c[2]+`</apellido><estadoClave>ACTIVO</estadoClave><idPersona>`+c[0]+`</idPersona>`+
-						`<nombre>`+c[1]+`</nombre><fechaFallecimiento>`+c[3]+`</fechaFallecimiento><tipoClave>CUIL</tipoClave></persona></personaReturn>`+
+						`<nombre>`+c[1]+`</nombre><fechaFallecimiento>`+c[3]+`</fechaFallecimiento><fechaNacimiento>`+c[4]+`</fechaNacimiento>`+
+						`<tipoClave>CUIL</tipoClave></persona></personaReturn>`+
 						`</ns2:getPersonaResponse></soap:Body></soap:Envelope>`)
 					return
 				}
@@ -364,4 +366,109 @@ func TestPadronSinConfigurar(t *testing.T) {
 	if estado["estado"] != "sin_configurar" {
 		t.Fatalf("estado: %v", estado)
 	}
+}
+
+func TestFechaPadron(t *testing.T) {
+	for in, want := range map[string]string{
+		"1983-05-14T00:00:00-03:00": "1983-05-14", " 1983-05-14 ": "1983-05-14", "": "", "1983-13-01": "", "0001-01-01T00:00:00Z": "", "14/05/1983": "",
+	} {
+		if got := fechaPadron(in); got != want {
+			t.Errorf("fechaPadron(%q) = %q, quería %q", in, got, want)
+		}
+	}
+	// Lo guardado se vuelve a leer igual, y lo guardado antes (sin fecha) se sigue leyendo
+	for _, d := range []datoPadron{
+		{Nombre: "Juan Perez", Sexo: "M", Nacimiento: "1983-05-14"},
+		{Nombre: "Juan Perez"},
+		{PorSexo: map[string]string{"F": "Elena Vera", "M": "Luis Paz"}, NacPorSexo: map[string]string{"F": "1952-07-08"}},
+	} {
+		if got := leerDatoPadron(d.guardado()); got.Nombre != d.Nombre || got.Sexo != d.Sexo || got.Nacimiento != d.Nacimiento ||
+			got.PorSexo["F"] != d.PorSexo["F"] || got.NacPorSexo["F"] != d.NacPorSexo["F"] {
+			t.Errorf("guardado %q → %+v", d.guardado(), got)
+		}
+	}
+	for viejo, want := range map[string]datoPadron{
+		"Juan Perez": {Nombre: "Juan Perez"}, `{"M":"Juan Perez"}`: {Nombre: "Juan Perez", Sexo: "M"},
+	} {
+		if got := leerDatoPadron(viejo); got.Nombre != want.Nombre || got.Sexo != want.Sexo {
+			t.Errorf("viejo %q → %+v", viejo, got)
+		}
+	}
+	if (datoPadron{}).guardado() != "" {
+		t.Error("sin nadie se guarda vacío")
+	}
+}
+
+// La fecha de nacimiento sale de ARCA junto con el nombre: se guarda en la
+// ficha de cada persona, el huésped no la ve ni la puede cambiar, y si ARCA
+// no responde queda la que había.
+func TestNacimientoDelPadron(t *testing.T) {
+	e := nuevoEntorno(t)
+	arca := conARCA(t, e)
+	e.ingresar()
+	var g respuestaGuardado
+	r := reservaDe("Juancito", "juan@example.com", "2027-02-27", "2027-03-02", "pendiente")
+	r["personas"] = 4
+	e.pedir("POST", "/api/admin/reservas", r, &g)
+	id := itoa(g.Reserva.ID)
+
+	personas := map[string]any{
+		"titular": map[string]string{"sexo": "M", "dni": "30123456", "nacimiento": "2001-01-01"},
+		"acompanantes": []map[string]string{{"sexo": "F", "dni": "28999111"}, {"sexo": "F", "dni": "6111222"},
+			{"sexo": "F", "dni": "C1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva", "nacimiento": "2001-01-01"}},
+	}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", personas, nil); code != 200 {
+		t.Fatalf("personas: %d", code)
+	}
+	revisar := func(cuando string) {
+		t.Helper()
+		var d detalleReserva
+		e.pedir("GET", "/api/admin/reservas/"+id, nil, &d)
+		a := d.Acompanantes
+		if d.Reserva.Huesped.Nacimiento != "1983-05-14" || len(a) != 3 || a[0].Nacimiento != "1981-11-02" ||
+			a[1].Nacimiento != "1952-07-08" || a[1].Nombre != "Elena Vera" || a[2].Nacimiento != "" {
+			t.Fatalf("%s: titular %+v, acompañantes %+v", cuando, d.Reserva.Huesped, a)
+		}
+	}
+	revisar("desde el panel")
+	var ex Expediente
+	e.pedir("GET", "/api/admin/expediente?clave=doc:AR:28999111", nil, &ex)
+	if ex.Persona.Nacimiento != "1981-11-02" {
+		t.Fatalf("expediente de una acompañante: %+v", ex.Persona)
+	}
+
+	// El link del huésped no muestra la fecha y lo que mande no cuenta
+	var creada respuestaInvitacion
+	e.pedir("POST", "/api/admin/reservas/"+id+"/invitacion", map[string]any{"secciones": []string{"acompanantes"}, "alCompletar": "pendiente", "enviarPor": "link"}, &creada)
+	token := creada.Invitacion.Link[strings.Index(creada.Invitacion.Link, "#")+1:]
+	var crudo map[string]any
+	e.pedir("GET", "/api/invitacion/"+token, nil, &crudo)
+	if b, _ := json.Marshal(crudo); strings.Contains(string(b), "nacimiento") || strings.Contains(string(b), "1981") {
+		t.Fatalf("el link muestra la fecha de nacimiento: %s", b)
+	}
+	datos := map[string]any{"sexo": "M", "dni": "30123456", "nacionalidad": "AR", "telefono": "+54 343 4123456", "email": "juan@example.com",
+		"nacimiento": "1999-09-09",
+		"acompanantes": []map[string]string{{"sexo": "F", "dni": "28999111", "nacimiento": "1999-09-09"}, {"sexo": "F", "dni": "6111222"},
+			{"sexo": "F", "dni": "C1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva", "nacimiento": "1999-09-09"}}}
+	if code := e.pedir("POST", "/api/invitacion/"+token, datos, nil); code != 200 {
+		t.Fatalf("completar el link: %d", code)
+	}
+	revisar("desde el link")
+
+	// ARCA no responde: lo que ya estaba queda
+	arca.caido.Store(true)
+	if _, err := e.db.SQL.Exec(`DELETE FROM padron`); err != nil {
+		t.Fatal(err)
+	}
+	// (sin ARCA, el nombre de cada uno se escribe a mano)
+	sinARCA := map[string]any{
+		"titular": map[string]string{"sexo": "M", "dni": "30123456", "nombre": "Juan Carlos Perez"},
+		"acompanantes": []map[string]string{{"sexo": "F", "dni": "28999111", "nombre": "Maria de los Angeles Ruiz"},
+			{"sexo": "F", "dni": "6111222", "nombre": "Elena Vera"},
+			{"sexo": "F", "dni": "C1234567", "nacionalidad": "UY", "tipoDoc": "pasaporte", "nombre": "Ana Silva"}},
+	}
+	if code := e.pedir("PUT", "/api/admin/reservas/"+id+"/personas", sinARCA, nil); code != 200 {
+		t.Fatalf("personas sin ARCA: %d", code)
+	}
+	revisar("sin ARCA")
 }

@@ -83,10 +83,11 @@ func limpiarDocumento(nacionalidad, tipo, doc *string, obligatorio bool) string 
 func sexoValido(s string) bool { return s == "" || s == "F" || s == "M" }
 
 // nombreDelPadron busca en ARCA el nombre de un argentino con DNI. Si lo
-// encuentra, lo pone en nombre y anota cuándo en verificado. Si el número es
-// de un varón y de una mujer, el sexo dice cuál.
-func (s *Server) nombreDelPadron(ctx context.Context, cfg Config, db DB, nacionalidad, dni, sexo string, nombre, verificado *string) {
-	*verificado = ""
+// encuentra, lo pone en nombre, su fecha de nacimiento en nacimiento y anota
+// cuándo en verificado. Si el número es de un varón y de una mujer, el sexo
+// dice cuál. La fecha de nacimiento solo sale de ARCA.
+func (s *Server) nombreDelPadron(ctx context.Context, cfg Config, db DB, nacionalidad, dni, sexo string, nombre, verificado, nacimiento *string) {
+	*verificado, *nacimiento = "", ""
 	if !esArgentino(nacionalidad) || dniArgentino(dni) == "" {
 		return
 	}
@@ -99,19 +100,21 @@ func (s *Server) nombreDelPadron(ctx context.Context, cfg Config, db DB, naciona
 		// La persona con ese número y ese sexo (si es del otro sexo, no es
 		// ella: queda el nombre que escribieron, sin verificar)
 		*nombre = d.nombreElegido(sexo)
+		*nacimiento = d.nacimientoElegido(sexo)
 	case d.dosPersonas() && sexo == "":
 		// Sin el sexo, vale el nombre que eligieron si es uno de los dos. Si
 		// escribieron otro, queda el que escribieron.
-		elegido := ""
-		for _, n := range d.PorSexo {
+		elegido, sx := "", ""
+		for x, n := range d.PorSexo {
 			if strings.EqualFold(strings.Join(strings.Fields(*nombre), " "), n) {
-				elegido = n
+				elegido, sx = n, x
 			}
 		}
 		if elegido == "" {
 			return
 		}
 		*nombre = elegido
+		*nacimiento = d.NacPorSexo[sx]
 	default:
 		return
 	}
@@ -125,11 +128,22 @@ func (s *Server) padronAlHuesped(ctx context.Context, cfg Config, db DB, h, ante
 	if h == nil {
 		return
 	}
-	if antes != nil && antes.Verificado != "" && antes.DNI == h.DNI && antes.Nacionalidad == h.Nacionalidad && antes.Nombre == h.Nombre && antes.Sexo == h.Sexo {
-		h.Verificado = antes.Verificado
+	if antes != nil && antes.Verificado != "" && antes.Nacimiento != "" && antes.DNI == h.DNI && antes.Nacionalidad == h.Nacionalidad && antes.Nombre == h.Nombre && antes.Sexo == h.Sexo {
+		h.Verificado, h.Nacimiento = antes.Verificado, antes.Nacimiento
 		return
 	}
-	s.nombreDelPadron(ctx, cfg, db, h.Nacionalidad, h.DNI, h.Sexo, &h.Nombre, &h.Verificado)
+	s.nombreDelPadron(ctx, cfg, db, h.Nacionalidad, h.DNI, h.Sexo, &h.Nombre, &h.Verificado, &h.Nacimiento)
+	if h.Nacimiento == "" && antes != nil && mismaPersona(antes.Nacionalidad, antes.DNI, antes.Sexo, h.Nacionalidad, h.DNI, h.Sexo) {
+		h.Nacimiento = antes.Nacimiento // ARCA no respondió: la fecha no cambia
+	}
+}
+
+// mismaPersona: mismo documento y mismo sexo (en los documentos viejos, el
+// mismo número puede ser de un varón y de una mujer). Su fecha de nacimiento
+// sigue valiendo aunque ARCA no responda.
+func mismaPersona(nac1, doc1, sexo1, nac2, doc2, sexo2 string) bool {
+	c := claveDoc(nac1, doc1)
+	return c != "" && c == claveDoc(nac2, doc2) && sexo1 == sexo2
 }
 
 // limpiarPersona revisa una persona (titular o acompañante) que llega del
@@ -207,7 +221,7 @@ func (s *Server) completarPersonas(ctx context.Context, cfg Config, db DB, ps []
 		}
 	}
 	for n, p := range ps {
-		s.nombreDelPadron(ctx, cfg, db, p.Nacionalidad, p.DNI, p.Sexo, &p.Nombre, &p.Verificado)
+		s.nombreDelPadron(ctx, cfg, db, p.Nacionalidad, p.DNI, p.Sexo, &p.Nombre, &p.Verificado, &p.Nacimiento)
 		if msg := nombreValido(*p, quien(n)); msg != "" {
 			return msg
 		}
@@ -329,7 +343,11 @@ func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Con
 	}
 	antes := h.Nombre
 	h.Nombre, h.DNI, h.Nacionalidad, h.TipoDoc, h.Verificado = in.Titular.Nombre, in.Titular.DNI, in.Titular.Nacionalidad, in.Titular.TipoDoc, in.Titular.Verificado
-	h.Sexo = in.Titular.Sexo
+	nac := in.Titular.Nacimiento
+	if nac == "" && mismaPersona(h.Nacionalidad, h.DNI, h.Sexo, in.Titular.Nacionalidad, in.Titular.DNI, in.Titular.Sexo) {
+		nac = h.Nacimiento // ARCA no respondió: la fecha no cambia
+	}
+	h.Sexo, h.Nacimiento = in.Titular.Sexo, nac
 	now := s.now()
 	h, err = db.guardarFicha(ctx, res.Huesped, h, true, res.ID, now)
 	if err != nil {
@@ -393,11 +411,11 @@ func (s *Server) guardarPersonas(w http.ResponseWriter, r *http.Request, cfg Con
 // vuelve (o vino antes como acompañante y ahora reserva), se usa su misma
 // ficha y se le suman los datos nuevos, sin borrar los que ya tenía.
 
-const huespedCols = `id, nombre, email, telefono, dni, patente, notas, creado, nacionalidad, tipo_doc, verificado, sexo`
+const huespedCols = `id, nombre, email, telefono, dni, patente, notas, creado, nacionalidad, tipo_doc, verificado, sexo, nacimiento`
 
 func scanHuesped(s scanner) (Huesped, error) {
 	var h Huesped
-	err := s.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado, &h.Nacionalidad, &h.TipoDoc, &h.Verificado, &h.Sexo)
+	err := s.Scan(&h.ID, &h.Nombre, &h.Email, &h.Telefono, &h.DNI, &h.Patente, &h.Notas, &h.Creado, &h.Nacionalidad, &h.TipoDoc, &h.Verificado, &h.Sexo, &h.Nacimiento)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, errNoExiste
 	}
@@ -436,7 +454,12 @@ func mezclarFicha(base, nuevo Huesped) Huesped {
 		}
 	}
 	if nuevo.DNI != "" {
-		m.Verificado = nuevo.Verificado // el nombre es (o no) el del padrón para ese documento
+		// el nombre es (o no) el del padrón para ese documento
+		m.Verificado = nuevo.Verificado
+		// la fecha de nacimiento es la de ARCA (si no respondió, queda la que había)
+		if nuevo.Nacimiento != "" || !mismaPersona(base.Nacionalidad, base.DNI, base.Sexo, m.Nacionalidad, m.DNI, m.Sexo) {
+			m.Nacimiento = nuevo.Nacimiento
+		}
 	}
 	switch {
 	case nuevo.Notas == "" || nuevo.Notas == base.Notas:

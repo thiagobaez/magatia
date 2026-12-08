@@ -57,6 +57,7 @@ type PersonaResumen struct {
 	Patente      string `json:"patente,omitempty"`
 	Notas        string `json:"notas,omitempty"`
 	Verificado   string `json:"verificado,omitempty"`
+	Nacimiento   string `json:"nacimiento,omitempty"`
 	HuespedID    int64  `json:"huespedId,omitempty"` // su ficha, si alguna vez reservó
 	Veces        int    `json:"veces"`               // estadías que ya empezaron (no canceladas)
 	Ultima       string `json:"ultima,omitempty"`    // llegada de la última que ya empezó
@@ -185,7 +186,7 @@ func (d DB) expediente(ctx context.Context, clave, hoy string) (Expediente, erro
 				ultimaComoAcomp = r.Llegada
 				if ultimaComoTitular == "" {
 					ex.Persona.Nombre, ex.Persona.DNI, ex.Persona.Nacionalidad = a.Nombre, a.DNI, a.Nacionalidad
-					ex.Persona.TipoDoc, ex.Persona.Verificado = a.TipoDoc, a.Verificado
+					ex.Persona.TipoDoc, ex.Persona.Verificado, ex.Persona.Nacimiento = a.TipoDoc, a.Verificado, a.Nacimiento
 				}
 			}
 		}
@@ -195,7 +196,7 @@ func (d DB) expediente(ctx context.Context, clave, hoy string) (Expediente, erro
 				ultimaComoTitular = r.Llegada
 				h := r.Huesped
 				ex.Persona.Nombre, ex.Persona.DNI, ex.Persona.Nacionalidad, ex.Persona.TipoDoc = h.Nombre, h.DNI, h.Nacionalidad, h.TipoDoc
-				ex.Persona.Verificado, ex.Persona.HuespedID = h.Verificado, h.ID
+				ex.Persona.Verificado, ex.Persona.Nacimiento, ex.Persona.HuespedID = h.Verificado, h.Nacimiento, h.ID
 			}
 		}
 		if titular {
@@ -559,6 +560,11 @@ func (s *Server) editarPersona(w http.ResponseWriter, r *http.Request, cfg Confi
 	if partes := strings.SplitN(strings.TrimPrefix(clave, "doc:"), ":", 2); strings.HasPrefix(clave, "doc:") && len(partes) == 2 {
 		q := `UPDATE acompanantes SET nombre = ?, verificado = ?`
 		args := []any{nuevo.Nombre, nuevo.Verificado}
+		// La fecha de nacimiento de ARCA (si no respondió y es el mismo documento, queda la que había)
+		if nuevo.Nacimiento != "" || claveDoc(nuevo.Nacionalidad, nuevo.DNI) != clave {
+			q += `, nacimiento = ?`
+			args = append(args, nuevo.Nacimiento)
+		}
 		if nuevo.DNI != "" {
 			q += `, dni = ?, nacionalidad = ?, tipo_doc = ?`
 			args = append(args, nuevo.DNI, nuevo.Nacionalidad, nuevo.TipoDoc)

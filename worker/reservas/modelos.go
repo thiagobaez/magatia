@@ -33,6 +33,7 @@ type Huesped struct {
 	TipoDoc      string `json:"tipoDoc,omitempty"`      // dni | pasaporte | cedula
 	Sexo         string `json:"sexo,omitempty"`         // F | M
 	Verificado   string `json:"verificado,omitempty"`   // cuándo se tomó el nombre del padrón de ARCA
+	Nacimiento   string `json:"nacimiento,omitempty"`   // AAAA-MM-DD, del padrón de ARCA
 	Estadias     int    `json:"estadias,omitempty"`     // cantidad de reservas (calculado)
 }
 
